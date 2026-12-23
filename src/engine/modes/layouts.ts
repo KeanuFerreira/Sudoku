@@ -1,0 +1,95 @@
+import type { Random } from "../generate";
+import { boxOf, cellAt, CELLS, columnOf, houseName, HOUSES, rowOf } from "../grid";
+import type { Cell, House } from "../grid";
+import { makeRules } from "../rules";
+import type { Rules } from "../rules";
+
+const nine = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
+
+/** From the top left to the bottom right, and from the top right to the bottom left. */
+export const DIAGONALS: readonly (readonly Cell[])[] = [
+  nine.map((i) => cellAt(i, i)),
+  nine.map((i) => cellAt(i, 8 - i)),
+];
+/** Four extra boxes, each one row and one column in from the usual ones. */
+export const WINDOWS: readonly (readonly Cell[])[] = [[1, 1], [1, 5], [5, 1], [5, 5]].map(([row, column]) =>
+  nine.map((i) => cellAt(row + Math.floor(i / 3), column + (i % 3))),
+);
+const KNIGHT_MOVES = [[1, 2], [2, 1], [2, -1], [1, -2]] as const;
+/** Every pair of cells a knight's move apart, once. */
+export const KNIGHT_PAIRS: readonly (readonly [Cell, Cell])[] = CELLS.flatMap((cell) =>
+  KNIGHT_MOVES.map(([rows, columns]) => [rowOf(cell) + rows, columnOf(cell) + columns])
+    .filter(([row, column]) => row < 9 && column >= 0 && column < 9)
+    .map(([row, column]) => [cell, cellAt(row, column)] as const),
+);
+
+const withExtra = (houses: readonly (readonly Cell[])[], name: (index: number) => string): Rules =>
+  makeRules({
+    houses: [...HOUSES, ...houses],
+    houseName: (house) => (house < 27 ? houseName(house) : name(house - 27)),
+  });
+
+export const DIAGONAL_RULES = withExtra(DIAGONALS, (i) => `the diagonal from the ${["top left", "top right"][i]}`);
+export const WINDOWS_RULES = withExtra(WINDOWS, (i) => `the ${CORNERS[i]} window`);
+export const KNIGHT_RULES = makeRules({ houses: HOUSES, pairs: KNIGHT_PAIRS });
+
+// Jigsaw
+
+/** Nine odd-shaped boxes: for each cell the number of its box, 0...8, as 81 characters. */
+export type Regions = string;
+
+export const jigsawRules = (regions: Regions): Rules =>
+  makeRules({
+    houses: [...HOUSES.slice(0, 18), ...nine.map((region) => CELLS.filter((cell) => regions[cell] === String(region)))],
+    houseName: (house: House) => (house < 18 ? houseName(house) : "the shaded shape"),
+  });
+
+const touching = CELLS.map((a) =>
+  CELLS.filter((b) => Math.abs(rowOf(a) - rowOf(b)) + Math.abs(columnOf(a) - columnOf(b)) === 1),
+);
+/** The cells that share a side with a cell. */
+export const cellsBeside = (cell: Cell) => touching[cell];
+const opposite = (cell: Cell): Cell => 80 - cell;
+
+/**
+ * Bends the usual boxes out of shape by swapping cells between neighbors. The result looks the same upside down,
+ * which makes it look designed rather than accidental.
+ */
+export function bendBoxes(random: Random, swaps = 20): Regions {
+  let regions = CELLS.map(boxOf);
+  for (let done = 0; done < swaps; ) {
+    const next = swapCells(regions, random);
+    if (!next) continue;
+    regions = next;
+    done++;
+  }
+  return regions.join("");
+}
+
+function swapCells(regions: readonly number[], random: Random): number[] | null {
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)];
+  const a = pick(CELLS);
+  const other = pick(cellsBeside(a).map((cell) => regions[cell]).filter((region) => region !== regions[a]));
+  if (other === undefined) return null;
+  const b = pick(CELLS.filter((cell) => regions[cell] === other && cellsBeside(cell).some((c) => c !== a && regions[c] === regions[a])));
+  if (b === undefined) return null;
+
+  const next = [...regions];
+  const give = (cell: Cell, region: number) => {
+    next[cell] = region;
+    next[opposite(cell)] = 8 - region;
+  };
+  give(a, regions[b]);
+  give(b, regions[a]);
+  const isWhole = nine.every((region) => isConnected(CELLS.filter((cell) => next[cell] === region)));
+  return isWhole ? next : null;
+}
+
+/** True for nine cells in one piece. */
+function isConnected(cells: readonly Cell[]): boolean {
+  if (cells.length !== 9) return false;
+  const reached = new Set([cells[0]]);
+  for (const cell of reached) for (const next of cellsBeside(cell)) if (cells.includes(next)) reached.add(next);
+  return reached.size === 9;
+}
