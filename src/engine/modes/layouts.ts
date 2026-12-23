@@ -3,6 +3,7 @@ import { boxOf, cellAt, CELLS, columnOf, houseName, HOUSES, rowOf } from "../gri
 import type { Cell, House } from "../grid";
 import { makeRules } from "../rules";
 import type { Rules } from "../rules";
+import type { Mode } from "./modes";
 
 const nine = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
@@ -24,15 +25,16 @@ export const KNIGHT_PAIRS: readonly (readonly [Cell, Cell])[] = CELLS.flatMap((c
     .map(([row, column]) => [cell, cellAt(row, column)] as const),
 );
 
-const withExtra = (houses: readonly (readonly Cell[])[], name: (index: number) => string): Rules =>
+const withExtra = (mode: Mode, houses: readonly (readonly Cell[])[], name: (index: number) => string): Rules =>
   makeRules({
+    mode,
     houses: [...HOUSES, ...houses],
     houseName: (house) => (house < 27 ? houseName(house) : name(house - 27)),
   });
 
-export const DIAGONAL_RULES = withExtra(DIAGONALS, (i) => `the diagonal from the ${["top left", "top right"][i]}`);
-export const WINDOWS_RULES = withExtra(WINDOWS, (i) => `the ${CORNERS[i]} window`);
-export const KNIGHT_RULES = makeRules({ houses: HOUSES, pairs: KNIGHT_PAIRS });
+export const DIAGONAL_RULES = withExtra("diagonal", DIAGONALS, (i) => `the diagonal from the ${["top left", "top right"][i]}`);
+export const WINDOWS_RULES = withExtra("windows", WINDOWS, (i) => `the ${CORNERS[i]} window`);
+export const KNIGHT_RULES = makeRules({ mode: "knight", houses: HOUSES, pairs: KNIGHT_PAIRS });
 
 // Jigsaw
 
@@ -41,6 +43,7 @@ export type Regions = string;
 
 export const jigsawRules = (regions: Regions): Rules =>
   makeRules({
+    mode: "jigsaw",
     houses: [...HOUSES.slice(0, 18), ...nine.map((region) => CELLS.filter((cell) => regions[cell] === String(region)))],
     houseName: (house: House) => (house < 18 ? houseName(house) : "the shaded shape"),
   });

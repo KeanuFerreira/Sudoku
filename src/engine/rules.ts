@@ -1,9 +1,12 @@
-import { CELLS, houseName as classicHouseName, HOUSES } from "./grid";
-import type { Cell, House } from "./grid";
+import { bit, CELLS, houseName as classicHouseName, HOUSES } from "./grid";
+import type { Cell, House, Mask, Values } from "./grid";
+import { clueConflicts, ruledOutByClue } from "./modes/clues";
 import type { Clue } from "./modes/clues";
+import type { Mode } from "./modes/modes";
 
 /** What a puzzle is played by. Game modes add houses, peers or clues to the classic rules, or reshape the boxes. */
 export interface Rules {
+  readonly mode: Mode;
   /**
    * Groups of nine cells that hold every digit once: rows 0-8, columns 9-17, boxes 18-26, then any a mode adds.
    * Rows and columns never change; a mode can give the boxes another shape.
@@ -21,6 +24,7 @@ export interface Rules {
 }
 
 interface Parts {
+  mode: Mode;
   houses: readonly (readonly Cell[])[];
   /** Pairs of cells that can't hold the same digit although they share no house. */
   pairs?: readonly (readonly [Cell, Cell])[];
@@ -28,7 +32,7 @@ interface Parts {
   houseName?: (house: House) => string;
 }
 
-export function makeRules({ houses, pairs = [], clues = [], houseName = classicHouseName }: Parts): Rules {
+export function makeRules({ mode, houses, pairs = [], clues = [], houseName = classicHouseName }: Parts): Rules {
   const table = new Uint8Array(81 * 81);
   const link = (a: Cell, b: Cell) => {
     if (a !== b) table[a * 81 + b] = table[b * 81 + a] = 1;
@@ -41,6 +45,7 @@ export function makeRules({ houses, pairs = [], clues = [], houseName = classicH
 
   const sees = (a: Cell, b: Cell) => table[a * 81 + b] === 1;
   return {
+    mode,
     houses,
     peers: CELLS.map((a) => CELLS.filter((b) => sees(a, b))),
     sees,
@@ -50,4 +55,20 @@ export function makeRules({ houses, pairs = [], clues = [], houseName = classicH
   };
 }
 
-export const CLASSIC: Rules = makeRules({ houses: HOUSES });
+export const CLASSIC: Rules = makeRules({ mode: "classic", houses: HOUSES });
+
+/** Digits that the digits on the board rule out in a cell. The cell's own digit is ignored. */
+export function digitsSeenBy(cell: Cell, values: Values, rules: Rules): Mask {
+  let mask = 0;
+  for (const peer of rules.peers[cell]) if (values[peer]) mask |= bit(values[peer]);
+  for (const clue of rules.cluesAt[cell]) mask |= ruledOutByClue(clue, cell, values);
+  return mask;
+}
+
+/** Cells whose digit repeats where it may not, or breaks a clue. */
+export function conflictsIn(values: Values, rules: Rules): Cell[] {
+  const broken = new Set(rules.clues.flatMap((clue) => clueConflicts(clue, values)));
+  return CELLS.filter(
+    (cell) => values[cell] && (broken.has(cell) || rules.peers[cell].some((peer) => values[peer] === values[cell])),
+  );
+}
