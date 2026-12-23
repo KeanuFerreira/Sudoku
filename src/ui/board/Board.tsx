@@ -10,7 +10,7 @@ import "./Board.css";
 
 interface BoardProps extends Omit<ComponentProps<"div">, "children"> {
   looks: readonly CellLook[];
-  /** The puzzle, when its game mode prints something on the board. */
+  /** The puzzle, for what its game mode prints on the board. The same object every time, as cells compare it by identity. */
   twist?: Twist;
   selection?: readonly Cell[];
   /** The cell that takes keyboard focus. Leave out for a board that is only a picture. */

@@ -49,17 +49,20 @@ const PICTURES: Record<Mode, ReactNode> = {
       <path className="picture-shape" d="M0 1h2v-1h1v1h2M1 -1v6M0 4h5M4 -1v3h-1v1h1v2" />
     </Cut>
   ),
+  // The strong line puts the two digits in different boxes, so that only the move forbids the second one.
   knight: (
     <Cut size={3} top={-0.5} digits={["", "5"]}>
-      <path className="picture-move" d="M0.95 1.5h1.55v-0.45" />
+      <path className="picture-shape" d="M0 1h3" />
+      <path className="picture-move" d="M0.95 1.5h1.55v-0.64" />
       <text className="is-wrong" x={2.5} y={0.75}>5</text>
       <path className="picture-strike" d="M2.1 0.5h0.8" />
     </Cut>
   ),
+  // A white cell may hold an even digit too.
   even: (
     <Cut
       size={2}
-      digits={["47", "38"]}
+      digits={["47", "28"]}
       shading={[0, 1].map((at) => <rect key={at} x={at + 0.08} y={at + 0.08} width={0.84} height={0.84} rx={0.13} />)}
     />
   ),

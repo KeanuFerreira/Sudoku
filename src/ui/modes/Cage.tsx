@@ -1,5 +1,6 @@
 import { columnOf, rowOf } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
+import { sumCell } from "../../engine/modes/clues";
 
 /** From one dash of a cage's outline to the next, in cells. */
 const PERIOD = 1 / 8;
@@ -30,7 +31,7 @@ function cornersOf(cells: readonly Cell[]): [x: number, y: number][] {
   const isInside = (x: number, y: number) =>
     cells.some((cell) => columnOf(cell) === Math.floor(x) && rowOf(cell) === Math.floor(y));
   const corners: [number, number][] = [];
-  const first = Math.min(...cells);
+  const first = sumCell(cells);
   const [startX, startY] = [columnOf(first), rowOf(first) + 1];
   // Walk around the cage with its cells on the right hand side, beginning up the left side of the first cell.
   let [x, y, dx, dy] = [startX, startY, 0, -1];

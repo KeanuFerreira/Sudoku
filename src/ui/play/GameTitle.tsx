@@ -2,10 +2,10 @@ import { useState } from "react";
 import type { Puzzle } from "../../engine/generate";
 import { levelName, levelOf } from "../../engine/level";
 import { MODE_INFO } from "../../engine/modes/modes";
+import type { TwistMode } from "../../engine/modes/modes";
 import { MODE_ADVICE } from "../modes/content";
-import type { TwistMode } from "../modes/content";
 import { ModePicture } from "../modes/ModePicture";
-import { closeDialog, Dialog } from "./Dialog";
+import { closeDialog, closeFromOutside, Dialog } from "./Dialog";
 import { InfoIcon } from "./icons";
 
 /** What is being played. With a twist, pressing it shows the rule again. */
@@ -28,7 +28,7 @@ export function GameTitle({ puzzle }: { puzzle: Puzzle }) {
 }
 
 const RuleDialog = ({ mode, onClose }: { mode: TwistMode; onClose: () => void }) => (
-  <Dialog className="play-sheet play-rule" aria-labelledby="play-rule-title" onClose={onClose}>
+  <Dialog className="play-sheet play-rule" aria-labelledby="play-rule-title" onClose={onClose} onClick={closeFromOutside}>
     <ModePicture mode={mode} />
     <h2 id="play-rule-title">{MODE_INFO[mode].name}</h2>
     <p>{MODE_INFO[mode].rule}</p>

@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { CLASSIC_TECHNIQUES, DIFFICULTIES, DIFFICULTY_INFO, TECHNIQUES, TWIST_TECHNIQUES } from "../../engine/difficulty";
 import type { Technique } from "../../engine/difficulty";
-import { MODE_INFO } from "../../engine/modes/modes";
-import { MODE_ADVICE, TWIST_MODES } from "../modes/content";
+import { MODE_INFO, TWIST_MODES } from "../../engine/modes/modes";
+import { MODE_ADVICE } from "../modes/content";
 import { ModePicture } from "../modes/ModePicture";
 import { hrefFor, previousRoute } from "../router";
 import { TECHNIQUE_TEXTS } from "./content";
@@ -95,7 +95,7 @@ const WritingNotes = () => (
       </li>
       <li>
         <h3>Let notes tidy themselves</h3>
-        <p>Place a digit and it goes from the notes in its row, column and box. Erase it and the cell's own notes come back.</p>
+        <p>Place a digit and the notes it rules out go away. Erase it and they come back, along with the cell's own.</p>
         <PlacingPicture />
       </li>
       <li>
@@ -122,7 +122,10 @@ const AskingForTips = () => (
 const GameModes = () => (
   <section className="guide-section">
     <h2>Game modes</h2>
-    <p>Each one is classic sudoku with a single rule added or bent. The rest stays the same, and tips know the new rule.</p>
+    <p>
+      Each one is classic sudoku with a single rule added or bent, and tips know that rule. The techniques all work
+      there too, except for Unique Rectangle and BUG+1.
+    </p>
     <ul className="guide-modes">
       {TWIST_MODES.map((mode) => (
         <li key={mode}>

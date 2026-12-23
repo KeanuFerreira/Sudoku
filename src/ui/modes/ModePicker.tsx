@@ -20,7 +20,12 @@ export function ModePicker({ value, onChange }: ModePickerProps) {
     observer.observe(row.current!);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => showChosen(row.current!), [value]);
+  useEffect(() => {
+    // Some people tap twice. If the row moved at once, the second tap would choose another tile. Keys need no wait.
+    const wait = row.current!.querySelector(":focus-visible") ? 0 : 350;
+    const timer = setTimeout(() => showChosen(row.current!), wait);
+    return () => clearTimeout(timer);
+  }, [value]);
 
   return (
     <div className="mode-picker">
@@ -52,7 +57,8 @@ export function ModePicker({ value, onChange }: ModePickerProps) {
 /** Scrolls the row just far enough to show the chosen tile and something of its neighbors. Never scrolls the page. */
 function showChosen(row: HTMLElement, behavior: ScrollBehavior = "auto") {
   const { offsetLeft: left, offsetWidth: width } = row.querySelector<HTMLElement>(".is-chosen")!;
-  const least = left + 2 * width - row.clientWidth;
-  const most = left - width;
-  row.scrollTo({ left: Math.min(most, Math.max(least, row.scrollLeft)), behavior });
+  const middle = left + (width - row.clientWidth) / 2;
+  // None in large text, where the neighbors don't fit.
+  const slack = Math.max(0, row.clientWidth / 2 - 1.5 * width);
+  row.scrollTo({ left: Math.min(middle + slack, Math.max(middle - slack, row.scrollLeft)), behavior });
 }

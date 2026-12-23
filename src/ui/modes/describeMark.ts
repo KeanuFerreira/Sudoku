@@ -1,5 +1,6 @@
 import { houseName } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
+import { sumCell } from "../../engine/modes/clues";
 import type { Clue } from "../../engine/modes/clues";
 import { DIAGONALS, WINDOWS, WINDOWS_RULES } from "../../engine/modes/layouts";
 import type { Twist } from "../../engine/modes/rulesFor";
@@ -20,17 +21,18 @@ export function describeMark(cell: Cell, { mode, clues = [], regions }: Twist): 
       const here = clues.filter((clue) => clue.cells.includes(cell));
       const sides = here.filter(({ kind }) => kind === "dot").map(({ cells }) => sideOf(cell, cells));
       const dots = sides.length ? [`dot${sides.length > 1 ? "s" : ""} ${listOf(sides)}`] : [];
-      return [...here.map((clue) => describeClue(cell, clue)).filter(Boolean), ...dots].join(", ");
+      return [...here.map((clue) => describeClue(cell, clue, clues.indexOf(clue) + 1)).filter(Boolean), ...dots].join(", ");
     }
   }
 }
 
-function describeClue(cell: Cell, clue: Clue): string {
+/** The number tells clues apart that would sound alike without it. */
+function describeClue(cell: Cell, clue: Clue, number: number): string {
   const { cells } = clue;
   switch (clue.kind) {
     case "even": return "shaded, even";
-    case "thermo": return `thermometer, step ${cells.indexOf(cell) + 1} of ${cells.length}`;
-    case "cage": return `cage of ${cells.length} cells adding up to ${clue.sum}`;
+    case "thermo": return `thermometer ${number}, step ${cells.indexOf(cell) + 1} of ${cells.length}`;
+    case "cage": return `cage ${number} with ${cells.length} cells adding up to ${clue.sum}`;
     case "dot": return "";
   }
 }
@@ -44,4 +46,4 @@ function sideOf(cell: Cell, [a, b]: readonly Cell[]): string {
 
 /** True for the cell that has the sum of its cage in the corner. */
 export const holdsSum = (cell: Cell, { clues = [] }: Twist) =>
-  clues.some((clue) => clue.kind === "cage" && cell === Math.min(...clue.cells));
+  clues.some((clue) => clue.kind === "cage" && cell === sumCell(clue.cells));

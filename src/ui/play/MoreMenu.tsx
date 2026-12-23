@@ -3,7 +3,7 @@ import { notesIn } from "../../game/game";
 import type { Game } from "../../game/game";
 import { hrefFor } from "../router";
 import { store } from "../store";
-import { closeDialog, Dialog } from "./Dialog";
+import { closeDialog, closeFromOutside, Dialog } from "./Dialog";
 import { MoreIcon } from "./icons";
 
 export function MoreMenu({ game }: { game: Game }) {
@@ -23,7 +23,7 @@ export function MoreMenu({ game }: { game: Game }) {
           aria-label="More"
           style={below(button.current!)}
           onClose={() => setOpen((now) => (now === "menu" ? null : now))}
-          onClick={(event) => event.target === event.currentTarget && closeDialog(event)}
+          onClick={closeFromOutside}
         >
           <ul>
             <li>

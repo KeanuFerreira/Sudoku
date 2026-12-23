@@ -4,9 +4,9 @@ import type { Page } from "@playwright/test";
 import { cellAt, cellName } from "../src/engine/grid";
 import type { Cell } from "../src/engine/grid";
 import { generateTwist } from "../src/engine/modes/generate";
-import { MODE_INFO, MODES } from "../src/engine/modes/modes";
+import { MODE_INFO, MODES, TWIST_MODES } from "../src/engine/modes/modes";
 import { fillNotes, newGame } from "../src/game/game";
-import { MODE_ADVICE, TWIST_MODES } from "../src/ui/modes/content";
+import { MODE_ADVICE } from "../src/ui/modes/content";
 import { randomFrom } from "../tests/helpers";
 import { open, savedIn } from "./open";
 
@@ -66,7 +66,7 @@ test("a puzzle for the mode is made on the spot when none is ready", async ({ pa
   await expect(title(page)).toHaveText("Easy Cages");
   const { game } = await savedIn(page);
   expect(game.puzzle).toMatchObject({ mode: "cages", difficulty: "easy" });
-  await expect(page.getByRole("gridcell", { name: /cage of/ }).first()).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: /cage 1 with/ }).first()).toBeVisible();
 });
 
 test("picking another mode stops the puzzle being made", async ({ page }) => {

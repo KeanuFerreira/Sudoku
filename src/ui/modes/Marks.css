@@ -6,20 +6,30 @@
   height: 100%;
   overflow: visible;
   pointer-events: none;
-  fill: var(--shade);
+  fill: var(--print);
   /* Grid lines lie on the right and bottom edge inside each cell. This centers the marks between them. */
   transform: translate(-0.5px, -0.5px);
 }
-/* Darkens light paper and lightens dark paper, so shading shows on every highlight in both themes. */
-.board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) .marks {
-  mix-blend-mode: exclusion;
+/* Shading is thin ink, but thick enough to tell from the color of a peer cell. */
+.board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) .marks { opacity: 0.12; }
+/* Pencil and red a little stronger than elsewhere, to keep their contrast where a shaded cell is highlighted as well. */
+@media (prefers-color-scheme: light) {
+  .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) {
+    --pencil: #575e65;
+    --red: #ac2018;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) { --red: #ff9c92; }
+  /* White ink would vanish on the bright yellow of a tip. This blend mode darkens there. */
+  .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) .marks { mix-blend-mode: exclusion; }
 }
 /* The box around a highlighted note would cut into a dot. */
 .board[data-mode="dots"] .marks { z-index: 3; }
 
 .mark-diagonal {
-  stroke: var(--shade);
-  stroke-width: 3px;
+  stroke: var(--print);
+  stroke-width: 4px;
   stroke-linecap: square;
   vector-effect: non-scaling-stroke;
 }
@@ -33,7 +43,7 @@
 }
 .mark-tube {
   fill: none;
-  stroke: var(--shade);
+  stroke: var(--print);
   stroke-width: 0.28;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -49,11 +59,19 @@
   stroke: var(--print-soft);
   stroke-width: 0.027;
 }
-.mark-sum { fill: var(--print); font-size: 0.25px; font-weight: 700; }
+.mark-sum {
+  font-size: 0.25px;
+  font-weight: 700;
+  /* An edge of paper, for the bright colors of a tip. */
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 0.06px;
+  stroke-linejoin: round;
+}
 
-/* On a big board lines grow less than cells do. Plain units only: older Safari can't take calc() or cqw in a stroke. */
+/* On a big board lines grow less than cells do. Plain units only, as older Safari may ignore calc() and cqw in a stroke. */
 @container (min-width: 500px) {
-  .mark-diagonal { stroke-width: 4px; }
+  .mark-diagonal { stroke-width: 5px; }
   .mark-dot { stroke-width: 1.75px; }
   .mark-cage { stroke-width: 0.018; }
 }
@@ -62,11 +80,8 @@
 .board[data-mode="jigsaw"] .cell:is([data-column="2"], [data-column="5"]) { border-right: 1px solid var(--rule); }
 .board[data-mode="jigsaw"] .cell:is([data-row="2"], [data-row="5"]) { border-bottom: 1px solid var(--rule); }
 
-/* Leaves room for the sum. */
-.cell.has-sum .notes { padding: 24% 3% 7%; line-height: 0.85; }
-@media (prefers-color-scheme: dark) {
-  /* The sum is white here and would vanish on the bright yellow. */
-  .cell.has-sum[data-background="tip-target"] {
-    background: linear-gradient(var(--surface) 0 0) 0 0 / 38% 24% no-repeat var(--marker-target);
-  }
-}
+/* Leaves room for dots, cage lines and sums. The line height lets a row be lower than its digits. */
+.board:is([data-mode="dots"], [data-mode="cages"]) .notes { padding: 9%; line-height: 0.7; }
+.cell.has-sum .notes { padding: 23% 9% 10%; font-size: 2.95cqw; }
+/* Only a clue turns cells with notes red, where pencil would be hard to read. */
+.cell[data-background="blocker"] > .notes { color: var(--print); }

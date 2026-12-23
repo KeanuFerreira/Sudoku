@@ -12,26 +12,27 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
-  scroll-padding: 6px;
   scrollbar-width: none;
 }
 .mode-tiles::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .mode-tiles { scroll-behavior: smooth; }
 }
-/* The half tile at the edge tells that there is more. */
+/* A tile cut off at the edge tells that there is more. */
 @container (min-width: 380px) { .mode-tiles { --shown: 5.5; } }
-@container (min-width: 540px) { .mode-tiles { --shown: 7.5; } }
-@container (min-width: 700px) { .mode-tiles { --shown: 9; } }
+@container (min-width: 568px) { .mode-tiles { --shown: 9; } }
 
 .mode-tile {
   position: relative;
   flex: none;
-  scroll-snap-align: start;
+  scroll-snap-align: center;
   display: grid;
+  grid-template-columns: 100%;
   justify-items: center;
   gap: 4px;
   width: calc((100cqw + var(--space)) / var(--shown) - var(--space));
+  /* Wide enough for every name, however large the text. */
+  min-width: 3.5rem;
   padding: 6px 0;
   border-radius: 10px;
   color: var(--print-soft);
@@ -54,6 +55,7 @@
 .mode-tile.is-chosen {
   background: var(--surface);
   box-shadow: 0 0 0 2px var(--pen);
+  outline: 2px solid transparent; /* Takes the place of the shadow in high contrast themes. */
   color: var(--pen);
   font-weight: 700;
 }

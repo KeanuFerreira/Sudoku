@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { CELLS, columnOf, rowOf } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
 import type { Clue } from "../../engine/modes/clues";
@@ -8,7 +9,7 @@ import { Cage } from "./Cage";
 import "./Marks.css";
 
 /** What a game mode prints on the board, between the cells and their digits. One unit is one cell. */
-export function Marks({ twist: { mode = "classic", clues = [], regions } }: { twist: Twist }) {
+export const Marks = memo(function Marks({ twist: { mode = "classic", clues = [], regions } }: { twist: Twist }) {
   if (mode === "classic" || mode === "knight") return null;
   return (
     <svg className="marks" viewBox="0 0 9 9" aria-hidden="true">
@@ -20,7 +21,7 @@ export function Marks({ twist: { mode = "classic", clues = [], regions } }: { tw
       {clues.map((clue) => <ClueMark key={clue.cells.join()} clue={clue} />)}
     </svg>
   );
-}
+});
 
 /** Every side between two cells of different shapes. */
 const edgesOf = (regions: Regions) =>
