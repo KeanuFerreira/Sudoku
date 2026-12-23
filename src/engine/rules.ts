@@ -1,5 +1,5 @@
 import { bit, CELLS, columnOf, houseName as classicHouseName, HOUSES, rowOf } from "./grid";
-import type { Cell, House, Mask, Values } from "./grid";
+import type { Cell, Digit, House, Mask, Values } from "./grid";
 import { clueConflicts, ruledOutByClue } from "./modes/clues";
 import type { Clue } from "./modes/clues";
 import type { Mode } from "./modes/modes";
@@ -69,12 +69,19 @@ export function digitsSeenBy(cell: Cell, values: Values, rules: Rules): Mask {
   return mask;
 }
 
-/** Cells whose digit breaks the rules: it repeats where it may not, or a clue can't be met. */
-export function conflictsIn(values: Values, rules: Rules): Cell[] {
-  const broken = new Set(rules.clues.flatMap((clue) => clueConflicts(clue, values)));
-  return CELLS.filter(
-    (cell) => values[cell] && (broken.has(cell) || rules.peers[cell].some((peer) => values[peer] === values[cell])),
-  );
+/** Takes out of `notes`, in place, what a digit just written in `cell` rules out in the other cells. */
+export function sweep(cell: Cell, digit: Digit, values: Values, notes: Mask[], rules: Rules) {
+  for (const peer of rules.peers[cell]) notes[peer] &= ~bit(digit);
+  for (const clue of cluesAt(rules)[cell]) {
+    for (const other of clue.cells) if (other !== cell) notes[other] &= ~ruledOutByClue(clue, other, values);
+  }
+}
+
+/** Cells whose digit breaks the rules: it repeats where it may not, or a clue can't be met. Leaves out any `givens`. */
+export function conflictsIn(values: Values, rules: Rules, givens?: Values): Cell[] {
+  const broken = new Set(rules.clues.flatMap((clue) => clueConflicts(clue, values, givens)));
+  const breaksRules = (cell: Cell) => broken.has(cell) || rules.peers[cell].some((peer) => values[peer] === values[cell]);
+  return CELLS.filter((cell) => values[cell] && !givens?.[cell] && breaksRules(cell));
 }
 
 /** Works something out once for each set of rules, because the solver asks for it all the time. */

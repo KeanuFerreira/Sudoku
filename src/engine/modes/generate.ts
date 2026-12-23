@@ -1,7 +1,7 @@
 import { Board } from "../board";
 import { isHarder } from "../difficulty";
 import type { Difficulty } from "../difficulty";
-import { fits } from "../generate";
+import { fits, shuffled } from "../generate";
 import type { Puzzle, Random } from "../generate";
 import { CELLS, formatGrid } from "../grid";
 import type { Cell, Values } from "../grid";
@@ -11,44 +11,53 @@ import type { Rules } from "../rules";
 import type { Clue } from "./clues";
 import { bendBoxes } from "./layouts";
 import { drawCages, layThermometers, placeDots, shadeEvens } from "./makeClues";
-import type { Mode } from "./modes";
+import type { TwistMode } from "./modes";
 import { rulesFor } from "./rulesFor";
 import type { Twist } from "./rulesFor";
-import { isImplied, searchWithRules, shuffled } from "./search";
+import { isImplied, searchWithRules } from "./search";
 
 /**
  * Makes a puzzle with a twist that needs exactly the requested difficulty. The digits alone, without the twist,
- * always leave more than one solution, so ignoring the twist never works.
+ * never lead to one solution, so ignoring the twist never works.
  */
-export function generateTwist(mode: Mode, difficulty: Difficulty, random: Random = Math.random): Puzzle {
+export function generateTwist(mode: TwistMode, difficulty: Difficulty, random: Random = Math.random): Puzzle {
   for (;;) {
     const puzzle = attempt(mode, difficulty, random);
     if (puzzle) return puzzle;
   }
 }
 
+/** Taking digits away is most of the work, so each result gets this many chances to become a puzzle. */
+const REPAIRS = 8;
+
 /** One try. Null when the puzzle came out easier than asked, or can be solved without the twist. */
-export function attempt(mode: Mode, difficulty: Difficulty, random: Random): Puzzle | null {
+function attempt(mode: TwistMode, difficulty: Difficulty, random: Random): Puzzle | null {
   const start = layOut(mode, difficulty, random);
   if (!start) return null;
   const { solution, twist } = start;
   const rules = rulesFor(twist);
-  const givens = thin(solution, rules, random);
-  help(givens, solution, rules, difficulty, random);
-  if (!fits(givens, difficulty, rules) || !needsTwist(givens)) return null;
-  return {
-    id: Math.floor(random() * 2 ** 48).toString(36),
-    givens: formatGrid(givens),
-    solution: formatGrid(solution),
-    difficulty,
-    ...twist,
-  };
+  const fewest = thin(solution, rules, random);
+  for (let i = 0; i < REPAIRS; i++) {
+    const givens = [...fewest];
+    const isChanged = help(givens, solution, rules, difficulty, random);
+    if (fits(givens, difficulty, rules) && needsTwist(givens)) {
+      return {
+        id: Math.floor(random() * 2 ** 48).toString(36),
+        givens: formatGrid(givens),
+        solution: formatGrid(solution),
+        difficulty,
+        ...twist,
+      };
+    }
+    if (!isChanged) return null; // It would come out the same every time.
+  }
+  return null;
 }
 
 const EMPTY: Values = CELLS.map(() => 0);
 
 /** A full grid and the twist it obeys. Null when a layout is hard to fill. */
-function layOut(mode: Mode, difficulty: Difficulty, random: Random): { solution: Values; twist: Twist } | null {
+function layOut(mode: TwistMode, difficulty: Difficulty, random: Random): { solution: Values; twist: Twist } | null {
   const layout: Twist = mode === "jigsaw" ? { mode, regions: bendBoxes(random) } : { mode };
   const [solution] = searchWithRules(EMPTY, rulesFor(layout), { limit: 1, random, maxGuesses: 500 }).solutions;
   if (!solution) return null;
@@ -58,7 +67,7 @@ function layOut(mode: Mode, difficulty: Difficulty, random: Random): { solution:
   return { solution, twist: clues ? { mode, clues } : layout };
 }
 
-function cluesFor(mode: Mode, solution: Values, isSparse: boolean, random: Random): Clue[] | null {
+function cluesFor(mode: TwistMode, solution: Values, isSparse: boolean, random: Random): Clue[] | null {
   switch (mode) {
     case "even": return shadeEvens(solution, random, 16);
     case "thermo": return layThermometers(solution, random, 6);
@@ -80,24 +89,43 @@ function thin(solution: Values, rules: Rules, random: Random): number[] {
   return givens;
 }
 
-/** Puts givens back, in place, until logic up to the difficulty can finish the puzzle. */
-function help(givens: number[], solution: Values, rules: Rules, difficulty: Difficulty, random: Random) {
-  const board = Board.from(givens, undefined, rules);
+/** Puts givens back, in place, until logic up to the difficulty can finish the puzzle. False when it already could. */
+function help(givens: number[], solution: Values, rules: Rules, difficulty: Difficulty, random: Random): boolean {
+  let board = Board.from(givens, undefined, rules);
+  let isChanged = false;
+  /** Steps since the last digit. */
+  let idle = 0;
   while (!board.isFull) {
-    const step = difficulty === "easy" && isFiddly(board) ? null : nextStep(board, difficulty);
+    const step = isSlow(board, difficulty, idle) ? null : nextStep(board, difficulty);
     if (step) {
       board.apply(step);
+      idle = step.placements.length ? 0 : idle + 1;
       continue;
     }
     const open = CELLS.filter((cell) => !board.values[cell]);
     const plain = open.filter((cell) => isPlain(cell, rules));
     const [cell] = shuffled(plain.length ? plain : open, random);
     givens[cell] = solution[cell];
-    board.place(cell, solution[cell]);
+    isChanged = true;
+    if (isHarder(difficulty, "medium")) {
+      board.place(cell, solution[cell]);
+    } else {
+      // The new digit changes the way to this point too, so it starts over to see if that is quick enough now.
+      board = Board.from(givens, undefined, rules);
+      idle = 0;
+    }
   }
+  return isChanged;
 }
 
 const isPlain = (cell: Cell, rules: Rules) => !cluesAt(rules)[cell].length;
+
+/**
+ * True when the next digit is too hard to get to for the level. In classic sudoku that never happens, but clues and
+ * extra ways to see leave far fewer givens and far more to rule out. From hard on, that is what notes are for.
+ */
+const isSlow = (board: Board, difficulty: Difficulty, idle: number) =>
+  difficulty === "easy" ? isFiddly(board) : difficulty === "medium" && idle > 3;
 
 /** True when a beginner would have to hunt, because fewer than three cells can be filled right now. */
 function isFiddly(board: Board): boolean {
@@ -114,5 +142,8 @@ function isFiddly(board: Board): boolean {
   return ready.size < Math.min(3, board.values.filter((value) => !value).length);
 }
 
-/** True when the digits by themselves, played by classic rules, leave more than one solution. */
-const needsTwist = (givens: Values) => searchWithRules(givens, CLASSIC, { maxGuesses: 200 }).solutions.length > 1;
+/** True when the digits by themselves, played by classic rules, have several solutions or, in a jigsaw, maybe none. */
+function needsTwist(givens: Values): boolean {
+  const { solutions, isComplete } = searchWithRules(givens, CLASSIC, { maxGuesses: 200 });
+  return solutions.length > 1 || (isComplete && !solutions.length);
+}

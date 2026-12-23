@@ -111,7 +111,7 @@ function tipsReachTheEnd(grid: Values, difficulty: Difficulty) {
   return true;
 }
 
-function shuffled<T>(items: readonly T[], random: Random): T[] {
+export function shuffled<T>(items: readonly T[], random: Random): T[] {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));

@@ -1,8 +1,7 @@
 import type { Technique } from "./difficulty";
 import { ALL_DIGITS, bit, CELLS, has } from "./grid";
 import type { Cell, Digit, House, Mask, Values } from "./grid";
-import { ruledOutByClue } from "./modes/clues";
-import { boxes, CLASSIC, cluesAt, digitsSeenBy, sight } from "./rules";
+import { boxes, CLASSIC, digitsSeenBy, sight, sweep } from "./rules";
 import type { Rules } from "./rules";
 
 /** A digit in a particular cell: a placement, a note or a candidate. */
@@ -22,7 +21,7 @@ export interface Step {
   key: CellDigit[];
   /** A second group to tell apart from the first: the other color, the wings, the links. */
   other: CellDigit[];
-  /** Rows, columns and boxes to shade. */
+  /** Rows, columns, boxes and what else the rules have of the kind, to shade. */
   houses: House[];
   /** Other cells to shade: the clue the step is about, or what the twist rules a digit out with. */
   area: Cell[];
@@ -95,11 +94,7 @@ export class Board {
   place(cell: Cell, digit: Digit) {
     this.values[cell] = digit;
     this.candidates[cell] = 0;
-    const keep = ~bit(digit);
-    for (const peer of this.peers[cell]) this.candidates[peer] &= keep;
-    for (const clue of cluesAt(this.rules)[cell]) {
-      for (const other of clue.cells) this.candidates[other] &= ~ruledOutByClue(clue, other, this.values);
-    }
+    sweep(cell, digit, this.values, this.candidates, this.rules);
   }
 
   eliminate(cell: Cell, digit: Digit) {

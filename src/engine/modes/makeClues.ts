@@ -1,14 +1,14 @@
+import { shuffled } from "../generate";
 import type { Random } from "../generate";
 import { CELLS, columnOf, rowOf } from "../grid";
 import type { Cell, Values } from "../grid";
 import type { Clue } from "./clues";
 import { cellsBeside } from "./layouts";
-import { shuffled } from "./search";
 
 /** Shades some of the cells that hold an even digit. */
 export function shadeEvens(solution: Values, random: Random, count: number): Clue[] {
   const evens = CELLS.filter((cell) => solution[cell] % 2 === 0);
-  return [{ kind: "even", cells: shuffled(evens, random).slice(0, count).sort((a, b) => a - b) }];
+  return shuffled(evens, random).slice(0, count).sort((a, b) => a - b).map((cell) => ({ kind: "even", cells: [cell] }));
 }
 
 /** Puts dots between some of the neighbors that are one apart. */

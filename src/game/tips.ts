@@ -38,11 +38,10 @@ export function findTip(game: Game): Tip | null {
   const board = Board.from(game.values, undefined, rulesOf(game));
   const known = ruledOut(game);
   for (let step = nextStep(board); step; step = nextStep(board)) {
-    const eliminations = step.eliminations.filter(({ cell, digit }) => !has(known[cell], digit));
-    if (step.placements.length || eliminations.length) {
-      return { kind: "step", step: explainTwist({ ...step, eliminations }, board), candidates: board.candidates };
-    }
-    board.apply(step);
+    const done = step.eliminations.filter(({ cell, digit }) => has(known[cell], digit));
+    if (!done.length) return { kind: "step", step: explainTwist(step, board), candidates: board.candidates };
+    // Looks again without what is done, so that the words are about what is left.
+    for (const { cell, digit } of done) board.eliminate(cell, digit);
   }
   const open = CELLS.filter((cell) => !game.values[cell]);
   const cell = open.reduce((a, b) => (sizeOf(board.candidates[b]) < sizeOf(board.candidates[a]) ? b : a));

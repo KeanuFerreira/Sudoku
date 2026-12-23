@@ -3,7 +3,7 @@ import type { Cell, Digit, Mask, Values } from "../grid";
 
 /** A clue printed on the board. Plain data, so it can be saved with its puzzle. */
 export type Clue =
-  /** Cells that hold even digits. */
+  /** A shaded cell, which holds an even digit. Each one is a clue of its own, as they say nothing about one another. */
   | { readonly kind: "even"; readonly cells: readonly Cell[] }
   /** Digits rise from the first cell, the bulb, to the last. */
   | { readonly kind: "thermo"; readonly cells: readonly Cell[] }
@@ -76,7 +76,7 @@ const scratch: Options = new Array<Mask>(81).fill(0);
  * True when the clue can still be filled around the digits on the board, whatever the notes say.
  * `without` leaves one cell's digit out. Afterwards `scratch` holds the digits each cell of the clue could take.
  */
-function fits(clue: Clue, values: Values, without?: Cell): boolean {
+function canBeMet(clue: Clue, values: Values, without?: Cell): boolean {
   for (const cell of clue.cells) scratch[cell] = cell !== without && values[cell] ? bit(values[cell]) : ALL_DIGITS;
   return narrow(clue, scratch);
 }
@@ -86,15 +86,21 @@ function fits(clue: Clue, values: Values, without?: Cell): boolean {
  * When those already break the clue among themselves, this cell is not to blame and nothing is ruled out.
  */
 export const ruledOutByClue = (clue: Clue, cell: Cell, values: Values): Mask =>
-  fits(clue, values, cell) ? ALL_DIGITS & ~scratch[cell] : 0;
+  canBeMet(clue, values, cell) ? ALL_DIGITS & ~scratch[cell] : 0;
 
-/** The filled cells to blame when the digits on the board break a clue. Empty while the clue can still be met. */
-export function clueConflicts(clue: Clue, values: Values): Cell[] {
-  if (fits(clue, values)) return [];
-  const filled = clue.cells.filter((cell) => values[cell]);
-  const culprits = filled.filter((cell) => fits(clue, values, cell));
-  return culprits.length ? culprits : filled;
+/**
+ * The filled cells to blame when the digits on the board break a clue. Empty while the clue can still be met.
+ * The printed `givens` are always right, so they are never to blame.
+ */
+export function clueConflicts(clue: Clue, values: Values, givens?: Values): Cell[] {
+  if (canBeMet(clue, values)) return [];
+  const suspects = clue.cells.filter((cell) => values[cell] && !givens?.[cell]);
+  const culprits = suspects.filter((cell) => canBeMet(clue, values, cell));
+  return culprits.length ? culprits : suspects;
 }
+
+/** The cell of a cage that shows the sum: the first in reading order. */
+export const sumCell = (cells: readonly Cell[]): Cell => Math.min(...cells);
 
 /** Every mix of digits that fills a cage from the options given, each as a set. */
 export function cageMixes(cells: readonly Cell[], sum: number, options: Options): Mask[] {
@@ -110,5 +116,5 @@ export function cageMixes(cells: readonly Cell[], sum: number, options: Options)
     }
   };
   fill(0, 0, sum);
-  return [...mixes].sort((a, b) => a - b);
+  return [...mixes];
 }

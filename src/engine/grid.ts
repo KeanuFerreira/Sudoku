@@ -4,7 +4,7 @@ export type Cell = number;
 export type Digit = number;
 /** A set of digits as bits: bit `d - 1` stands for digit `d`. */
 export type Mask = number;
-/** A row, column or box as an index into `HOUSES`: rows 0-8, columns 9-17, boxes 18-26. */
+/** A group of nine cells by its number: rows 0-8, columns 9-17, boxes 18-26, and from 27 on what a game mode adds. */
 export type House = number;
 /** 81 digits, 0 for empty. */
 export type Values = readonly number[];
@@ -28,13 +28,6 @@ export const HOUSES: readonly (readonly Cell[])[] = [
   ...nine.map((column) => nine.map((i) => cellAt(i, column))),
   ...nine.map((box) => CELLS.filter((cell) => boxOf(cell) === box)),
 ];
-
-/** True when two different cells share a row, column or box. */
-export const sees = (a: Cell, b: Cell) =>
-  a !== b && (rowOf(a) === rowOf(b) || columnOf(a) === columnOf(b) || boxOf(a) === boxOf(b));
-
-/** The 20 cells each cell sees. */
-export const PEERS: readonly (readonly Cell[])[] = CELLS.map((cell) => CELLS.filter((other) => sees(cell, other)));
 
 // Digit sets
 

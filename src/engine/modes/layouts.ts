@@ -18,7 +18,7 @@ export const WINDOWS: readonly (readonly Cell[])[] = [[1, 1], [1, 5], [5, 1], [5
 );
 const KNIGHT_MOVES = [[1, 2], [2, 1], [2, -1], [1, -2]] as const;
 /** Every pair of cells a knight's move apart, once. */
-export const KNIGHT_PAIRS: readonly (readonly [Cell, Cell])[] = CELLS.flatMap((cell) =>
+const KNIGHT_PAIRS: readonly (readonly [Cell, Cell])[] = CELLS.flatMap((cell) =>
   KNIGHT_MOVES.map(([rows, columns]) => [rowOf(cell) + rows, columnOf(cell) + columns])
     .filter(([row, column]) => row < 9 && column >= 0 && column < 9)
     .map(([row, column]) => [cell, cellAt(row, column)] as const),
@@ -58,20 +58,21 @@ const opposite = (cell: Cell): Cell => 80 - cell;
 
 /**
  * Bends the usual boxes out of shape by swapping cells between neighbors. The result looks the same upside down,
- * which makes it look designed rather than accidental. Every box keeps most of its cells, so that it is still
- * the top-left box, the center box and so on.
+ * which makes it look designed rather than accidental. No box stays square, but each keeps most of its cells, so
+ * that it is still the top-left box, the center box and so on.
  */
-export function bendBoxes(random: Random, swaps = 20): Regions {
+export function bendBoxes(random: Random): Regions {
   let regions: readonly number[];
+  const kept = (box: number) => CELLS.filter((cell) => boxOf(cell) === box && regions[cell] === box).length;
   do {
     regions = CELLS.map(boxOf);
-    for (let done = 0; done < swaps; ) {
+    for (let done = 0; done < 20; ) {
       const next = swapCells(regions, random);
       if (!next) continue;
       regions = next;
       done++;
     }
-  } while (nine.some((box) => CELLS.filter((cell) => boxOf(cell) === box && regions[cell] === box).length < 5));
+  } while (nine.some((box) => kept(box) < 5 || kept(box) > 7));
   return regions.join("");
 }
 

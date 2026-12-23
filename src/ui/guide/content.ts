@@ -5,6 +5,8 @@ export interface TechniqueText {
   summary: string;
   /** Why it works. */
   idea: string;
+  /** When it doesn't. */
+  limit?: string;
   /** Where to look for it. */
   spot: string;
   /** What the colors in the example stand for, when it is more than just "the pattern". */
@@ -45,8 +47,8 @@ export const TECHNIQUE_TEXTS: Record<Technique, TechniqueText> = {
   },
   thermometer: {
     summary: "Digits that leave no room for the rest of a thermometer",
-    idea: "Digits rise from the bulb to the tip. So a cell has to be higher than the lowest digit that fits before it, and lower than the highest digit that fits after it. Every other note in it can go.",
-    spot: "Start with the long ones: in a thermometer with six cells, the bulb is at most 4 and the tip at least 6. Each digit you place and each note you remove can move the limits for the whole thermometer, so follow it in both directions again.",
+    idea: "Digits rise from the bulb to the other end. So a cell has to be higher than the lowest digit that fits before it, and lower than the highest digit that fits after it. Every other note in it can go.",
+    spot: "Start with the long ones: in a thermometer with six cells, the bulb is at most 4 and the other end at least 6. Each digit you place and each note you remove can move the limits for the whole thermometer, so follow it in both directions again.",
   },
   dot: {
     summary: "A digit with no partner across a dot",
@@ -117,6 +119,7 @@ export const TECHNIQUE_TEXTS: Record<Technique, TechniqueText> = {
   "unique-rectangle": {
     summary: "Four corners that would allow two solutions",
     idea: "A good puzzle has only one solution. Picture four cells in two rows, two columns and two boxes that could all end up with the same two digits, say 4 and 9. Swapping the 4s and 9s would then give a second solution. That can't happen, so at least one of the four cells must hold another digit.",
+    limit: "Only use it in classic sudoku. In the other game modes, the extra rule can forbid the swap, so there may be no second solution.",
     spot: "Look for a rectangle in exactly two boxes whose corners share the same two notes. When three corners have nothing else, both digits can go from the fourth. When two corners have extra notes, one of the extras must be right, and that can rule out other notes.",
     yellow: "The matching notes",
     green: "One of these is right",
@@ -150,6 +153,7 @@ export const TECHNIQUE_TEXTS: Record<Technique, TechniqueText> = {
   "bug-plus-one": {
     summary: "One cell saves the puzzle from having two solutions",
     idea: "BUG is short for bivalue universal grave: every empty cell has exactly two notes, and every digit has exactly two places wherever it is missing. A board like that never has just one solution. So when a single cell has a third note, that note is what keeps the puzzle sound, and it must be the answer.",
+    limit: "Only use it in classic sudoku. In the other game modes, the extra rule can leave a board like that with a single solution.",
     spot: "Look out for it near the end, when every empty cell has two notes except one with three. In that cell, find the digit that shows up three times in its row, column or box. That digit goes in the cell.",
     yellow: "The digit that shows up three times",
   },

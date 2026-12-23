@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { Board } from "../src/engine/board";
-import { bit, CELLS, digitsIn, has, HOUSES, PEERS } from "../src/engine/grid";
+import { bit, CELLS, digitsIn, has, HOUSES } from "../src/engine/grid";
 import type { Cell, Digit } from "../src/engine/grid";
 import { clueConflicts } from "../src/engine/modes/clues";
 import type { Clue } from "../src/engine/modes/clues";
-import { bendBoxes, cellsBeside, DIAGONAL_RULES, jigsawRules, KNIGHT_RULES, WINDOWS_RULES } from "../src/engine/modes/layouts";
+import { bendBoxes, DIAGONAL_RULES, jigsawRules, KNIGHT_RULES, WINDOWS_RULES } from "../src/engine/modes/layouts";
 import { boxes, CLASSIC, conflictsIn, digitsSeenBy, makeRules, sight } from "../src/engine/rules";
 import type { Rules } from "../src/engine/rules";
-import { randomFrom } from "./helpers";
+import { isConnected, PEERS, randomFrom } from "./helpers";
 
 const withDigits = (digits: Record<Cell, Digit>) => CELLS.map((cell) => digits[cell] ?? 0);
 const withClues = (...clues: Clue[]) => makeRules({ mode: "thermo", houses: HOUSES, clues });
@@ -40,18 +40,16 @@ describe("layouts", () => {
     // From a corner, both moves end inside the box.
     expect(newPeers(0, KNIGHT_RULES)).toEqual([]);
   });
-  it("bends the boxes into nine connected shapes that still sit where the usual ones do", () => {
+  it("bends every box into a connected shape that still sits where the usual one does", () => {
     for (let seed = 1; seed <= 30; seed++) {
-      const rules = jigsawRules(bendBoxes(randomFrom(seed)));
-      rules.houses.slice(18).forEach((shape, i) => {
+      jigsawRules(bendBoxes(randomFrom(seed))).houses.slice(18).forEach((shape, i) => {
         expect(shape).toHaveLength(9);
-        const reached = new Set([shape[0]]);
-        for (const cell of reached) for (const next of cellsBeside(cell)) if (shape.includes(next)) reached.add(next);
-        expect(reached.size).toBe(9);
+        expect(isConnected(shape)).toBe(true);
         // Tips call them "the top-left box" and so on.
-        expect(shape.filter((cell) => HOUSES[18 + i].includes(cell)).length).toBeGreaterThan(4);
+        const kept = shape.filter((cell) => HOUSES[18 + i].includes(cell)).length;
+        expect(kept).toBeGreaterThan(4);
+        expect(kept).toBeLessThan(8);
       });
-      expect(boxes(rules)).not.toEqual(boxes(CLASSIC));
     }
   });
   it.each([DIAGONAL_RULES, WINDOWS_RULES, KNIGHT_RULES, jigsawRules(bendBoxes(randomFrom(1)))])(
@@ -102,9 +100,12 @@ describe("clues", () => {
     expect(possible(12, { 2: 7 }, rules)).not.toContain(7);
   });
   it("allows even digits only in shaded cells", () => {
-    const rules = withClues({ kind: "even", cells: [4, 60] });
+    const rules = withClues({ kind: "even", cells: [4] }, { kind: "even", cells: [60] });
     expect(possible(60, {}, rules)).toEqual([2, 4, 6, 8]);
     expect(possible(4, { 5: 2 }, rules)).toEqual([4, 6, 8]);
+    // An odd digit in one of them changes nothing for the other.
+    expect(possible(60, { 4: 1 }, rules)).toEqual([2, 4, 6, 8]);
+    expect(conflictsIn(withDigits({ 4: 1, 60: 2 }), rules)).toEqual([4]);
   });
   it("narrows the other cells of a clue when a digit is placed", () => {
     const board = Board.from(withDigits({}), undefined, thermo);
@@ -121,5 +122,13 @@ describe("clues", () => {
     expect(conflictsIn(withDigits({ 40: 3, 41: 7 }), dot)).toEqual([40, 41]);
     expect(conflictsIn(withDigits({ 0: 1, 1: 2, 9: 3 }), cage)).toEqual([0, 1, 9]);
     expect(conflictsIn(withDigits({ 0: 1, 1: 2, 9: 7 }), cage)).toEqual([9]);
+  });
+  it("never blames a printed digit", () => {
+    // Only a 9 in place of the 2 could bring this cage to 17, but the 2 is printed.
+    const heavy = withClues({ kind: "cage", cells: [0, 1, 9], sum: 17 });
+    const digits = withDigits({ 0: 2, 1: 3, 9: 5 });
+    expect(conflictsIn(digits, heavy)).toEqual([0]);
+    expect(conflictsIn(digits, heavy, withDigits({ 0: 2 }))).toEqual([1, 9]);
+    expect(conflictsIn(withDigits({ 0: 5, 80: 7, 72: 5 }), CLASSIC, withDigits({ 0: 5 }))).toEqual([72]);
   });
 });

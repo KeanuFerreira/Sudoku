@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { bit, CELLS, cellAt, digitsIn, has, maskOf, PEERS } from "../src/engine/grid";
+import { bit, CELLS, cellAt, digitsIn, has, maskOf } from "../src/engine/grid";
 import type { Cell, Digit } from "../src/engine/grid";
 import { fillNotes, isSolved, newGame, notesIn, wrongCells } from "../src/game/game";
 import {
   canErase, DEFAULT_SETTINGS, digitsLeft, elapsedAt, line, lookOf, newSession, notedDigits, reduceSession, writesNotes,
 } from "../src/game/session";
 import type { Session, SessionAction, Settings } from "../src/game/session";
-import { samplePuzzle, SOLUTION } from "./helpers";
+import { PEERS, samplePuzzle, SOLUTION } from "./helpers";
 
 // 53. .7. ...             534 678 912
 // 6.. 195 ...             672 195 348

@@ -20,7 +20,7 @@ export interface Example {
 
 /**
  * Picked from many generated positions for being easy to read. In each of them the technique works on the plain
- * notes, those the digits on the board allow, so the digits are all there is to store.
+ * notes, those the digits on the board allow, so the digits are all there is to store, next to any twist below.
  */
 const POSITIONS: Record<Technique, string> = {
   "full-house": "....1.2...5.9328.6.3...85.....5496..6...81..5...27638..1862...3...19.42.423......",

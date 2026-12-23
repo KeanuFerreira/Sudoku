@@ -1,8 +1,9 @@
 import { makeStep } from "../board";
 import type { Board, CellDigit, Finder } from "../board";
 import type { Technique } from "../difficulty";
-import { ALL_DIGITS, bit, cellName, DIGITS } from "../grid";
-import { cageMixes, highest, lowest, narrow, neighborsOf } from "../modes/clues";
+import { ALL_DIGITS, bit, cellName, DIGITS, has } from "../grid";
+import type { Cell } from "../grid";
+import { cageMixes, highest, lowest, narrow, neighborsOf, sumCell } from "../modes/clues";
 import type { Clue, Options } from "../modes/clues";
 import { boxesFirst } from "../rules";
 import { notesOf, notesSeeing } from "./patterns";
@@ -37,10 +38,10 @@ export const sharedView: Finder = (board) => {
 };
 
 type ClueOf<Kind extends Clue["kind"]> = Extract<Clue, { kind: Kind }>;
-/** `now` and `next` are the notes in the clue's cells before and after the step, `first` a note that goes. */
+/** `now` and `next` are the notes in the clue's cells before and after the step. */
 type Describe<Kind extends Clue["kind"]> = (
-  clue: ClueOf<Kind>, now: Options, next: Options, first: CellDigit,
-) => { nudge: string; explanation: string; rest: string };
+  clue: ClueOf<Kind>, eliminations: readonly CellDigit[], now: Options, next: Options,
+) => { nudge: string; explanation: string };
 
 /** Finds digits that a clue's other cells leave no room for. */
 const clueFinder = <Kind extends Clue["kind"]>(kind: Kind, technique: Technique, describe: Describe<Kind>): Finder => {
@@ -52,11 +53,7 @@ const clueFinder = <Kind extends Clue["kind"]>(kind: Kind, technique: Technique,
       if (!narrow(clue, next)) continue;
       const eliminations = clue.cells.flatMap((cell) => candidatesIn(board, [cell], ALL_DIGITS & ~next[cell]));
       if (!eliminations.length) continue;
-      const { nudge, explanation, rest } = describe(clue, now, next, eliminations[0]);
-      return makeStep({
-        technique, eliminations, nudge, area: [...clue.cells],
-        explanation: eliminations.length > 1 && rest ? `${explanation} ${rest}` : explanation,
-      });
+      return makeStep({ technique, eliminations, area: [...clue.cells], ...describe(clue, eliminations, now, next) });
     }
     return null;
   };
@@ -65,37 +62,58 @@ const clueFinder = <Kind extends Clue["kind"]>(kind: Kind, technique: Technique,
 const optionsOf = ({ values, candidates }: Board, { cells }: Clue): Options =>
   Object.fromEntries(cells.map((cell) => [cell, values[cell] ? bit(values[cell]) : candidates[cell]]));
 
-export const thermometer = clueFinder("thermo", "thermometer", ({ cells }, _, next, { cell, digit }) => {
-  const isTooLow = digit < lowest(next[cell]);
-  const other = cells[cells.indexOf(cell) + (isTooLow ? -1 : 1)];
+/** Follows the explanation of a single note. */
+const andTheRest = (eliminations: readonly CellDigit[]) =>
+  eliminations.length > 1 ? " The other crossed-out notes don't fit either." : "";
+
+export const thermometer = clueFinder("thermo", "thermometer", ({ cells }, eliminations, _, next) => {
+  // One limit leads to the next, so this starts with the one that the notes show: the lowest digits go from the bulb
+  // on, the highest from the other end back.
+  const tooLow = eliminations.find(({ cell, digit }) => digit < lowest(next[cell]));
+  const { cell } = tooLow ?? eliminations[eliminations.length - 1];
+  const other = cells[cells.indexOf(cell) + (tooLow ? -1 : 1)];
   return {
     nudge: `Follow the thermometer that starts in ${cellName(cells[0])}.`,
     explanation:
       `Digits rise from the bulb. ${capitalize(cellName(other))} is ` +
-      (isTooLow
+      (tooLow
         ? `at least ${lowest(next[other])}, so ${cellName(cell)} has to be higher.`
-        : `at most ${highest(next[other])}, so ${cellName(cell)} has to be lower.`),
-    rest: "The other crossed-out notes don't fit either.",
+        : `at most ${highest(next[other])}, so ${cellName(cell)} has to be lower.`) +
+      andTheRest(eliminations),
   };
 });
 
-export const dot = clueFinder("dot", "dot", ({ cells }, _now, _next, { cell, digit }) => ({
-  nudge: `Look at the dot between ${listOf(cells.map(cellName))}.`,
-  explanation:
-    `The digits beside a dot are one apart. If ${cellName(cell)} were ${digit}, the cell across the dot ` +
-    `would have to be ${listDigits(neighborsOf(bit(digit)), "or")}, which it can't be.`,
-  rest: "The other crossed-out notes don't fit either.",
-}));
-
-export const cage = clueFinder("cage", "cage", ({ cells, sum }, now) => {
-  const mixes = cageMixes(cells, sum, now).map((mix) => listDigits(mix)).sort();
+export const dot = clueFinder("dot", "dot", ({ cells }, eliminations) => {
+  const [{ cell, digit }] = eliminations;
   return {
-    nudge: `Look at the cage that adds up to ${sum}.`,
+    nudge: `Look at the dot between ${listOf(cells.map(cellName))}.`,
+    explanation:
+      `The digits beside a dot are one apart. If ${cellName(cell)} were ${digit}, the cell across the dot ` +
+      `would have to be ${listDigits(neighborsOf(bit(digit)), "or")}, which it can't be.${andTheRest(eliminations)}`,
+  };
+});
+
+export const cage = clueFinder("cage", "cage", ({ cells, sum }, eliminations, now) => {
+  const mixes = cageMixes(cells, sum, now);
+  const isInMix = ({ digit }: CellDigit) => mixes.some((mix) => has(mix, digit));
+  // A list of what works says it all, unless it is long, or has a crossed-out digit because that fits in another cell.
+  const puzzling = mixes.length > 3 ? eliminations[0] : eliminations.find(isInMix);
+  return {
+    nudge: `Look at the cage that starts in ${cellName(sumCell(cells))}.`,
     explanation:
       `These ${cells.length} cells add up to ${sum}. ` +
-      (mixes.length > 3
-        ? "There are several ways to get there, but none with a crossed-out note."
-        : `With the notes left, that only works with ${mixes.join(", or with ")}. The crossed-out notes don't fit.`),
-    rest: "",
+      (puzzling
+        ? whyNotInCage(puzzling, cells, sum, now) + andTheRest(eliminations)
+        : `With the notes left, that only works with ${mixes.map((mix) => listDigits(mix)).sort().join(", or with ")}. ` +
+          "The crossed-out notes don't fit."),
   };
 });
+
+function whyNotInCage({ cell, digit }: CellDigit, cells: readonly Cell[], sum: number, now: Options) {
+  const others = cells.filter((other) => other !== cell);
+  const left = sum - digit;
+  const without = others.some((other) => has(now[other], digit)) ? ` without another ${digit}` : "";
+  return `If ${cellName(cell)} were ${digit}, ` + (others.length === 1
+    ? `the other cell would have to be ${left}, which it can't be.`
+    : `the others would have to add up to ${left}${without}, which they can't.`);
+}

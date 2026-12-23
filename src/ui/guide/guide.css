@@ -143,6 +143,7 @@
 
 .technique { display: grid; gap: 20px; }
 .technique-text h2 { margin: 20px 0 4px; }
+.technique-text p + p { margin-top: 12px; }
 .technique-difficulty { margin-top: 2px; color: var(--print-soft); }
 .technique-board { width: 100%; max-width: 560px; margin: 0 auto; }
 

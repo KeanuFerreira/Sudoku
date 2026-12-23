@@ -2,10 +2,10 @@ import { DIFFICULTIES, DIFFICULTY_INFO } from "./difficulty";
 import type { Difficulty } from "./difficulty";
 import type { Puzzle } from "./generate";
 import { MODE_INFO, MODES } from "./modes/modes";
-import type { Mode } from "./modes/modes";
+import type { Mode, TwistMode } from "./modes/modes";
 
 /** A mode and a difficulty, such as "knight-hard". Classic goes without its name: "hard". */
-export type Level = Difficulty | `${Exclude<Mode, "classic">}-${Difficulty}`;
+export type Level = Difficulty | `${TwistMode}-${Difficulty}`;
 
 export const levelOf = ({ mode = "classic", difficulty }: Pick<Puzzle, "mode" | "difficulty">): Level =>
   mode === "classic" ? difficulty : `${mode}-${difficulty}`;

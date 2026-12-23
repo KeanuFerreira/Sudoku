@@ -1,3 +1,4 @@
+import { shuffled } from "../generate";
 import type { Random } from "../generate";
 import { ALL_DIGITS, bit, CELLS, digitsIn, sizeOf } from "../grid";
 import type { Cell, Mask, Values } from "../grid";
@@ -118,13 +119,4 @@ function mostConstrained(options: Uint16Array, settled: Uint8Array, random?: Ran
     if (size < fewest || (random && size === fewest && random() < 0.3)) [best, fewest] = [cell, size];
   }
   return best;
-}
-
-export function shuffled<T>(items: readonly T[], random: Random): T[] {
-  const result = [...items];
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [result[i], result[j]] = [result[j], result[i]];
-  }
-  return result;
 }

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { ALL_DIGITS, bit, CELLS, cellAt, has, maskOf, PEERS } from "../src/engine/grid";
+import { ALL_DIGITS, bit, CELLS, cellAt, has, maskOf } from "../src/engine/grid";
 import {
   clearNotes, conflictingCells, crossedOut, erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn, place, progress, redo,
   replaceNotes, setNote, toSaved, undo, wrongCells,
 } from "../src/game/game";
 import type { Game } from "../src/game/game";
-import { samplePuzzle, SOLUTION } from "./helpers";
+import { PEERS, samplePuzzle, SOLUTION } from "./helpers";
 
 // The sample puzzle:      Its solution:
 // 53. .7. ...             534 678 912

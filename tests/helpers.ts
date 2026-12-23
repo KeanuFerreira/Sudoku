@@ -1,5 +1,6 @@
 import type { Puzzle } from "../src/engine/generate";
-import { formatGrid, parseGrid } from "../src/engine/grid";
+import { boxOf, CELLS, columnOf, formatGrid, parseGrid, rowOf } from "../src/engine/grid";
+import type { Cell } from "../src/engine/grid";
 import { findSolutions } from "../src/engine/search";
 
 /** A well-known easy puzzle with one solution. */
@@ -10,6 +11,21 @@ export const samplePuzzle: Puzzle = { id: "sample", givens: GIVENS, solution: SO
 export const puzzleFrom = (givens: string): Puzzle => ({
   id: givens, givens, solution: formatGrid(findSolutions(parseGrid(givens))[0]), difficulty: "easy",
 });
+
+/** The 20 cells that share a row, column or box with each cell. */
+export const PEERS = CELLS.map((a) =>
+  CELLS.filter((b) => a !== b && (rowOf(a) === rowOf(b) || columnOf(a) === columnOf(b) || boxOf(a) === boxOf(b))),
+);
+
+/** True for two cells that share a side. */
+export const isBeside = (a: Cell, b: Cell) => Math.abs(rowOf(a) - rowOf(b)) + Math.abs(columnOf(a) - columnOf(b)) === 1;
+
+/** True for cells in one piece. */
+export function isConnected(cells: readonly Cell[]) {
+  const reached = new Set([cells[0]]);
+  for (const cell of reached) for (const next of cells) if (isBeside(cell, next)) reached.add(next);
+  return reached.size === cells.length;
+}
 
 /** The same numbers for the same seed every time (mulberry32). */
 export const randomFrom = (seed: number) => () => {
