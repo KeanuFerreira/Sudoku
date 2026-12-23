@@ -1,14 +1,8 @@
 import type { MouseEvent } from "react";
-import { hrefFor, parseRoute } from "../router";
-import type { Route } from "../router";
-
-/** The page the player opened the settings from. Null when the app started here. */
-let cameFrom: Route | null = null;
-window.addEventListener("hashchange", ({ oldURL }) => {
-  cameFrom = parseRoute(new URL(oldURL).hash);
-});
+import { hrefFor, previousRoute } from "../router";
 
 export function BackLink() {
+  const cameFrom = previousRoute();
   const isFromGame = cameFrom?.page === "play";
   // Stepping back in the history, rather than adding to it, keeps the swipe back gesture making sense.
   const goBack = (event: MouseEvent) => {

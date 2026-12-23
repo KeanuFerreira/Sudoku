@@ -55,9 +55,6 @@ export const isFull = (game: Game) => !game.values.includes(0);
 export const wrongCells = (game: Game) =>
   CELLS.filter((cell) => game.values[cell] && game.values[cell] !== game.solution[cell]);
 export const conflictingCells = (game: Game) => conflictsIn(game.values).filter((cell) => !isGiven(game, cell));
-/** How many of a digit are still to be placed. */
-export const remaining = (game: Game, digit: Digit) =>
-  Math.max(0, 9 - game.values.filter((value) => value === digit).length);
 /** Share of the player's cells that are filled, 0...1. */
 export function progress(game: Game) {
   const toFill = game.givens.filter((value) => !value).length;

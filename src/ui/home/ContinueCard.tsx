@@ -6,7 +6,7 @@ import type { Session } from "../../game/session";
 import { Board } from "../board/Board";
 import { hrefFor } from "../router";
 import { useApp } from "../store";
-import { formatTime } from "../play/time";
+import { formatTime } from "../formatTime";
 import { percent } from "./percent";
 
 export function ContinueCard({ session }: { session: Session }) {

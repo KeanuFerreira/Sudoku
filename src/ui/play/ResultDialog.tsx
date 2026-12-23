@@ -4,7 +4,7 @@ import type { Result } from "../../game/store";
 import { navigate } from "../router";
 import { store, useApp } from "../store";
 import { closeDialog, Dialog } from "./Dialog";
-import { formatTime } from "./time";
+import { formatTime } from "../formatTime";
 
 export function ResultDialog({ result }: { result: Result }) {
   const isMaking = useApp((state) => state.making !== null);

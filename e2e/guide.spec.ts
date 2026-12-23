@@ -78,7 +78,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(`/${hash}`);
       if (hash !== "#/guide") await page.getByRole("button", { name: "Show the pattern" }).click();
       // The cast is for types only: the axe package brings its own copy of Playwright's.
-      const axe = new AxeBuilder({ page: page as never })
+      const axe = new AxeBuilder({ page })
         // It reads a cell's notes as one number, "235", and misses that in the label "notes 2 3 5".
         .disableRules("label-content-name-mismatch");
       expect((await axe.analyze()).violations).toEqual([]);

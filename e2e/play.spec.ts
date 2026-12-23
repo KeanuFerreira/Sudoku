@@ -44,6 +44,33 @@ async function drag(page: Page, from: Locator, to: Locator) {
 
 test.use({ serviceWorkers: "block" });
 
+test("a tap that slips over the edge of a cell still picks just that cell", async ({ page }) => {
+  await open(page);
+  const { x, y, width, height } = (await cell(page, 2).boundingBox())!;
+  await page.mouse.move(x + width * 0.9, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width * 1.15, y + height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole("gridcell", { selected: true })).toHaveCount(1);
+  await key(page, 4).tap();
+  await reads(page, 2, "4");
+});
+
+test("a tap on the board counts while the other thumb still rests on a key", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Only Chromium can send two touches at once");
+  await open(page);
+  const devtools = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchEnd", points: (readonly [number, number])[]) =>
+    devtools.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  await cell(page, 2).tap();
+  const [thumb, tap] = [await centerOf(key(page, 4)), await centerOf(cell(page, 3))];
+  await touch("touchStart", [thumb]);
+  await touch("touchStart", [thumb, tap]);
+  await touch("touchEnd", [thumb]);
+  await touch("touchEnd", []);
+  await expect(cell(page, 3)).toHaveAttribute("aria-selected", "true");
+});
+
 test("goes home when there is no game", async ({ page }) => {
   await page.goto("./#/play");
   await expect(page).toHaveURL(/#\/$/);

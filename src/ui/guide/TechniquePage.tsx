@@ -11,7 +11,6 @@ import "./guide.css";
 export function TechniquePage({ technique }: { technique: Technique }) {
   const { name, difficulty } = TECHNIQUES[technique];
   const { idea, spot } = TECHNIQUE_TEXTS[technique];
-  const example = exampleFor(technique);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // Going to the next technique removes the link that had the focus.
@@ -29,7 +28,7 @@ export function TechniquePage({ technique }: { technique: Technique }) {
           <h2>How to spot it</h2>
           <p>{spot}</p>
         </div>
-        {example && <ExampleBoard example={example} />}
+        <ExampleBoard example={exampleFor(technique)} />
       </div>
       <Neighbors technique={technique} />
     </main>

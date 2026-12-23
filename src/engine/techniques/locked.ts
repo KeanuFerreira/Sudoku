@@ -54,7 +54,7 @@ const locked = (technique: "pointing" | "claiming", overlaps: readonly Overlap[]
       nudge: `Look at where ${digit} can go in ${houseName(home)}.`,
       explanation:
         `In ${houseName(home)}, the only places for ${digit} are the yellow notes, and they are all in ${houseName(away)}. ` +
-        `One of them has to be right, so ${digit} cannot go anywhere else in ${houseName(away)}.`,
+        `One of them has to be right, so ${digit} can't go anywhere else in ${houseName(away)}.`,
     });
   }
   return null;

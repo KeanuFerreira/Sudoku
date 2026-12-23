@@ -1,7 +1,6 @@
 import { isSolved } from "../../game/game";
-import { hrefFor } from "../router";
+import { cameFromGame, hrefFor } from "../router";
 import { useApp } from "../store";
-import { cameFromGame } from "./trail";
 
 /** The ways out at the top of a guide page. */
 export function GuideBar({ backTo }: { backTo: "home" | "guide" }) {

@@ -160,7 +160,7 @@ describe("pointing and claiming", () => {
     expect(found(pointing, sevens(inBox))).toEqual(row);
     expect(pointing(sevens(inBox))!.explanation).toBe(
       "In the top-left box, the only places for 7 are the yellow notes, and they are all in row 2. " +
-        "One of them has to be right, so 7 cannot go anywhere else in row 2.",
+        "One of them has to be right, so 7 can't go anywhere else in row 2.",
     );
     const column = removal("r1c2=7 r3c2=7", "r5c2=7 r8c2=7", "the top-left box");
     expect(found(pointing, sevens(inBox, true))).toEqual(column);
@@ -178,7 +178,7 @@ describe("pointing and claiming", () => {
     expect(found(claiming, sevens(inRow))).toEqual(removal("r5c4=7 r5c6=7", "r4c5=7 r6c4=7", "row 5"));
     expect(claiming(sevens(inRow))!.explanation).toBe(
       "In row 5, the only places for 7 are the yellow notes, and they are all in the center box. " +
-        "One of them has to be right, so 7 cannot go anywhere else in the center box.",
+        "One of them has to be right, so 7 can't go anywhere else in the center box.",
     );
     expect(found(claiming, sevens(inRow, true))).toEqual(removal("r4c5=7 r6c5=7", "r4c6=7 r5c4=7", "column 5"));
   });

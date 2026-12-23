@@ -1,11 +1,10 @@
 import { useEffect } from "react";
 import { DIFFICULTIES, DIFFICULTY_INFO, TECHNIQUE_IDS, TECHNIQUES } from "../../engine/difficulty";
 import type { Difficulty } from "../../engine/difficulty";
-import { hrefFor } from "../router";
+import { hrefFor, previousRoute } from "../router";
 import { TECHNIQUE_TEXTS } from "./content";
 import { Chevron, GuideBar } from "./GuideBar";
 import { DragPicture, PaintPicture, PlacingPicture } from "./NotesPictures";
-import { previousRoute } from "./trail";
 import "./guide.css";
 
 export function GuidePage() {

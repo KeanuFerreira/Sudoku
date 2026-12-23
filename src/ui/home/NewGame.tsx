@@ -3,7 +3,7 @@ import { DIFFICULTIES, DIFFICULTY_INFO } from "../../engine/difficulty";
 import type { Difficulty } from "../../engine/difficulty";
 import type { Tally } from "../../game/store";
 import { useApp } from "../store";
-import { formatTime } from "../play/time";
+import { formatTime } from "../formatTime";
 import { ReplaceDialog } from "./ReplaceDialog";
 import type { UnfinishedGame } from "./ReplaceDialog";
 import { useStartGame } from "./useStartGame";

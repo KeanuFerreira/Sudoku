@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { ALL_DIGITS, bit, CELLS, cellAt, has, maskOf, PEERS } from "../src/engine/grid";
 import {
   clearNotes, conflictingCells, erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn, place, progress, redo,
-  remaining, replaceNotes, setNote, toSaved, undo, wrongCells,
+  replaceNotes, setNote, toSaved, undo, wrongCells,
 } from "../src/game/game";
 import type { Game } from "../src/game/game";
 import { samplePuzzle, SOLUTION } from "./helpers";
@@ -46,12 +46,10 @@ describe("digits", () => {
   });
 
   test("counts what is left and how far along the game is", () => {
-    expect(remaining(start, 5)).toBe(6);
     expect(progress(start)).toBe(0);
     const solved = CELLS.reduce((game, cell) => place(game, cell, Number(SOLUTION[cell]), true), start);
     expect(isSolved(solved)).toBe(true);
     expect(progress(solved)).toBe(1);
-    expect(remaining(solved, 5)).toBe(0);
   });
 });
 

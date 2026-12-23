@@ -7,7 +7,7 @@ import { hrefFor } from "../router";
 import { useApp } from "../store";
 import { BackIcon } from "./icons";
 import { MoreMenu } from "./MoreMenu";
-import { formatTime } from "./time";
+import { formatTime } from "../formatTime";
 
 export function PlayHeader({ session }: { session: Session }) {
   const showTimer = useApp((state) => state.settings.showTimer);
