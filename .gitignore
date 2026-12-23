@@ -1,9 +1,7 @@
 .DS_Store
-.build/
-.swiftpm/
-DerivedData/
-build/
-xcuserdata/
-*.xcuserstate
-*.xcresult
-Package.resolved
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.local
+*.tsbuildinfo

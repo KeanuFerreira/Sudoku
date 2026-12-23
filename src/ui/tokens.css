@@ -1,0 +1,112 @@
+/*
+ * The look of a printed puzzle page: givens are printed ink, the player's digits are ballpoint pen,
+ * notes are pencil, tips are highlighter and mistakes are red pen.
+ */
+:root {
+  color-scheme: light dark;
+
+  --page: #eceeec;
+  --surface: #ffffff;
+  --surface-sunken: #e1e4e1;
+  --print: #15191c;
+  --print-soft: #596067;
+  --pencil: #5d646b;
+  --pen: #2b45c4;
+  --on-pen: #ffffff;
+  --red: #c0271c;
+  --rule: #c9cecb;
+  --rule-strong: #3a4145;
+
+  --cell-peer: #f0f3f6;
+  --cell-same: #d3dcfb;
+  --cell-selected: #aebff7;
+  --cell-blocker: #f7cfc9;
+  --marker-area: #fff6cf;
+  --marker: #ffe066;
+  --marker-target: #ffd21f;
+  --marker-other: #a9dcc3;
+  --on-marker: #15191c;
+
+  --font: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --radius: 12px;
+  --radius-small: 8px;
+  --gap: 12px;
+  /* The smallest comfortable touch target. */
+  --touch: 44px;
+  --shadow: 0 1px 2px rgb(20 25 30 / 0.08), 0 6px 20px rgb(20 25 30 / 0.06);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #121417;
+    --surface: #1d2126;
+    --surface-sunken: #2a2f36;
+    --print: #f0f2f4;
+    --print-soft: #a3abb3;
+    --pencil: #aab2ba;
+    --pen: #a5b6ff;
+    --on-pen: #10142a;
+    --red: #ff8f84;
+    --rule: #363c44;
+    --rule-strong: #8b949d;
+
+    --cell-peer: #252a31;
+    --cell-same: #323d6b;
+    --cell-selected: #46559a;
+    --cell-blocker: #6b2e29;
+    --marker-area: #33301c;
+    --marker: #e8c33a;
+    --marker-target: #ffd84d;
+    --marker-other: #6fbf9a;
+    --on-marker: #15191c;
+    --shadow: none;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--page);
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--page);
+  color: var(--print);
+  font: 400 1rem/1.45 var(--font);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+a { color: var(--pen); }
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

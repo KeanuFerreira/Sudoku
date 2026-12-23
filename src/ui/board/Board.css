@@ -1,0 +1,65 @@
+.board {
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--surface);
+  border: 2px solid var(--rule-strong);
+  border-radius: 6px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.board-cells {
+  display: grid;
+  grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr));
+  width: 100%;
+  height: 100%;
+}
+.board-row { display: contents; }
+
+.cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 0 solid var(--rule);
+  border-width: 0 1px 1px 0;
+  font-size: 7.4cqw;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--pen);
+}
+.cell[data-column="2"], .cell[data-column="5"] { border-right: 2px solid var(--rule-strong); }
+.cell[data-row="2"], .cell[data-row="5"] { border-bottom: 2px solid var(--rule-strong); }
+.cell[data-column="8"] { border-right: 0; }
+.cell[data-row="8"] { border-bottom: 0; }
+
+.cell.is-given { color: var(--print); font-weight: 600; }
+.cell.is-wrong { color: var(--red); }
+/* Not by color alone: wrong digits are also struck through. */
+.cell.is-wrong > .cell-digit { text-decoration: line-through; text-decoration-thickness: 2px; }
+
+.cell[data-background="peer"] { background: var(--cell-peer); }
+.cell[data-background="same"] { background: var(--cell-same); }
+.cell[data-background="selected"] { background: var(--cell-selected); }
+.cell[data-background="blocker"] { background: var(--cell-blocker); }
+.cell[data-background="tip-area"] { background: var(--marker-area); }
+.cell[data-background="tip-pattern"] { background: var(--marker-area); box-shadow: inset 0 0 0 2px var(--marker); }
+.cell[data-background="tip-target"] { background: var(--marker-target); color: var(--on-marker); }
+
+.notes {
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  width: 100%;
+  height: 100%;
+  padding: 3%;
+  color: var(--pencil);
+  font-size: 2.95cqw;
+  font-weight: 500;
+}
+.note { display: grid; place-items: center; border-radius: 3px; }
+.note.is-focus { color: var(--on-pen); background: var(--pen); font-weight: 700; }
+.note.is-key { color: var(--on-marker); background: var(--marker); font-weight: 700; }
+.note.is-other { color: var(--on-marker); background: var(--marker-other); font-weight: 700; }
+.note.is-removed { color: var(--red); font-weight: 700; text-decoration: line-through; text-decoration-thickness: 2px; }
+.note.is-removed.is-key, .note.is-removed.is-other { color: var(--on-marker); }

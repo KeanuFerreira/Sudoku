@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths-ignore: ["**.md"]
   pull_request:
-    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 concurrency:
@@ -16,44 +15,36 @@ permissions:
   contents: read
 
 jobs:
-  engine:
-    name: Engine tests (Linux)
+  unit:
+    name: Types, unit tests, build
     runs-on: ubuntu-24.04
-    container: swift:6.2
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  browser:
+    name: Browser tests (Chromium and Safari's WebKit)
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: swift test --package-path SudokuKit -c release -Xswiftc -enable-testing
-
-  app:
-    name: iPhone and iPad app
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project Sudoku.xcodeproj -scheme Sudoku \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -quiet 2>&1 | tee build.log
-      - name: UI tests on iPhone and iPad
-        run: |
-          xcodebuild test-without-building -project Sudoku.xcodeproj -scheme Sudoku \
-            -derivedDataPath build -resultBundlePath Tests.xcresult \
-            -destination 'platform=iOS Simulator,name=iPhone 17' \
-            -destination 'platform=iOS Simulator,name=iPad Pro 11-inch (M5)' \
-            2>&1 | tee test.log | grep -E "^(Test|\*\*|Testing)|error:|passed|failed"
-          exit ${PIPESTATUS[0]}
-      - name: Collect screenshots
-        if: always()
-        run: xcrun xcresulttool export attachments --path Tests.xcresult --output-path screenshots || true
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run build
+      - run: npm run e2e
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots-and-logs
+          name: browser-results
           path: |
-            screenshots
-            build.log
-            test.log
+            test-results
+            playwright-report
           retention-days: 7
+          if-no-files-found: ignore
