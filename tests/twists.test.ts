@@ -102,6 +102,31 @@ describe("notes along a clue", () => {
     expect(erase(freed, [first]).notes).toEqual(place(full, second, 4, true).notes);
     expect(erase(freed, [first, second]).notes).toEqual(full.notes);
   });
+
+  it("are cleaned again by a clue that a mistake broke, as soon as the mistake is gone", () => {
+    const full = fillNotes(newGame(thermometer));
+    const broken = place(place(full, second, 5, true), third, 4, true);
+    expect(noted(broken, first)).toEqual([1, 2, 3]);
+    expect(erase(broken, [second], [], true).notes).toEqual(place(full, third, 4, true).notes);
+    // Not for players who clean up themselves.
+    expect(noted(erase(broken, [second]), first)).toEqual([1, 2, 3]);
+    // Not by another digit that is marked wrong either.
+    const marked = place(full, first, 5, true, [first]);
+    expect(erase(place(marked, second, 3, true, [first, second]), [second], [first], true).notes).toEqual(marked.notes);
+  });
+
+  it.each<[string, SessionAction[]]>([
+    ["the Erase button", [{ type: "tap", cell: second }, { type: "erase" }]],
+    ["the same digit", [{ type: "tap", cell: second }, { type: "press", digit: 5 }]],
+    ["a tip", [{ type: "ask-tip" }, { type: "advance-tip" }, { type: "advance-tip" }]],
+  ])("are cleaned again after %s takes such a mistake away, if the player wants that", (_, actions) => {
+    const full = fillNotes(newGame(thermometer));
+    const broken = newSession(place(place(full, second, 5, true), third, 4, true));
+    const notesAfter = (cleanNotes: boolean) =>
+      actions.reduce((now, action) => reduceSession(now, action, { ...DEFAULT_SETTINGS, cleanNotes }, 0), broken).game.notes;
+    expect(notesAfter(true)).toEqual(place(full, third, 4, true).notes);
+    expect(digitsIn(notesAfter(false)[first])).toEqual([1, 2, 3]);
+  });
 });
 
 describe("a digit that is marked wrong", () => {

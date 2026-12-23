@@ -172,7 +172,9 @@ export function reduceSession(session: Session, action: SessionAction, settings:
     case "set-notes-mode":
       return { ...session, shown: null, notesMode: action.on };
     case "erase":
-      return finish(idle, games.erase(session.game, session.selection, knownMistakes(session.game, settings)), "erased");
+      return finish(
+        idle, games.erase(session.game, session.selection, knownMistakes(session.game, settings), settings.cleanNotes), "erased",
+      );
     case "undo":
       return finish(idle, games.undo(session.game));
     case "redo":
@@ -321,7 +323,9 @@ function toggleNote(session: Session, digit: Digit, finish: Finish): Session {
 function write(session: Session, digit: Digit, cell: Cell, settings: Settings, finish: Finish): Session {
   const { game, held } = session;
   if (games.isGiven(game, cell)) return report(session, "blocked");
-  if (game.values[cell] === digit) return finish(session, games.erase(game, [cell], knownMistakes(game, settings)), "erased");
+  if (game.values[cell] === digit) {
+    return finish(session, games.erase(game, [cell], knownMistakes(game, settings), settings.cleanNotes), "erased");
+  }
   const isMistake = digit !== game.solution[cell] && settings.mistakes === "instant";
   // Digits marked wrong will be taken back, so they must not wipe any notes.
   const mistakes = knownMistakes(game, settings).filter((other) => other !== cell);

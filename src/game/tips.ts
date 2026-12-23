@@ -56,7 +56,7 @@ const ruledOut = (game: Game): Mask[] =>
 export function applyTip(game: Game, tip: Tip, cleanNotes: boolean): Game {
   switch (tip.kind) {
     case "mistakes":
-      return erase(game, tip.cells);
+      return erase(game, tip.cells, [], cleanNotes);
     case "reveal":
       return place(game, tip.answer.cell, tip.answer.digit, cleanNotes);
     case "step": {

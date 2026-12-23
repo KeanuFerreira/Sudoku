@@ -7,7 +7,7 @@ import type { Clue } from "../engine/modes/clues";
 import { isMode } from "../engine/modes/modes";
 import { rulesFor } from "../engine/modes/rulesFor";
 import type { Twist } from "../engine/modes/rulesFor";
-import { cluesAt, conflictsIn, digitsSeenBy, sweep } from "../engine/rules";
+import { cluesAt, conflictsIn, digitsSeenBy, sweep, sweepClues } from "../engine/rules";
 import type { Rules } from "../engine/rules";
 
 /** What one move did to one cell, so it can be undone and redone. Saved after every move, so it is kept short. */
@@ -113,7 +113,7 @@ export function setNote(game: Game, digit: Digit, on: boolean, cells: readonly C
     (_, notes) => {
       for (const cell of targets) notes[cell] = on ? notes[cell] | bit(digit) : notes[cell] & ~bit(digit);
     },
-    joinLast,
+    { joinLast },
   );
 }
 
@@ -124,7 +124,7 @@ export function replaceNotes(game: Game, replacements: ReadonlyMap<Cell, Mask>, 
     (values, notes) => {
       for (const [cell, mask] of replacements) if (!values[cell]) notes[cell] = mask;
     },
-    joinLast,
+    { joinLast },
   );
 }
 
@@ -132,8 +132,9 @@ export function replaceNotes(game: Game, replacements: ReadonlyMap<Cell, Mask>, 
  * Clears the player's digits; when none of the cells holds one, clears their notes instead.
  * The board then looks as if the digits had never been there: notes under them show again, and so do the
  * notes they had cleaned away elsewhere, except for what other digits rule out. The digits in `ignored` don't.
+ * A clue that a wrong digit had broken counts again. With `cleanNotes`, what it rules out goes from the notes.
  */
-export function erase(game: Game, cells: readonly Cell[], ignored: readonly Cell[] = []): Game {
+export function erase(game: Game, cells: readonly Cell[], ignored: readonly Cell[] = [], cleanNotes = false): Game {
   const editable = cells.filter((cell) => !isGiven(game, cell));
   const filled = editable.filter((cell) => game.values[cell]);
   return change(game, (values, notes) => {
@@ -141,6 +142,7 @@ export function erase(game: Game, cells: readonly Cell[], ignored: readonly Cell
     const counted = without(values, ignored);
     for (const cell of filled) notes[cell] &= ~digitsSeenBy(cell, counted, rulesOf(game));
     returnNotes(game, filled, counted, notes);
+    if (cleanNotes) for (const cell of filled) sweepClues(cell, counted, notes, rulesOf(game));
     if (!filled.length) for (const cell of editable) notes[cell] = 0;
   });
 }
@@ -171,21 +173,24 @@ function returnNotes(game: Game, cells: readonly Cell[], values: Values, notes: 
  */
 function ruledOutNotes(game: Game): Mask[] {
   const missing = CELLS.map(() => 0);
-  const isEmptied = CELLS.map(() => false);
+  /** What the notes have shown since they were last empty. */
+  const shown = CELLS.map(() => 0);
   for (const move of game.undoable) {
     const isByHand = move.every(([, oldValue, , newValue]) => oldValue === newValue);
-    /** Several notes at once in an empty cell are always all that fit there, so the board rules out the rest. */
-    const isFilling = isByHand && move.some(([, , oldNotes, , newNotes]) => !oldNotes && sizeOf(newNotes) > 1);
+    /** Only filling and clearing all notes list every cell. */
+    const isFilling = move.length === CELLS.length && move.some(([, , , , newNotes]) => newNotes);
+    /** Tips fill in the empty cells that they need. So did filling in older versions, which listed only what had changed. */
+    const isFillingGaps = isByHand && move.some(([, , oldNotes, , newNotes]) => !oldNotes && sizeOf(newNotes) > 1);
     for (const [cell, , oldNotes, , newNotes] of move) {
-      // Filling empties a cell when the board leaves nothing for it.
-      const isByBoard = !isByHand || (isFilling && !newNotes);
-      if (isByBoard) missing[cell] |= oldNotes;
-      else if (isFilling && !oldNotes) missing[cell] = ALL_DIGITS;
+      // All that fits and isn't crossed out has been written, so the board rules out the rest.
+      if (isFilling || (isFillingGaps && !oldNotes)) missing[cell] |= ALL_DIGITS & ~shown[cell];
+      if (isFilling || !isByHand) missing[cell] |= oldNotes;
+      else if (!newNotes) missing[cell] = 0;
       missing[cell] &= ~newNotes;
-      if (oldNotes || newNotes) isEmptied[cell] = !isByBoard && !newNotes;
+      shown[cell] = newNotes && shown[cell] | oldNotes | newNotes;
     }
   }
-  return missing.map((mask, cell) => (isEmptied[cell] ? 0 : mask));
+  return missing.map((mask, cell) => (isGiven(game, cell) ? 0 : mask));
 }
 
 /**
@@ -201,12 +206,12 @@ export const fillNotes = (game: Game, ignored: readonly Cell[] = []) =>
       const possible = ALL_DIGITS & ~digitsSeenBy(cell, counted, rulesOf(game));
       notes[cell] = possible & ~crossed[cell] || possible;
     }
-  });
+  }, { listAll: true });
 
 const without = (values: Values, cells: readonly Cell[]): Values =>
   values.map((value, cell) => (cells.includes(cell) ? 0 : value));
 
-export const clearNotes = (game: Game) => change(game, (_, notes) => void notes.fill(0));
+export const clearNotes = (game: Game) => change(game, (_, notes) => void notes.fill(0), { listAll: true });
 
 export function undo(game: Game): Game {
   const move = game.undoable.at(-1);
@@ -237,14 +242,22 @@ function replay(game: Game, move: Move, side: "before" | "after"): Game {
   return { ...game, values, notes };
 }
 
-function change(game: Game, edit: (values: number[], notes: number[]) => void, joinLast = false): Game {
+interface ChangeOptions {
+  /** Folds the change into the latest undo step. */
+  joinLast?: boolean;
+  /** Lists the cells that stay the same too, for a move that says something about all of them. */
+  listAll?: boolean;
+}
+
+function change(game: Game, edit: (values: number[], notes: number[]) => void, { joinLast, listAll }: ChangeOptions = {}): Game {
   const values = [...game.values];
   const notes = [...game.notes];
   edit(values, notes);
-  const move = CELLS.filter((cell) => values[cell] !== game.values[cell] || notes[cell] !== game.notes[cell]).map(
+  const changed = CELLS.filter((cell) => values[cell] !== game.values[cell] || notes[cell] !== game.notes[cell]);
+  if (!changed.length) return game;
+  const move = (listAll ? CELLS : changed).map(
     (cell): CellChange => [cell, game.values[cell], game.notes[cell], values[cell], notes[cell]],
   );
-  if (!move.length) return game;
   const last = joinLast ? game.undoable.at(-1) : undefined;
   const undoable = last ? [...game.undoable.slice(0, -1), [...last, ...move]] : [...game.undoable, move];
   return { ...game, values, notes, undoable: undoable.slice(-MOST_MOVES), redoable: [] };

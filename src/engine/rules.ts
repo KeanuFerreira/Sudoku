@@ -72,6 +72,11 @@ export function digitsSeenBy(cell: Cell, values: Values, rules: Rules): Mask {
 /** Takes out of `notes`, in place, what a digit just written in `cell` rules out in the other cells. */
 export function sweep(cell: Cell, digit: Digit, values: Values, notes: Mask[], rules: Rules) {
   for (const peer of rules.peers[cell]) notes[peer] &= ~bit(digit);
+  sweepClues(cell, values, notes, rules);
+}
+
+/** The same for just the clues of the cell. They can rule out something with no digit in it as well. */
+export function sweepClues(cell: Cell, values: Values, notes: Mask[], rules: Rules) {
   for (const clue of cluesAt(rules)[cell]) {
     for (const other of clue.cells) if (other !== cell) notes[other] &= ~ruledOutByClue(clue, other, values);
   }
