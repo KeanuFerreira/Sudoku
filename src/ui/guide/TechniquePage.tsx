@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { DIFFICULTY_INFO, TECHNIQUE_IDS, TECHNIQUES } from "../../engine/difficulty";
+import { CLASSIC_TECHNIQUES, DIFFICULTY_INFO, TECHNIQUES, TWIST_TECHNIQUES } from "../../engine/difficulty";
 import type { Technique } from "../../engine/difficulty";
 import { exampleFor } from "../../engine/examples";
 import { hrefFor } from "../router";
@@ -35,9 +35,12 @@ export function TechniquePage({ technique }: { technique: Technique }) {
   );
 }
 
+/** In the order of the guide. */
+const ORDER = [...CLASSIC_TECHNIQUES, ...TWIST_TECHNIQUES];
+
 function Neighbors({ technique }: { technique: Technique }) {
-  const index = TECHNIQUE_IDS.indexOf(technique);
-  const [previous, next] = [TECHNIQUE_IDS[index - 1], TECHNIQUE_IDS[index + 1]];
+  const index = ORDER.indexOf(technique);
+  const [previous, next] = [ORDER[index - 1], ORDER[index + 1]];
   return (
     <nav className="technique-neighbors" aria-label="More techniques">
       {previous && (

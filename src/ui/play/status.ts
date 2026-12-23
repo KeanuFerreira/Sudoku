@@ -1,3 +1,5 @@
+import type { Mode } from "../../engine/modes/modes";
+import { MODE_INFO } from "../../engine/modes/modes";
 import { isGiven, isSolved } from "../../game/game";
 import { digitsLeft } from "../../game/session";
 import type { Session, Settings } from "../../game/session";
@@ -9,11 +11,24 @@ const HINTS = [
   "Pick a digit, then drag to note it in many cells.",
 ];
 
+/** Why the twist of a mode rules out a note. */
+const TWIST_REASONS: Partial<Record<Mode, string>> = {
+  diagonal: "That digit is already on the same diagonal.",
+  windows: "That digit is already in the same window.",
+  knight: "That digit is already a knight's move away.",
+  even: "Shaded cells take even digits only.",
+  thermo: "Digits rise from the bulb, so that one can't go here.",
+  dots: "Digits joined by a dot are one apart.",
+  cages: "That digit doesn't fit in this cage.",
+};
+
 /** One line that says what the next touch will do, so that no gesture has to be learned by accident. */
 export function statusOf(session: Session, settings: Settings): string {
-  const { game, selection, held, notesMode, blockers } = session;
+  const { game, selection, held, notesMode, blockers, blockedBy } = session;
+  const { mode = "classic" } = game.puzzle;
   if (isSolved(game)) return "Solved.";
-  if (blockers.length) {
+  if (blockedBy === "twist") return TWIST_REASONS[mode]!;
+  if (blockedBy === "line") {
     const cells = selection.length > 1 ? "these cells" : "this cell";
     return `There is already a ${game.values[blockers[0]]} in line with ${cells}.`;
   }
@@ -23,7 +38,8 @@ export function statusOf(session: Session, settings: Settings): string {
   }
   if (selection.length > 1) return `${selection.length} cells selected. Digits go in as notes.`;
   if (selection.length === 1) return statusOfCell(session, selection[0]);
-  return HINTS[game.undoable.length % HINTS.length];
+  const hints = mode === "classic" ? HINTS : [MODE_INFO[mode].rule, ...HINTS];
+  return hints[game.undoable.length % hints.length];
 }
 
 function statusOfCell({ game, notesMode }: Session, cell: number) {

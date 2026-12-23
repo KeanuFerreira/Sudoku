@@ -1,27 +1,28 @@
 import { useEffect, useRef, useState } from "react";
-import type { Difficulty } from "../../engine/difficulty";
+import type { Level } from "../../engine/level";
 import { navigate } from "../router";
 import { store } from "../store";
 
 /** Starts a game and goes to it. Leaving the page cancels a puzzle that is still being made. */
 export function useStartGame() {
-  const [failed, setFailed] = useState<Difficulty | null>(null);
+  const [failed, setFailed] = useState<Level | null>(null);
   const latest = useRef(0);
 
-  const start = async (difficulty: Difficulty) => {
+  const start = async (level: Level) => {
     const attempt = ++latest.current;
     const { session, records } = store.getState();
     const isFirstGame = !session && !Object.keys(records).length;
     setFailed(null);
-    const hasStarted = await store.startGame(difficulty);
+    const hasStarted = await store.startGame(level);
     if (attempt !== latest.current) return;
-    if (!hasStarted) return setFailed(difficulty);
+    if (!hasStarted) return setFailed(level);
     if (isFirstGame) askToKeepSavedGames();
     navigate({ page: "play" });
   };
 
   const cancel = () => {
     latest.current++;
+    setFailed(null);
     store.cancelStart();
   };
   useEffect(() => cancel, []);

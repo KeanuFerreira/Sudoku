@@ -6,7 +6,7 @@ import "./Settings.css";
 
 const MISTAKES: { value: Settings["mistakes"]; name: string; summary: string }[] = [
   { value: "instant", name: "Show right away", summary: "Wrong digits turn red as you write them." },
-  { value: "conflicts", name: "Show repeats only", summary: "Only digits that repeat in a row, column or box turn red." },
+  { value: "conflicts", name: "Show repeats only", summary: "Only digits that repeat or break the rule of a game mode turn red." },
   { value: "never", name: "Do not show", summary: "Nothing turns red while you play." },
 ];
 

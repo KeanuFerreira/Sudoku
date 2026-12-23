@@ -81,6 +81,7 @@
 
 .home-new { margin-bottom: 20px; }
 .home-new > h2 { margin-bottom: 8px; }
+.home-new > .mode-picker { margin-bottom: 12px; }
 .home-levels { overflow: hidden; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .home-level { position: relative; display: flex; align-items: stretch; }
 .home-level + .home-level { border-top: 1px solid var(--rule); }

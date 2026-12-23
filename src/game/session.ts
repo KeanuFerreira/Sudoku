@@ -1,8 +1,8 @@
 import { bit, cellAt, CELLS, columnOf, DIGITS, has, maskOf, rowOf } from "../engine/grid";
-import type { Cell, Digit, Mask } from "../engine/grid";
+import type { Cell, Digit, Mask, Values } from "../engine/grid";
 import { ruledOutByClue } from "../engine/modes/clues";
-import type { Clue } from "../engine/modes/clues";
-import { CLASSIC, cluesAt } from "../engine/rules";
+import { CLASSIC, cluesAt, inLine } from "../engine/rules";
+import type { Rules } from "../engine/rules";
 import * as games from "./game";
 import type { Game } from "./game";
 import { applyTip, findTip } from "./tips";
@@ -58,8 +58,8 @@ export interface Session {
   readonly tip: ShownTip | null;
   /** Cells that ruled out the note just tried. Cleared by the next action. */
   readonly blockers: readonly Cell[];
-  /** Set when it was a printed clue that ruled the note out, rather than the same digit in sight. */
-  readonly blockingClue: Clue["kind"] | null;
+  /** What ruled it out: the same digit in the row, column or box, or else the rule of the game mode. */
+  readonly blockedBy: "line" | "twist" | null;
   readonly event: GameEvent | null;
   /** When the clock was last started, or null while paused. */
   readonly runningSince: number | null;
@@ -88,7 +88,7 @@ export const newSession = (game: Game): Session => ({
   notesMode: false,
   tip: null,
   blockers: [],
-  blockingClue: null,
+  blockedBy: null,
   event: null,
   runningSince: null,
   touch: null,
@@ -129,7 +129,7 @@ export function reduceSession(session: Session, action: SessionAction, settings:
 
   const finish = (next: Session, game: Game, kind?: GameEvent["kind"]) => finishMove(next, game, kind, settings, now);
   // Any other action ends a touch still going on, such as a second finger on the keypad during a drag.
-  const idle: Session = { ...session, blockers: [], blockingClue: null, tip: null, touch: null };
+  const idle: Session = { ...session, blockers: [], blockedBy: null, tip: null, touch: null };
 
   switch (action.type) {
     case "touch-start":
@@ -222,7 +222,7 @@ function paint(session: Session, cells: Cell[], finish: Finish): Session {
   const { digit, on } = touch.paint!;
   const game = games.setNote(session.game, digit, on, cells, touch.hasPainted);
   if (game === session.game) return session;
-  return finish({ ...session, blockers: [], blockingClue: null, touch: { ...touch, hasPainted: true } }, game, "noted");
+  return finish({ ...session, blockers: [], blockedBy: null, touch: { ...touch, hasPainted: true } }, game, "noted");
 }
 
 /** The cells passed on the way from `a` to `b`, without `a`. */
@@ -297,12 +297,18 @@ function block(session: Session, digit: Digit, cells: readonly Cell[]): Session 
   const rules = games.rulesOf(session.game);
   const open = cells.filter((cell) => !values[cell]);
   const inSight = open.flatMap((cell) => rules.peers[cell].filter((peer) => values[peer] === digit));
-  if (inSight.length) return report({ ...session, blockers: [...new Set(inSight)] }, "blocked");
+  const isInLine = open.some((cell) => inSight.some((other) => inLine(cell, other, rules)));
+  const blockers = inSight.length ? [...new Set(inSight)] : restOfClue(digit, open, values, rules);
+  return report({ ...session, blockers, blockedBy: isInLine ? "line" : "twist" }, "blocked");
+}
 
-  const isRuledOut = (cell: Cell) => (clue: Clue) => has(ruledOutByClue(clue, cell, values), digit);
-  const [clue] = open.flatMap((cell) => cluesAt(rules)[cell].filter(isRuledOut(cell)));
-  const blockers = !clue || clue.kind === "even" ? [] : clue.cells.filter((cell) => !cells.includes(cell));
-  return report({ ...session, blockers, blockingClue: clue?.kind ?? null }, "blocked");
+/** The other cells of a clue that rules the digit out in one of the cells. A shaded cell has only itself to blame. */
+function restOfClue(digit: Digit, cells: readonly Cell[], values: Values, rules: Rules): Cell[] {
+  for (const cell of cells) {
+    const clue = cluesAt(rules)[cell].find((clue) => has(ruledOutByClue(clue, cell, values), digit));
+    if (clue && clue.kind !== "even") return clue.cells.filter((other) => !cells.includes(other));
+  }
+  return [];
 }
 
 const report = (session: Session, kind: GameEvent["kind"]): Session => ({
@@ -334,7 +340,7 @@ function finishMove(
 function askTip(session: Session): Session {
   const tip = findTip(session.game);
   if (!tip) return session;
-  const next: Session = { ...session, selection: [], cursor: null, held: null, blockers: [], blockingClue: null, touch: null };
+  const next: Session = { ...session, selection: [], cursor: null, held: null, blockers: [], blockedBy: null, touch: null };
   return report({ ...next, tip: { tip, stage: "nudge" } }, "tip");
 }
 

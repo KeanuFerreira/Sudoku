@@ -2,11 +2,16 @@ import { memo } from "react";
 import type { ComponentProps, CSSProperties } from "react";
 import { cellAt, cellName, digitsIn, DIGITS, has } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
+import type { Twist } from "../../engine/modes/rulesFor";
 import type { CellLook } from "../../game/session";
+import { describeMark, holdsSum } from "../modes/describeMark";
+import { Marks } from "../modes/Marks";
 import "./Board.css";
 
 interface BoardProps extends Omit<ComponentProps<"div">, "children"> {
   looks: readonly CellLook[];
+  /** The puzzle, when its game mode prints something on the board. */
+  twist?: Twist;
   selection?: readonly Cell[];
   /** The cell that takes keyboard focus. Leave out for a board that is only a picture. */
   focusCell?: Cell;
@@ -15,9 +20,10 @@ interface BoardProps extends Omit<ComponentProps<"div">, "children"> {
 const nine = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 /** Draws a board. Knows nothing about playing: the parent decides the looks and handles input. */
-export function Board({ looks, selection = [], focusCell, className = "", ...rest }: BoardProps) {
+export function Board({ looks, twist, selection = [], focusCell, className = "", ...rest }: BoardProps) {
   return (
-    <div className={`board ${className}`} {...rest}>
+    <div className={`board ${className}`} data-mode={twist?.mode} {...rest}>
+      {twist && <Marks twist={twist} />}
       <div className="board-cells" role="grid" aria-label="Sudoku board" aria-multiselectable={focusCell !== undefined}>
         {nine.map((row) => (
           <div key={row} className="board-row" role="row">
@@ -30,6 +36,7 @@ export function Board({ looks, selection = [], focusCell, className = "", ...res
                   row={row}
                   column={column}
                   look={looks[cell]}
+                  twist={twist}
                   isSelected={selection.includes(cell)}
                   tabIndex={focusCell === undefined ? undefined : focusCell === cell ? 0 : -1}
                 />
@@ -47,22 +54,23 @@ interface CellSquareProps {
   row: number;
   column: number;
   look: CellLook;
+  twist?: Twist;
   isSelected: boolean;
   tabIndex?: number;
 }
 
 const CellSquare = memo(
-  function CellSquare({ cell, row, column, look, isSelected, tabIndex }: CellSquareProps) {
+  function CellSquare({ cell, row, column, look, twist, isSelected, tabIndex }: CellSquareProps) {
     const digit = look.digit || look.tipDigit;
     return (
       <div
         role="gridcell"
-        className={`cell${look.isGiven ? " is-given" : ""}${look.isWrong ? " is-wrong" : ""}`}
+        className={`cell${look.isGiven ? " is-given" : ""}${look.isWrong ? " is-wrong" : ""}${twist && holdsSum(cell, twist) ? " has-sum" : ""}`}
         data-cell={cell}
         data-row={row}
         data-column={column}
         data-background={look.background}
-        aria-label={describeCell(cell, look)}
+        aria-label={[describeCell(cell, look), twist && describeMark(cell, twist)].filter(Boolean).join(", ")}
         aria-selected={isSelected}
         tabIndex={tabIndex}
         style={{ "--wave": row + column } as CSSProperties}
@@ -80,7 +88,7 @@ const CellSquare = memo(
       </div>
     );
   },
-  (a, b) => a.isSelected === b.isSelected && a.tabIndex === b.tabIndex && sameLook(a.look, b.look),
+  (a, b) => a.isSelected === b.isSelected && a.tabIndex === b.tabIndex && a.twist === b.twist && sameLook(a.look, b.look),
 );
 
 const sameLook = (a: CellLook, b: CellLook) =>

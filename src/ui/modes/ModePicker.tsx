@@ -1,0 +1,58 @@
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
+import { MODE_INFO, MODES } from "../../engine/modes/modes";
+import type { Mode } from "../../engine/modes/modes";
+import { ModePicture } from "./ModePicture";
+import "./ModePicker.css";
+
+interface ModePickerProps {
+  value: Mode;
+  onChange: (mode: Mode) => void;
+}
+
+/** One tile per game mode, and the rule of the chosen one below them. */
+export function ModePicker({ value, onChange }: ModePickerProps) {
+  const id = useId();
+  const row = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    // Also calls back once at the start, before anything is painted.
+    const observer = new ResizeObserver(() => showChosen(row.current!, "instant"));
+    observer.observe(row.current!);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => showChosen(row.current!), [value]);
+
+  return (
+    <div className="mode-picker">
+      <div ref={row} className="mode-tiles" role="radiogroup" aria-label="Game mode">
+        {MODES.map((mode) => (
+          <label key={mode} className={`mode-tile${mode === value ? " is-chosen" : ""}`}>
+            <input
+              type="radio"
+              name={id}
+              value={mode}
+              checked={mode === value}
+              onChange={() => onChange(mode)}
+              aria-describedby={`${id}-${mode}`}
+            />
+            <ModePicture mode={mode} />
+            {MODE_INFO[mode].name}
+          </label>
+        ))}
+      </div>
+      <div className="mode-rules">
+        {MODES.map((mode) => (
+          <p key={mode} id={`${id}-${mode}`} className={mode === value ? "is-chosen" : ""}>{MODE_INFO[mode].rule}</p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Scrolls the row just far enough to show the chosen tile and something of its neighbors. Never scrolls the page. */
+function showChosen(row: HTMLElement, behavior: ScrollBehavior = "auto") {
+  const { offsetLeft: left, offsetWidth: width } = row.querySelector<HTMLElement>(".is-chosen")!;
+  const least = left + 2 * width - row.clientWidth;
+  const most = left - width;
+  row.scrollTo({ left: Math.min(most, Math.max(least, row.scrollLeft)), behavior });
+}

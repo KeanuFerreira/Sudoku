@@ -1,6 +1,8 @@
-import { DIFFICULTIES } from "../engine/difficulty";
-import type { Difficulty } from "../engine/difficulty";
 import type { Puzzle } from "../engine/generate";
+import { levelOf, LEVELS, levelsOf } from "../engine/level";
+import type { Level } from "../engine/level";
+import { isMode } from "../engine/modes/modes";
+import type { Mode } from "../engine/modes/modes";
 import { fromSaved, isCount, isPuzzle, isRecord, isSolved, newGame, toSaved } from "./game";
 import type { Game, SavedGame } from "./game";
 import { DEFAULT_SETTINGS, elapsedAt, newSession, reduceSession } from "./session";
@@ -14,7 +16,7 @@ export interface Tally {
 
 /** The outcome of the game just finished. */
 export interface Result {
-  difficulty: Difficulty;
+  level: Level;
   time: number;
   mistakes: number;
   tips: number;
@@ -24,9 +26,11 @@ export interface Result {
 export interface AppState {
   session: Session | null;
   settings: Settings;
-  records: Partial<Record<Difficulty, Tally>>;
-  /** The difficulty being made while the player waits. */
-  making: Difficulty | null;
+  /** The mode chosen for new games. */
+  mode: Mode;
+  records: Partial<Record<Level, Tally>>;
+  /** The level being made while the player waits. */
+  making: Level | null;
   result: Result | null;
 }
 
@@ -35,16 +39,17 @@ interface Saved {
   version: 1;
   game: SavedGame | null;
   settings: Settings;
+  mode: Mode;
   records: AppState["records"];
   /** Puzzles made ahead of time so that new games start at once. */
-  stock: Partial<Record<Difficulty, Puzzle>>;
+  stock: Partial<Record<Level, Puzzle>>;
 }
 
 const KEY = "sudoku";
 
 export interface StoreOptions {
   storage: Pick<Storage, "getItem" | "setItem"> | null;
-  makePuzzle: (difficulty: Difficulty, signal: AbortSignal) => Promise<Puzzle>;
+  makePuzzle: (level: Level, signal: AbortSignal) => Promise<Puzzle>;
   now?: () => number;
 }
 
@@ -65,6 +70,7 @@ export class Store {
     this.state = {
       session: game && !isSolved(game) ? newSession(game) : null,
       settings: readSettings(saved.settings),
+      mode: isMode(saved.mode) ? saved.mode : "classic",
       records: readLevels(saved.records, readTally),
       making: null,
       result: null,
@@ -91,20 +97,20 @@ export class Store {
   };
 
   /** Starts a new game, replacing the current one. Resolves to false when cancelled or when making a puzzle failed. */
-  readonly startGame = async (difficulty: Difficulty): Promise<boolean> => {
+  readonly startGame = async (level: Level): Promise<boolean> => {
     this.cancelStart();
-    const ready = this.stock[difficulty];
+    const ready = this.stock[level];
     if (ready) {
-      delete this.stock[difficulty];
+      delete this.stock[level];
       this.begin(ready);
       void this.stockUp();
       return true;
     }
     const controller = new AbortController();
     this.making = controller;
-    this.set({ making: difficulty });
+    this.set({ making: level });
     try {
-      const puzzle = await this.options.makePuzzle(difficulty, controller.signal);
+      const puzzle = await this.options.makePuzzle(level, controller.signal);
       if (controller.signal.aborted) return false;
       this.begin(puzzle);
       void this.stockUp();
@@ -130,12 +136,12 @@ export class Store {
     this.save();
   };
 
-  /** Makes puzzles in the background until every difficulty has one ready. */
+  /** Makes puzzles in the background until every difficulty of the chosen mode has one ready. */
   readonly stockUp = async () => {
     if (this.isStocking) return;
     this.isStocking = true;
     try {
-      // Looks again after each puzzle, because a new game may have used one in the meantime.
+      // Looks again after each puzzle, because by then a game may have used one or the mode may have changed.
       for (let next = this.missing(); next; next = this.missing()) {
         this.stock[next] = await this.options.makePuzzle(next, new AbortController().signal);
         this.save();
@@ -148,8 +154,14 @@ export class Store {
   };
 
   private missing() {
-    return DIFFICULTIES.find((difficulty) => !this.stock[difficulty]);
+    return levelsOf(this.state.mode).find((level) => !this.stock[level]);
   }
+
+  readonly chooseMode = (mode: Mode) => {
+    this.set({ mode });
+    this.save();
+    void this.stockUp();
+  };
 
   readonly changeSettings = (changes: Partial<Settings>) => {
     this.set({ settings: { ...this.state.settings, ...changes } });
@@ -157,15 +169,15 @@ export class Store {
   };
 
   private recordResult(game: Game): Pick<AppState, "records" | "result"> {
-    const { difficulty } = game.puzzle;
-    const old = this.state.records[difficulty] ?? { solved: 0, best: null };
+    const level = levelOf(game.puzzle);
+    const old = this.state.records[level] ?? { solved: 0, best: null };
     const isBest = game.tips === 0 && (old.best === null || game.elapsed < old.best);
     return {
       records: {
         ...this.state.records,
-        [difficulty]: { solved: old.solved + 1, best: isBest ? game.elapsed : old.best },
+        [level]: { solved: old.solved + 1, best: isBest ? game.elapsed : old.best },
       },
-      result: { difficulty, time: game.elapsed, mistakes: game.mistakes, tips: game.tips, isBest },
+      result: { level, time: game.elapsed, mistakes: game.mistakes, tips: game.tips, isBest },
     };
   }
 
@@ -178,10 +190,10 @@ export class Store {
 
   /** Runs after every move, and should also run when the app goes to the background to keep the time. */
   readonly save = () => {
-    const { session, settings, records } = this.state;
+    const { session, settings, mode, records } = this.state;
     const game =
       session && !isSolved(session.game) ? { ...toSaved(session.game), elapsed: elapsedAt(session, this.now()) } : null;
-    const saved: Saved = { version: 1, game, settings, records, stock: this.stock };
+    const saved: Saved = { version: 1, game, settings, mode, records, stock: this.stock };
     try {
       this.options.storage?.setItem(KEY, JSON.stringify(saved));
     } catch {
@@ -200,11 +212,11 @@ export class Store {
   }
 }
 
-function readLevels<T>(saved: unknown, read: (value: unknown) => T | null): Partial<Record<Difficulty, T>> {
-  const levels: Partial<Record<Difficulty, T>> = {};
-  for (const difficulty of DIFFICULTIES) {
-    const value = isRecord(saved) ? read(saved[difficulty]) : null;
-    if (value) levels[difficulty] = value;
+function readLevels<T>(saved: unknown, read: (value: unknown) => T | null): Partial<Record<Level, T>> {
+  const levels: Partial<Record<Level, T>> = {};
+  for (const level of LEVELS) {
+    const value = isRecord(saved) ? read(saved[level]) : null;
+    if (value) levels[level] = value;
   }
   return levels;
 }

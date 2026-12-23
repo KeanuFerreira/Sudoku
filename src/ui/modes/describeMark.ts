@@ -1,0 +1,46 @@
+import type { Cell } from "../../engine/grid";
+import type { Clue } from "../../engine/modes/clues";
+import { DIAGONALS, WINDOWS, WINDOWS_RULES } from "../../engine/modes/layouts";
+import type { Twist } from "../../engine/modes/rulesFor";
+import { listOf } from "../../engine/techniques/words";
+
+/** What the marks on the board mean for one cell, for screen readers. Empty when it has none. */
+export function describeMark(cell: Cell, { mode, clues = [], regions }: Twist): string {
+  switch (mode) {
+    case "diagonal":
+      return ["", "on a diagonal", "on both diagonals"][DIAGONALS.filter((cells) => cells.includes(cell)).length];
+    case "windows": {
+      const index = WINDOWS.findIndex((cells) => cells.includes(cell));
+      return index < 0 ? "" : `in ${WINDOWS_RULES.houseName(27 + index)}`;
+    }
+    case "jigsaw":
+      return regions ? `shape ${Number(regions[cell]) + 1}` : "";
+    default: {
+      const here = clues.filter((clue) => clue.cells.includes(cell));
+      const sides = here.filter(({ kind }) => kind === "dot").map(({ cells }) => sideOf(cell, cells));
+      const dots = sides.length ? [`dot${sides.length > 1 ? "s" : ""} ${listOf(sides)}`] : [];
+      return [...here.map((clue) => describeClue(cell, clue)).filter(Boolean), ...dots].join(", ");
+    }
+  }
+}
+
+function describeClue(cell: Cell, clue: Clue): string {
+  const { cells } = clue;
+  switch (clue.kind) {
+    case "even": return "shaded, even";
+    case "thermo": return `thermometer, step ${cells.indexOf(cell) + 1} of ${cells.length}`;
+    case "cage": return `cage of ${cells.length} cells adding up to ${clue.sum}`;
+    case "dot": return "";
+  }
+}
+
+/** Where the other cell of a dot is. */
+function sideOf(cell: Cell, [a, b]: readonly Cell[]): string {
+  const other = a === cell ? b : a;
+  if (Math.abs(other - cell) === 1) return other > cell ? "to the right" : "to the left";
+  return other > cell ? "below" : "above";
+}
+
+/** True for the cell that has the sum of its cage in the corner. */
+export const holdsSum = (cell: Cell, { clues = [] }: Twist) =>
+  clues.some((clue) => clue.kind === "cage" && cell === Math.min(...clue.cells));

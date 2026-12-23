@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DIFFICULTY_INFO } from "../../engine/difficulty";
+import { levelName } from "../../engine/level";
 import type { Result } from "../../game/store";
 import { navigate } from "../router";
 import { store, useApp } from "../store";
@@ -11,7 +11,7 @@ export function ResultDialog({ result }: { result: Result }) {
   const [hasFailed, setHasFailed] = useState(false);
   const playAgain = async () => {
     setHasFailed(false);
-    setHasFailed(!(await store.startGame(result.difficulty)));
+    setHasFailed(!(await store.startGame(result.level)));
   };
   const goHome = () => {
     store.cancelStart();
@@ -28,7 +28,7 @@ export function ResultDialog({ result }: { result: Result }) {
       </dl>
       <div className="play-sheet-actions">
         <button type="button" className="play-button is-main" disabled={isMaking} aria-busy={isMaking} onClick={playAgain}>
-          {isMaking ? "Making a puzzle" : `New ${DIFFICULTY_INFO[result.difficulty].name} game`}
+          {isMaking ? "Making a puzzle" : `New ${levelName(result.level)} game`}
         </button>
         <button type="button" className="play-button" onClick={closeDialog}>Home</button>
       </div>

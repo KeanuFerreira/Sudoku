@@ -26,6 +26,7 @@
   --marker-target: #ffd21f;
   --marker-other: #a9dcc3;
   --on-marker: #15191c;
+  --shade: #141414;
 
   --font: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
   --radius: 12px;
@@ -64,6 +65,7 @@
     --marker-target: #ffd84d;
     --marker-other: #6fbf9a;
     --on-marker: #15191c;
+    --shade: #202020;
     --shadow: none;
   }
 }

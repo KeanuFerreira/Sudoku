@@ -1,8 +1,8 @@
 import type { Board, Step } from "../board";
 import type { Technique } from "../difficulty";
-import { cellName, DIGITS, has, maskOf, sees } from "../grid";
+import { cellName, DIGITS, has, maskOf } from "../grid";
 import type { Cell, Digit, House } from "../grid";
-import { cluesAt } from "../rules";
+import { cluesAt, inLine } from "../rules";
 import { aDigit, capitalize, listOf, listRanges, spotIn } from "../techniques/words";
 import { ruledOutByClue } from "./clues";
 import type { Clue } from "./clues";
@@ -47,7 +47,7 @@ export function explainTwist(step: Step, board: Board): Step {
 
 function needsNewSight({ key, other, eliminations }: Step, board: Board) {
   const cells = [...key, ...other, ...eliminations].map(({ cell }) => cell);
-  return cells.some((a) => cells.some((b) => board.sees(a, b) && !sees(a, b)));
+  return cells.some((a) => cells.some((b) => board.sees(a, b) && !inLine(a, b, board.rules)));
 }
 
 /** Why a digit can't go in a cell. */
@@ -63,11 +63,9 @@ type Reason =
 
 function reasonAgainst(cell: Cell, digit: Digit, { values, rules }: Board): Reason {
   const holders = rules.peers[cell].filter((peer) => values[peer] === digit);
-  const sharedHouse = (holder: Cell, from: House, to: House) =>
-    rules.houses.findIndex((cells, i) => i >= from && i < to && cells.includes(cell) && cells.includes(holder));
-  if (holders.some((holder) => sharedHouse(holder, 0, 27) >= 0)) return { kind: "line" };
+  if (holders.some((holder) => inLine(cell, holder, rules))) return { kind: "line" };
   for (const holder of holders) {
-    const house = sharedHouse(holder, 27, rules.houses.length);
+    const house = rules.houses.findIndex((cells) => cells.includes(cell) && cells.includes(holder));
     if (house >= 0) return { kind: "house", house, holder };
   }
   const clue = cluesAt(rules)[cell].find((clue) => has(ruledOutByClue(clue, cell, values), digit));

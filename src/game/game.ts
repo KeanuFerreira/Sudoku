@@ -1,5 +1,4 @@
 import { DIFFICULTIES } from "../engine/difficulty";
-import type { Difficulty } from "../engine/difficulty";
 import type { Puzzle } from "../engine/generate";
 import { ALL_DIGITS, bit, CELLS, has, parseGrid } from "../engine/grid";
 import type { Cell, Digit, Mask, Values } from "../engine/grid";
@@ -56,7 +55,6 @@ export function newGame(puzzle: Puzzle): Game {
 /** What the game is played by. Everything that depends on it asks here. */
 export const rulesOf = (game: Game): Rules => rulesFor(game.puzzle);
 
-export const difficultyOf = (game: Game): Difficulty => game.puzzle.difficulty;
 export const isGiven = (game: Game, cell: Cell) => game.givens[cell] !== 0;
 /** Notes showing in a cell: none while it holds a digit. */
 export const notesIn = (game: Game, cell: Cell): Mask => (game.values[cell] ? 0 : game.notes[cell]);

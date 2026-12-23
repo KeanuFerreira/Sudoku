@@ -1,0 +1,72 @@
+.marks {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: var(--shade);
+  /* Grid lines lie on the right and bottom edge inside each cell. This centers the marks between them. */
+  transform: translate(-0.5px, -0.5px);
+}
+/* Darkens light paper and lightens dark paper, so shading shows on every highlight in both themes. */
+.board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) .marks {
+  mix-blend-mode: exclusion;
+}
+/* The box around a highlighted note would cut into a dot. */
+.board[data-mode="dots"] .marks { z-index: 3; }
+
+.mark-diagonal {
+  stroke: var(--shade);
+  stroke-width: 3px;
+  stroke-linecap: square;
+  vector-effect: non-scaling-stroke;
+}
+.mark-window { shape-rendering: crispEdges; }
+.mark-shape {
+  stroke: var(--rule-strong);
+  stroke-width: 2px;
+  stroke-linecap: square;
+  vector-effect: non-scaling-stroke;
+  shape-rendering: crispEdges;
+}
+.mark-tube {
+  fill: none;
+  stroke: var(--shade);
+  stroke-width: 0.28;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mark-dot {
+  fill: var(--surface);
+  stroke: var(--print);
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+}
+.mark-cage {
+  fill: none;
+  stroke: var(--print-soft);
+  stroke-width: 0.027;
+}
+.mark-sum { fill: var(--print); font-size: 0.25px; font-weight: 700; }
+
+/* On a big board lines grow less than cells do. Plain units only: older Safari can't take calc() or cqw in a stroke. */
+@container (min-width: 500px) {
+  .mark-diagonal { stroke-width: 4px; }
+  .mark-dot { stroke-width: 1.75px; }
+  .mark-cage { stroke-width: 0.018; }
+}
+
+/* A jigsaw has other shapes instead of the usual boxes. */
+.board[data-mode="jigsaw"] .cell:is([data-column="2"], [data-column="5"]) { border-right: 1px solid var(--rule); }
+.board[data-mode="jigsaw"] .cell:is([data-row="2"], [data-row="5"]) { border-bottom: 1px solid var(--rule); }
+
+/* Leaves room for the sum. */
+.cell.has-sum .notes { padding: 24% 3% 7%; line-height: 0.85; }
+@media (prefers-color-scheme: dark) {
+  /* The sum is white here and would vanish on the bright yellow. */
+  .cell.has-sum[data-background="tip-target"] {
+    background: linear-gradient(var(--surface) 0 0) 0 0 / 38% 24% no-repeat var(--marker-target);
+  }
+}

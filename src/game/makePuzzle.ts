@@ -1,8 +1,8 @@
-import type { Difficulty } from "../engine/difficulty";
 import type { Puzzle } from "../engine/generate";
+import type { Level } from "../engine/level";
 
 /** Makes a puzzle in a background thread. Aborting stops the work at once. */
-export function makePuzzle(difficulty: Difficulty, signal: AbortSignal): Promise<Puzzle> {
+export function makePuzzle(level: Level, signal: AbortSignal): Promise<Puzzle> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason);
     const worker = new Worker(new URL("../engine/generate.worker.ts", import.meta.url), { type: "module" });
@@ -15,6 +15,6 @@ export function makePuzzle(difficulty: Difficulty, signal: AbortSignal): Promise
     signal.addEventListener("abort", onAbort);
     worker.onmessage = ({ data }: MessageEvent<Puzzle>) => stop(() => resolve(data));
     worker.onerror = (event) => stop(() => reject(new Error(event.message || "The puzzle worker failed")));
-    worker.postMessage(difficulty);
+    worker.postMessage(level);
   });
 }

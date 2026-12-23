@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Step } from "../../engine/board";
 import type { Example } from "../../engine/examples";
 import { CELLS } from "../../engine/grid";
+import { MODE_INFO } from "../../engine/modes/modes";
 import { rulesFor } from "../../engine/modes/rulesFor";
 import { decorateWithTip, plainLook } from "../../game/session";
 import { Board } from "../board/Board";
@@ -19,9 +20,10 @@ export function ExampleBoard({ example: { values, candidates, step, twist } }: {
   );
   return (
     <>
-      <div className="technique-board"><Board looks={looks} /></div>
+      <div className="technique-board"><Board looks={looks} twist={twist} /></div>
       <section className="technique-try" aria-labelledby="technique-try-title">
         <h2 id="technique-try-title">{isShown ? "The pattern" : "Try to find it"}</h2>
+        {twist?.mode && <p className="technique-rule"><strong>{MODE_INFO[twist.mode].name}:</strong> {MODE_INFO[twist.mode].rule}</p>}
         <p aria-live="polite">{isShown ? step.explanation : step.nudge}</p>
         {isShown && needsNotes && <Legend step={step} />}
         <button

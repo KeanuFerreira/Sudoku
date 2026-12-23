@@ -39,6 +39,7 @@ export function PlayBoard({ session }: { session: Session }) {
       ref={board}
       className={`play-board${isSolved(session.game) ? " is-solved" : ""}`}
       looks={looks}
+      twist={session.game.puzzle}
       selection={selection}
       focusCell={cursor ?? CENTER}
       onPointerDown={(event) => {

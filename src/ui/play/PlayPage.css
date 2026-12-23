@@ -60,6 +60,9 @@
 }
 .play-heading { display: flex; justify-content: center; align-items: baseline; gap: 10px; }
 .play-heading h1 { font-size: 1.125rem; font-weight: 650; }
+.play-title { display: flex; align-items: center; gap: 6px; min-height: var(--touch); padding: 0 8px; border-radius: var(--radius-small); }
+.play-title:active { background: var(--surface-sunken); }
+.play-title .play-icon { width: 20px; height: 20px; color: var(--print-soft); }
 .play-timer { color: var(--print-soft); font-variant-numeric: tabular-nums; }
 .play-icon { width: 24px; height: 24px; }
 
@@ -252,6 +255,9 @@
 .play-button { min-height: 48px; border-radius: var(--radius); background: var(--surface-sunken); font-weight: 600; }
 .play-button.is-main { background: var(--pen); color: var(--on-pen); }
 .play-button:disabled { opacity: 0.6; }
+
+.play-rule .mode-picture { width: 88px; margin-bottom: 16px; }
+.play-rule p + p { margin-top: 8px; color: var(--print-soft); }
 
 .play-result dl { display: grid; margin-top: 16px; }
 .play-result dl > div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--rule); }

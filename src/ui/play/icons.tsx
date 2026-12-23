@@ -14,6 +14,7 @@ const icon = (shape: ReactNode) =>
 
 export const BackIcon = icon(<path d="M15 5l-7 7 7 7" />);
 export const MoreIcon = icon(<path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" />);
+export const InfoIcon = icon(<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.75h.01" />);
 export const CloseIcon = icon(<path d="M6 6l12 12M18 6L6 18" />);
 export const UndoIcon = icon(<path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3" />);
 export const RedoIcon = icon(<path d="M16 5l4 4-4 4M20 9H10a5.5 5.5 0 0 0 0 11h3" />);

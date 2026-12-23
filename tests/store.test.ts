@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { DIFFICULTIES } from "../src/engine/difficulty";
-import type { Difficulty } from "../src/engine/difficulty";
 import type { Puzzle } from "../src/engine/generate";
 import { CELLS } from "../src/engine/grid";
+import { parseLevel } from "../src/engine/level";
+import type { Level } from "../src/engine/level";
 import { isSolved } from "../src/game/game";
 import { makePuzzle } from "../src/game/makePuzzle";
 import { DEFAULT_SETTINGS, elapsedAt } from "../src/game/session";
@@ -21,10 +22,10 @@ class MemoryStorage {
 /** Makes puzzles on command. `finish` completes the oldest request still open. */
 class Workshop {
   made = 0;
-  orders: { difficulty: Difficulty; resolve: (puzzle: Puzzle) => void; reject: (error: unknown) => void }[] = [];
-  readonly makePuzzle: StoreOptions["makePuzzle"] = (difficulty, signal) =>
+  orders: { level: Level; resolve: (puzzle: Puzzle) => void; reject: (error: unknown) => void }[] = [];
+  readonly makePuzzle: StoreOptions["makePuzzle"] = (level, signal) =>
     new Promise((resolve, reject) => {
-      const order = { difficulty, resolve, reject };
+      const order = { level, resolve, reject };
       this.orders.push(order);
       signal.addEventListener("abort", () => {
         this.orders = this.orders.filter((other) => other !== order);
@@ -32,8 +33,8 @@ class Workshop {
       });
     });
   async finish() {
-    const { difficulty, resolve } = this.orders.shift()!;
-    resolve({ ...samplePuzzle, difficulty, id: `${difficulty}-${++this.made}` });
+    const { level, resolve } = this.orders.shift()!;
+    resolve({ ...samplePuzzle, ...parseLevel(level), id: `${level}-${++this.made}` });
     await settle();
   }
   async fail() {
@@ -190,7 +191,7 @@ describe("starting a game", () => {
     expect(store.getState().making).toBe("easy");
     expect(await first).toBe(false);
     expect(store.getState().making).toBe("easy");
-    expect(workshop.orders.map((order) => order.difficulty)).toEqual(["easy"]);
+    expect(workshop.orders.map((order) => order.level)).toEqual(["easy"]);
     await workshop.finish();
     expect(await second).toBe(true);
     expect(store.getState().session!.game.puzzle.difficulty).toBe("easy");
@@ -261,7 +262,7 @@ describe("the stock", () => {
     const { store, storage, workshop } = setUp();
     void store.stockUp();
     await workshop.finish();
-    expect(workshop.orders[0].difficulty).toBe("medium");
+    expect(workshop.orders[0].level).toBe("medium");
     await store.startGame("easy");
     expect(store.getState().session!.game.puzzle.id).toBe("easy-1");
     expect(savedIn(storage).stock).toEqual({});
@@ -278,7 +279,7 @@ describe("the stock", () => {
     void store.stockUp();
     // The player wants the very difficulty that is being made for the stock.
     const started = store.startGame("easy");
-    expect(workshop.orders.map((order) => order.difficulty)).toEqual(["easy", "easy"]);
+    expect(workshop.orders.map((order) => order.level)).toEqual(["easy", "easy"]);
     await workshop.finishAll();
     await started;
     const played = store.getState().session!.game.puzzle.id;
@@ -315,7 +316,7 @@ describe("results", () => {
 
   test("are recorded once", () => {
     const { store } = playFor(60_000);
-    expect(store.getState().result).toEqual({ difficulty: "easy", time: 60_000, mistakes: 0, tips: 0, isBest: true });
+    expect(store.getState().result).toEqual({ level: "easy", time: 60_000, mistakes: 0, tips: 0, isBest: true });
     store.play({ type: "undo" });
     store.play({ type: "tap", cell: 2 });
     store.play({ type: "pause" });

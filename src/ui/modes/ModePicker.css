@@ -1,0 +1,65 @@
+.mode-picker { container-type: inline-size; width: 100%; }
+
+.mode-tiles {
+  --shown: 4.5;
+  --space: 8px;
+  position: relative;
+  display: flex;
+  gap: var(--space);
+  /* Room for the focus ring, which the scrolling row would cut off. */
+  margin: -6px;
+  padding: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 6px;
+  scrollbar-width: none;
+}
+.mode-tiles::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .mode-tiles { scroll-behavior: smooth; }
+}
+/* The half tile at the edge tells that there is more. */
+@container (min-width: 380px) { .mode-tiles { --shown: 5.5; } }
+@container (min-width: 540px) { .mode-tiles { --shown: 7.5; } }
+@container (min-width: 700px) { .mode-tiles { --shown: 9; } }
+
+.mode-tile {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: calc((100cqw + var(--space)) / var(--shown) - var(--space));
+  padding: 6px 0;
+  border-radius: 10px;
+  color: var(--print-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mode-tile > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.mode-tile > .mode-picture { width: min(100% - 12px, 64px); }
+.mode-tile.is-chosen {
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--pen);
+  color: var(--pen);
+  font-weight: 700;
+}
+.mode-tile:has(:focus-visible) { outline: 3px solid var(--pen); outline-offset: 3px; }
+
+/* All rules lie on top of each other, so the longest one always sets the height. */
+.mode-rules { display: grid; margin-top: 10px; text-align: center; text-wrap: balance; font-size: 0.9375rem; line-height: 1.35; }
+.mode-rules > p { grid-area: 1 / 1; visibility: hidden; }
+.mode-rules > .is-chosen { visibility: visible; }

@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { DIFFICULTIES, DIFFICULTY_INFO } from "../../engine/difficulty";
-import type { Difficulty } from "../../engine/difficulty";
+import { DIFFICULTY_INFO } from "../../engine/difficulty";
+import { levelName, levelsOf, parseLevel } from "../../engine/level";
+import type { Level } from "../../engine/level";
+import type { Mode } from "../../engine/modes/modes";
 import type { Tally } from "../../game/store";
-import { useApp } from "../store";
+import { ModePicker } from "../modes/ModePicker";
+import { store, useApp } from "../store";
 import { formatTime } from "../formatTime";
 import { ReplaceDialog } from "./ReplaceDialog";
 import type { UnfinishedGame } from "./ReplaceDialog";
@@ -11,16 +14,21 @@ import { useStartGame } from "./useStartGame";
 const FAILED = "Could not make a puzzle";
 
 export function NewGame({ unfinished }: { unfinished: UnfinishedGame | null }) {
+  const mode = useApp((state) => state.mode);
   const making = useApp((state) => state.making);
   const records = useApp((state) => state.records);
   const { failed, start, cancel } = useStartGame();
-  const [asking, setAsking] = useState<Difficulty | null>(null);
+  const [asking, setAsking] = useState<Level | null>(null);
 
-  const choose = (difficulty: Difficulty) => {
-    if (difficulty === making) return;
+  const chooseMode = (next: Mode) => {
     cancel();
-    if (unfinished) setAsking(difficulty);
-    else void start(difficulty);
+    store.chooseMode(next);
+  };
+  const choose = (level: Level) => {
+    if (level === making) return;
+    cancel();
+    if (unfinished) setAsking(level);
+    else void start(level);
   };
   const answer = (replaces: boolean) => {
     setAsking(null);
@@ -30,30 +38,31 @@ export function NewGame({ unfinished }: { unfinished: UnfinishedGame | null }) {
   return (
     <section className="home-new" aria-labelledby="home-new-title">
       <h2 id="home-new-title">New game</h2>
+      <ModePicker value={mode} onChange={chooseMode} />
       <ul className="home-levels">
-        {DIFFICULTIES.map((difficulty) => (
+        {levelsOf(mode).map((level) => (
           <LevelRow
-            key={difficulty}
-            difficulty={difficulty}
-            tally={records[difficulty]}
-            isMaking={making === difficulty}
-            hasFailed={failed === difficulty}
-            onChoose={() => choose(difficulty)}
-            onRetry={() => void start(difficulty)}
+            key={level}
+            level={level}
+            tally={records[level]}
+            isMaking={making === level}
+            hasFailed={failed === level}
+            onChoose={() => choose(level)}
+            onRetry={() => void start(level)}
             onCancel={cancel}
           />
         ))}
       </ul>
       <p className="visually-hidden" role="status">
-        {failed ? FAILED : making ? `Making a puzzle, ${DIFFICULTY_INFO[making].name}` : ""}
+        {failed ? FAILED : making ? `Making a puzzle, ${levelName(making)}` : ""}
       </p>
-      {asking && unfinished && <ReplaceDialog difficulty={asking} unfinished={unfinished} onAnswer={answer} />}
+      {asking && unfinished && <ReplaceDialog level={asking} unfinished={unfinished} onAnswer={answer} />}
     </section>
   );
 }
 
 interface LevelRowProps {
-  difficulty: Difficulty;
+  level: Level;
   tally?: Tally;
   isMaking: boolean;
   hasFailed: boolean;
@@ -62,8 +71,8 @@ interface LevelRowProps {
   onCancel: () => void;
 }
 
-function LevelRow({ difficulty, tally, isMaking, hasFailed, onChoose, onRetry, onCancel }: LevelRowProps) {
-  const { name, summary } = DIFFICULTY_INFO[difficulty];
+function LevelRow({ level, tally, isMaking, hasFailed, onChoose, onRetry, onCancel }: LevelRowProps) {
+  const { name, summary } = DIFFICULTY_INFO[parseLevel(level).difficulty];
   const isBusy = useStillTrue(isMaking);
   return (
     <li className={`home-level${isBusy ? " is-busy" : ""}`}>

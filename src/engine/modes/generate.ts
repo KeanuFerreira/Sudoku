@@ -20,7 +20,7 @@ import { isImplied, searchWithRules, shuffled } from "./search";
  * Makes a puzzle with a twist that needs exactly the requested difficulty. The digits alone, without the twist,
  * always leave more than one solution, so ignoring the twist never works.
  */
-export function generateTwist(mode: Mode, difficulty: Difficulty, random: Random): Puzzle {
+export function generateTwist(mode: Mode, difficulty: Difficulty, random: Random = Math.random): Puzzle {
   for (;;) {
     const puzzle = attempt(mode, difficulty, random);
     if (puzzle) return puzzle;

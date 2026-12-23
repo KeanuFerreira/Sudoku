@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { levelOf } from "../../engine/level";
 import { isSolved, progress } from "../../game/game";
 import type { AppState } from "../../game/store";
 import { hrefFor } from "../router";
@@ -30,7 +31,7 @@ export function HomePage() {
       </header>
       <UpdateRow />
       {session && <ContinueCard session={session} />}
-      <NewGame unfinished={session && { difficulty: session.game.puzzle.difficulty, share: progress(session.game) }} />
+      <NewGame unfinished={session && { level: levelOf(session.game.puzzle), share: progress(session.game) }} />
       <InstallCard />
     </main>
   );

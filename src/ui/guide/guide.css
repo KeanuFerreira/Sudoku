@@ -71,6 +71,9 @@
 }
 .guide-before-after { display: flex; align-items: center; gap: 12px; margin-top: 12px; color: var(--print-soft); }
 
+.guide-modes { display: grid; gap: 20px; margin-top: 20px; }
+.guide-modes li { display: grid; grid-template-columns: 72px 1fr; gap: 16px; align-items: start; }
+
 .guide-stages { counter-reset: stage; margin-top: 12px; }
 .guide-stages li {
   position: relative;
@@ -150,6 +153,7 @@
   box-shadow: var(--shadow);
 }
 .technique-try h2 { margin-bottom: 4px; }
+.technique-rule { margin-bottom: 8px; }
 .technique-toggle {
   width: 100%;
   min-height: 48px;

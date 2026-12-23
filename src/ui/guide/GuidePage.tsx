@@ -1,6 +1,9 @@
 import { useEffect } from "react";
-import { DIFFICULTIES, DIFFICULTY_INFO, TECHNIQUE_IDS, TECHNIQUES } from "../../engine/difficulty";
-import type { Difficulty } from "../../engine/difficulty";
+import { CLASSIC_TECHNIQUES, DIFFICULTIES, DIFFICULTY_INFO, TECHNIQUES, TWIST_TECHNIQUES } from "../../engine/difficulty";
+import type { Technique } from "../../engine/difficulty";
+import { MODE_INFO } from "../../engine/modes/modes";
+import { MODE_ADVICE, TWIST_MODES } from "../modes/content";
+import { ModePicture } from "../modes/ModePicture";
 import { hrefFor, previousRoute } from "../router";
 import { TECHNIQUE_TEXTS } from "./content";
 import { Chevron, GuideBar } from "./GuideBar";
@@ -18,6 +21,7 @@ export function GuidePage() {
           <HowToPlay />
           <WritingNotes />
           <AskingForTips />
+          <GameModes />
           <Shortcuts />
         </div>
         <Techniques />
@@ -105,6 +109,24 @@ const AskingForTips = () => (
   </section>
 );
 
+const GameModes = () => (
+  <section className="guide-section">
+    <h2>Game modes</h2>
+    <p>Each one is classic sudoku with a single rule added or bent. The rest stays the same, and tips know the new rule.</p>
+    <ul className="guide-modes">
+      {TWIST_MODES.map((mode) => (
+        <li key={mode}>
+          <ModePicture mode={mode} />
+          <div>
+            <h3>{MODE_INFO[mode].name}</h3>
+            <p>{MODE_INFO[mode].rule} {MODE_ADVICE[mode]}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
 const SHORTCUTS: [keys: string[], action: string][] = [
   [["1", "to", "9"], "Write a digit"],
   [["Shift", "1", "to", "9"], "Note a digit"],
@@ -135,16 +157,24 @@ const Techniques = () => (
     <h2>Techniques</h2>
     <p>
       Each one comes with an example to try. Two cells <em>see</em> each other when they share a row, column or box.
+      Some game modes add another way, such as a diagonal.
     </p>
-    {DIFFICULTIES.map((difficulty) => <TechniqueGroup key={difficulty} difficulty={difficulty} />)}
+    {DIFFICULTIES.map((difficulty) => (
+      <TechniqueGroup
+        key={difficulty}
+        name={DIFFICULTY_INFO[difficulty].name}
+        techniques={CLASSIC_TECHNIQUES.filter((id) => TECHNIQUES[id].difficulty === difficulty)}
+      />
+    ))}
+    <TechniqueGroup name="Game modes" techniques={TWIST_TECHNIQUES} />
   </section>
 );
 
-const TechniqueGroup = ({ difficulty }: { difficulty: Difficulty }) => (
+const TechniqueGroup = ({ name, techniques }: { name: string; techniques: readonly Technique[] }) => (
   <>
-    <h3 className="guide-group">{DIFFICULTY_INFO[difficulty].name}</h3>
+    <h3 className="guide-group">{name}</h3>
     <ul className="guide-list">
-      {TECHNIQUE_IDS.filter((id) => TECHNIQUES[id].difficulty === difficulty).map((id) => (
+      {techniques.map((id) => (
         <li key={id}>
           <a className="guide-technique" href={hrefFor({ page: "technique", technique: id })}>
             <span>

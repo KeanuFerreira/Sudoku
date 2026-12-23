@@ -1,4 +1,6 @@
 .board {
+  position: relative;
+  isolation: isolate;
   container-type: inline-size;
   width: 100%;
   aspect-ratio: 1;
@@ -34,6 +36,9 @@
 .cell[data-row="2"], .cell[data-row="5"] { border-bottom: 2px solid var(--rule-strong); }
 .cell[data-column="8"] { border-right: 0; }
 .cell[data-row="8"] { border-bottom: 0; }
+
+/* The marks of a game mode lie between a cell and its content, so no cell may become a stacking context. */
+.cell-digit, .notes { position: relative; z-index: 2; }
 
 .cell.is-given { color: var(--print); font-weight: 600; }
 .cell.is-wrong { color: var(--red); }

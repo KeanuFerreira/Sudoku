@@ -1,4 +1,4 @@
-import { bit, CELLS, houseName as classicHouseName, HOUSES } from "./grid";
+import { bit, CELLS, columnOf, houseName as classicHouseName, HOUSES, rowOf } from "./grid";
 import type { Cell, House, Mask, Values } from "./grid";
 import { clueConflicts, ruledOutByClue } from "./modes/clues";
 import type { Clue } from "./modes/clues";
@@ -100,6 +100,10 @@ export const sight = perRules((rules) =>
 export const boxes = perRules(({ houses }): House[] =>
   CELLS.map((cell) => 18 + houses.slice(18, 27).findIndex((cells) => cells.includes(cell))),
 );
+
+/** Whether two cells share a row, column or box. With a twist, there can be other ways to see each other. */
+export const inLine = (a: Cell, b: Cell, rules: Rules) =>
+  rowOf(a) === rowOf(b) || columnOf(a) === columnOf(b) || boxes(rules)[a] === boxes(rules)[b];
 
 /** People spot patterns in a box more easily than along a line, so tips look there first. */
 export const boxesFirst = perRules(({ houses }): House[] => {

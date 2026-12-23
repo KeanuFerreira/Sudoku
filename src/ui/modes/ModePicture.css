@@ -1,0 +1,28 @@
+.mode-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--surface);
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 6px;
+  fill: var(--print);
+  font-size: 0.74px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+.mode-picture .is-wrong { fill: var(--red); }
+
+.picture-shading { opacity: 0.24; }
+.picture-diagonal { stroke: var(--print); stroke-width: 0.9; }
+.picture-tube { fill: none; stroke: var(--print); stroke-width: 0.5; stroke-linecap: round; stroke-linejoin: round; }
+
+.picture-cells, .picture-boxes, .picture-shape, .picture-move, .picture-strike, .picture-dot { vector-effect: non-scaling-stroke; }
+.picture-cells, .picture-boxes, .picture-shape { fill: none; shape-rendering: crispEdges; }
+.picture-cells { stroke: var(--rule); stroke-width: 1px; }
+.picture-boxes { stroke: var(--rule-strong); stroke-width: 1px; }
+.picture-shape { stroke: var(--rule-strong); stroke-width: 1.5px; }
+.picture-move { fill: none; stroke: var(--print-soft); stroke-width: 1.5px; }
+.picture-strike { stroke: var(--red); stroke-width: 1.5px; }
+.picture-dot { fill: var(--surface); stroke: var(--print); stroke-width: 1.5px; }
+.picture-cage { fill: none; stroke: var(--print-soft); stroke-width: 0.055; stroke-dasharray: 0.1 0.0667; }
+.picture-sum { font-size: 0.42px; }
