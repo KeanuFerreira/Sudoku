@@ -140,6 +140,20 @@ describe("the rule of the game", () => {
   });
 });
 
+describe("a tip about a clue", () => {
+  it("shows the notes it reasons from, but not before it gives the move away", () => {
+    // The 9 at the end of the row takes the 9 from the thermometer's tip. So the cells before it lose a digit too.
+    const solution = "123456789456789123789123456214365897365897214897214365531642978642978531978531642";
+    const game = newGame({ ...thermometer, solution, givens: `${".".repeat(8)}9${".".repeat(72)}` });
+    const nudge = reduceSession(newSession(game), { type: "ask-tip" }, DEFAULT_SETTINGS, 0);
+    const shown = reduceSession(nudge, { type: "advance-tip" }, DEFAULT_SETTINGS, 0);
+    const notesOf = (session: Session) =>
+      [first, second, third].map((cell) => digitsIn(lookOf(session, DEFAULT_SETTINGS)[cell].notes));
+    expect(notesOf(nudge)).toEqual([[], [], []]);
+    expect(notesOf(shown)).toEqual([[1, 2, 3, 4, 5, 6, 7], [2, 3, 4, 5, 6, 7, 8], [3, 4, 5, 6, 7, 8]]);
+  });
+});
+
 describe("saved puzzles", () => {
   const byMode = Object.fromEntries(PUZZLES.map((puzzle) => [puzzle.mode!, puzzle]));
   const { jigsaw, thermo, cages, knight } = byMode;
@@ -150,6 +164,7 @@ describe("saved puzzles", () => {
     ["boxes of the wrong size", { ...jigsaw, regions: "0".repeat(81) }],
     ["odd boxes in another mode", { ...knight, regions: jigsaw.regions }],
     ["an unknown clue", { ...thermo, clues: [{ kind: "arrow", cells: [0, 1] }] }],
+    ["a clue without cells", { ...thermo, clues: [{ kind: "thermo", cells: [] }] }],
     ["a clue off the board", { ...thermo, clues: [{ kind: "thermo", cells: [80, 81] }] }],
     ["a clue that uses a cell twice", { ...thermo, clues: [{ kind: "thermo", cells: [0, 1, 0] }] }],
     ["a dot between three cells", { ...thermo, clues: [{ kind: "dot", cells: [0, 1, 2] }] }],

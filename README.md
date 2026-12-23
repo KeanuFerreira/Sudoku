@@ -2,8 +2,9 @@
 
 A sudoku app for phone and tablet that runs in the browser: <https://keanuferreira.github.io/Sudoku/>
 
+- Classic sudoku and eight game modes that each bend one rule: Diagonal, Windows, Jigsaw, Knight, Even, Thermo, Dots and Cages.
 - Five difficulties, from Easy to Master. Every puzzle is made on the device, has one solution and needs no guessing.
-- Tips that explain the next step instead of just giving a digit away, with a guide to all 23 techniques.
+- Tips that explain the next step instead of just giving a digit away, with a guide to all 27 techniques.
 - Quick notes: drag across cells to note them together, hold a digit to note it, or fill them all in.
 - Works offline. Nothing leaves the device.
 
@@ -23,7 +24,7 @@ npm run e2e     # the built app in a browser, at phone and tablet size
 
 | Folder | What is in it |
 | --- | --- |
-| `src/engine` | Rules, solving techniques and the puzzle generator |
+| `src/engine` | Rules, game modes, solving techniques and the puzzle generator |
 | `src/game` | A game in progress: moves, notes, tips, saving |
 | `src/ui` | The screens |
 

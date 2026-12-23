@@ -280,12 +280,14 @@ const isValue = isUpTo(9);
 const isMask = isUpTo(ALL_DIGITS);
 const isCell = isUpTo(80);
 const isClue = (value: unknown): value is Clue => {
-  if (!isRecord(value) || !isList(value.cells, isCell) || new Set(value.cells).size !== value.cells.length) return false;
+  if (!isRecord(value) || !isList(value.cells, isCell)) return false;
+  const size = value.cells.length;
+  if (!size || new Set(value.cells).size !== size) return false;
   switch (value.kind) {
     case "even": return true;
-    case "dot": return value.cells.length === 2;
-    case "thermo": return value.cells.length <= 9;
-    case "cage": return value.cells.length <= 9 && isCount(value.sum);
+    case "dot": return size === 2;
+    case "thermo": return size <= 9;
+    case "cage": return size <= 9 && isCount(value.sum);
     default: return false;
   }
 };

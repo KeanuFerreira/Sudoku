@@ -462,7 +462,8 @@ export function decorateWithTip(looks: CellLook[], { tip, stage }: ShownTip, rul
         if (look.digit) continue;
         if (look.tipKey | look.tipOther) look.background = "tip-pattern";
         // The player may not have written these notes, so show what the tip is talking about.
-        if (look.tipKey | look.tipOther | look.tipRemoved) look.notes = candidates[cell];
+        const isInClue = step.eliminations.length > 0 && step.area.includes(cell);
+        if (look.tipKey | look.tipOther | look.tipRemoved || isInClue) look.notes = candidates[cell];
       }
       for (const { cell, digit } of step.placements) Object.assign(looks[cell], { background: "tip-target", tipDigit: digit });
     }

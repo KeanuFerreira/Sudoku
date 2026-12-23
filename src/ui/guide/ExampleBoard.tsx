@@ -12,7 +12,7 @@ import { TECHNIQUE_TEXTS } from "./content";
 export function ExampleBoard({ example: { values, candidates, step, twist } }: { example: Example }) {
   const [isShown, setIsShown] = useState(false);
   // Singles have no pattern in the notes, and are easier to look for without them.
-  const needsNotes = step.key.length > 0;
+  const needsNotes = step.key.length + step.eliminations.length > 0;
   const looks = decorateWithTip(
     CELLS.map((cell) => plainLook(values[cell], values[cell] !== 0, needsNotes ? candidates[cell] : 0)),
     { tip: { kind: "step", step, candidates }, stage: isShown ? "full" : "nudge" },

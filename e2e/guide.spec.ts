@@ -23,7 +23,7 @@ for (const id of TECHNIQUE_IDS) {
     await row.click();
     await expect(title(page)).toHaveText(name);
 
-    const marks = page.locator('.board :is(.is-key, [data-background="tip-target"])');
+    const marks = page.locator('.board :is(.is-key, .is-removed, [data-background="tip-target"])');
     await expect(page.getByRole("grid")).toBeVisible();
     await expect(marks).toHaveCount(0);
     await page.getByRole("button", { name: "Show the pattern" }).click();

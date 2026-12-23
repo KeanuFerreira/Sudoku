@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { fillNotes, newGame, place } from "../src/game/game";
 import type { Game } from "../src/game/game";
 import { samplePuzzle } from "../tests/helpers";
+import { open } from "./open";
 
 const hardPuzzle = { ...samplePuzzle, id: "hard", difficulty: "hard" as const };
 
@@ -12,21 +13,6 @@ function unfinishedGame(): Game {
   const toFill = start.values.flatMap((value, cell) => (value ? [] : [cell])).slice(0, 24);
   const game = toFill.reduce((next, cell) => place(next, cell, start.solution[cell], true), start);
   return { ...game, elapsed: 754_000 };
-}
-
-interface Seed {
-  game?: Game;
-  stock?: object;
-  records?: object;
-}
-
-/** Opens the app as if it had been used before. Puts nothing back on a reload. */
-async function open(page: Page, hash: string, { game, stock = {}, records = {} }: Seed = {}) {
-  const saved = JSON.stringify({ version: 1, game: game ?? null, settings: {}, records, stock });
-  await page.addInitScript((value) => {
-    if (localStorage.getItem("sudoku") === null) localStorage.setItem("sudoku", value);
-  }, saved);
-  await page.goto(`./${hash}`);
 }
 
 const savedGame = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("sudoku")!).game?.puzzle.id);

@@ -1,3 +1,4 @@
+import { houseName } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
 import type { Clue } from "../../engine/modes/clues";
 import { DIAGONALS, WINDOWS, WINDOWS_RULES } from "../../engine/modes/layouts";
@@ -14,7 +15,7 @@ export function describeMark(cell: Cell, { mode, clues = [], regions }: Twist): 
       return index < 0 ? "" : `in ${WINDOWS_RULES.houseName(27 + index)}`;
     }
     case "jigsaw":
-      return regions ? `shape ${Number(regions[cell]) + 1}` : "";
+      return regions ? `in ${houseName(18 + Number(regions[cell]))}` : "";
     default: {
       const here = clues.filter((clue) => clue.cells.includes(cell));
       const sides = here.filter(({ kind }) => kind === "dot").map(({ cells }) => sideOf(cell, cells));

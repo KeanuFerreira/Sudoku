@@ -5,18 +5,14 @@ import { newGame, place } from "../src/game/game";
 import type { Game } from "../src/game/game";
 import type { Settings } from "../src/game/session";
 import { samplePuzzle } from "../tests/helpers";
+import { open as openApp } from "./open";
 
 const start = newGame(samplePuzzle);
 const solvedBut = (...open: number[]): Game =>
   start.values.reduce<Game>((game, value, cell) => (value || open.includes(cell) ? game : place(game, cell, start.solution[cell], true)), start);
 
-/** Opens a saved game. Puts nothing back on a reload. */
 async function open(page: Page, game: Game = start, settings: Partial<Settings> = {}) {
-  const saved = JSON.stringify({ version: 1, game, settings, records: {}, stock: { easy: { ...samplePuzzle, id: "next" } } });
-  await page.addInitScript((value) => {
-    if (localStorage.getItem("sudoku") === null) localStorage.setItem("sudoku", value);
-  }, saved);
-  await page.goto("./#/play");
+  await openApp(page, "#/play", { game, settings, stock: { easy: { ...samplePuzzle, id: "next" } } });
   await expect(page.getByRole("grid")).toBeVisible();
 }
 
