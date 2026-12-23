@@ -49,6 +49,10 @@
 .cell[data-background="same"] { background: var(--cell-same); }
 .cell[data-background="selected"] { background: var(--cell-selected); }
 .cell[data-background="blocker"] { background: var(--cell-blocker); }
+/* The same strong color as the matching notes, so that digits and notes read as one set. */
+.cell[data-background="shown"] { background: var(--pen); color: var(--on-pen); }
+.cell[data-background="shown"][aria-selected="true"] { box-shadow: inset 0 0 0 4px var(--cell-selected); }
+.cell[data-background="shown"]:focus-visible { outline-color: var(--cell-selected); }
 .cell[data-background="tip-area"] { background: var(--marker-area); }
 .cell[data-background="tip-pattern"] { background: var(--marker-area); box-shadow: inset 0 0 0 2px var(--marker); }
 /* Tips speak of yellow and green cells, so the frame matches the notes inside. */

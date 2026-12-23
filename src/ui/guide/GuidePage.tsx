@@ -19,6 +19,7 @@ export function GuidePage() {
       <div className="guide-columns">
         <div>
           <HowToPlay />
+          <SeeingADigit />
           <WritingNotes />
           <AskingForTips />
           <GameModes />
@@ -53,6 +54,16 @@ const HowToPlay = () => (
   </section>
 );
 
+const SeeingADigit = () => (
+  <section className="guide-section">
+    <h2>Seeing where a digit is</h2>
+    <p>
+      Hold a digit, on its key or on the board. Every one of it lights up, and so does every note of it. That lasts
+      until your next move and changes nothing.
+    </p>
+  </section>
+);
+
 const WritingNotes = () => (
   <section className="guide-section">
     <h2>Writing notes</h2>
@@ -77,10 +88,6 @@ const WritingNotes = () => (
             or turn on Notes and drag to note it as you go.
           </p>
         </div>
-      </li>
-      <li>
-        <h3>Hold a digit</h3>
-        <p>It is noted in the selected cell, without turning on Notes.</p>
       </li>
       <li>
         <h3>Fill notes</h3>

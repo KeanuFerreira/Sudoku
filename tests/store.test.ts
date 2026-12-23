@@ -446,6 +446,15 @@ describe("results", () => {
     expect(store.getState().records.easy).toEqual({ solved: 2, best: 60_000 });
   });
 
+  test("count a tip that was only glanced at, also after a restart of the app", () => {
+    const game = setUp();
+    game.store.begin(samplePuzzle);
+    for (const type of ["ask-tip", "dismiss-tip"] as const) game.store.play({ type });
+    const store = game.open();
+    solve(store);
+    expect(store.getState().result).toMatchObject({ tips: 1, isBest: false });
+  });
+
   test("go away when the puzzle is played again", () => {
     const { store } = playFor(60_000);
     store.play({ type: "restart" });

@@ -44,9 +44,18 @@ describe("statusOf", () => {
   });
 
   it("says how digits go into the selected cell", () => {
-    expect(statusOf(play(tap(2)))).toBe("Press a digit to place it. Hold it for a note.");
-    expect(statusOf(play(notes, tap(2)))).toBe("Press digits to note them. Hold one to place it.");
+    expect(statusOf(play(tap(2)))).toBe("Press a digit to place it. Hold to see all.");
+    expect(statusOf(play(notes, tap(2)))).toBe("Press digits to note them. Hold to see all.");
     expect(statusOf(play(tap(0)))).toBe("This 5 is printed, so it stays.");
+  });
+
+  it("says what holding a digit shows, or that there is none", () => {
+    const show = (digit: number): SessionAction => ({ type: "show", digit });
+    expect(statusOf(play(tap(2), show(5)))).toBe("Showing every 5 and every note of 5.");
+    const noFives = newSession({ ...start.game, values: start.game.values.map((value) => (value === 5 ? 0 : value)) });
+    expect(statusOf(playFrom(noFives, show(5)))).toBe("No 5 on the board or in the notes yet.");
+    expect(statusOf(playFrom(noFives, { type: "fill-notes" }, show(5)))).toBe("Showing every 5 and every note of 5.");
+    expect(statusOf(play(tap(2), show(5), tap(3)))).toBe("Press a digit to place it. Hold to see all.");
   });
 
   it("says how to change a digit the player wrote", () => {
@@ -71,7 +80,7 @@ describe("statusOf", () => {
   it("names the digit that is in the way of a note until the next move", () => {
     const blocked = play(notes, tap(2), press(5));
     expect(statusOf(blocked)).toBe("A 5 is already in its row, column or box.");
-    expect(statusOf(playFrom(blocked, tap(3)))).toBe("Press digits to note them. Hold one to place it.");
+    expect(statusOf(playFrom(blocked, tap(3)))).toBe("Press digits to note them. Hold to see all.");
     expect(statusOf(play(notes, press(5), tap(2)))).toBe("A 5 is already in its row, column or box.");
     expect(statusOf(play(notes, press(8), tap(2)))).toBe("An 8 is already in its row, column or box.");
   });

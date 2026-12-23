@@ -70,6 +70,7 @@ function Keypad({ session, settings, isNotes }: KeypadProps) {
           digit={digit}
           left={digitsLeft(session.game, digit, settings)}
           isHeld={session.held === digit}
+          isShown={session.shown === digit}
           isNoted={has(noted, digit)}
         />
       ))}
@@ -92,12 +93,16 @@ interface DigitKeyProps {
   digit: Digit;
   left: number;
   isHeld: boolean;
+  isShown: boolean;
   isNoted: boolean;
 }
 
-function DigitKey({ digit, left, isHeld, isNoted }: DigitKeyProps) {
-  const { isDown, handlers } = usePress((isLong) => store.play({ type: "press", digit, flip: isLong }), true);
-  const state = `${isHeld ? " is-held" : ""}${isNoted ? " is-noted" : ""}${isDown ? " is-down" : ""}${left ? "" : " is-done"}`;
+function DigitKey({ digit, left, isHeld, isShown, isNoted }: DigitKeyProps) {
+  const { isDown, handlers } = usePress(
+    () => store.play({ type: "press", digit }),
+    () => store.play({ type: "show", digit }),
+  );
+  const state = `${isHeld ? " is-held" : ""}${isShown ? " is-shown" : ""}${isNoted ? " is-noted" : ""}${isDown ? " is-down" : ""}${left ? "" : " is-done"}`;
   return (
     <button
       type="button"

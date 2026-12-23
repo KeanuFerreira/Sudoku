@@ -35,6 +35,10 @@ interface Touch {
   last: Cell;
   /** A tap on the only selected cell lets go of it; a drag that comes back to it does not. */
   letsGo: boolean;
+  /** For a touch that began on a digit, what it found, so that holding can take the touch back. Gone once the finger moves. */
+  before: (InUse & Pick<Session, "game">) | null;
+  /** Holding took back the selection of this cell, so a drag that follows has to select it again. */
+  selectAgain: boolean;
   /** Set when a drag paints a note: `on` adds it, otherwise it is removed. */
   paint: { digit: Digit; on: boolean } | null;
   hasPainted: boolean;
@@ -57,8 +61,10 @@ export interface Session {
   readonly notesMode: boolean;
   /** The open tip, and what was in use when it was asked for. */
   readonly tip: (ShownTip & { readonly before: InUse }) | null;
-  /** The position last explained in full. Looking at the same tip again doesn't count. */
-  readonly explained: Pick<Game, "values" | "notes"> | null;
+  /** The position of the tip counted last. Looking at the same tip again doesn't count. */
+  readonly counted: Pick<Game, "values" | "notes"> | null;
+  /** The digit pointed out on the whole board by holding it. Changes nothing else, and ends with the next action. */
+  readonly shown: Digit | null;
   /** Cells that ruled out the note just tried. Cleared by the next action. */
   readonly blockers: readonly Cell[];
   /** What ruled it out: the same digit in the row, column or box, or else the rule of the game mode. */
@@ -76,8 +82,12 @@ export type SessionAction =
   | { type: "touch-end" }
   /** A complete tap, for screen readers. */
   | { type: "tap"; cell: Cell }
-  /** `flip` (a long press, or Shift on a keyboard) does the opposite of the current mode. */
+  /** `flip` (Shift on a keyboard) does the opposite of the current mode. */
   | { type: "press"; digit: Digit; flip?: boolean }
+  /** Holding a key to see where its digit is. */
+  | { type: "show"; digit: Digit }
+  /** The same for the digit under a finger that rests on the board. Takes back what the touch did, and does nothing once it is over. */
+  | { type: "hold" }
   | { type: "move"; direction: "up" | "down" | "left" | "right"; extend?: boolean }
   | { type: "set-notes-mode"; on: boolean }
   | { type: "erase" | "undo" | "redo" | "fill-notes" | "clear-notes" | "restart" }
@@ -92,7 +102,8 @@ export const newSession = (game: Game): Session => ({
   held: null,
   notesMode: false,
   tip: null,
-  explained: null,
+  counted: null,
+  shown: null,
   blockers: [],
   blockedBy: null,
   event: null,
@@ -135,11 +146,11 @@ export function reduceSession(session: Session, action: SessionAction, settings:
 
   const finish = (next: Session, game: Game, kind?: GameEvent["kind"]) => finishMove(next, game, kind, settings, now);
   // Any other action ends a touch still going on, such as a second finger on the keypad during a drag.
-  const idle: Session = { ...session, blockers: [], blockedBy: null, tip: null, touch: null };
+  const idle: Session = { ...session, blockers: [], blockedBy: null, shown: null, tip: null, touch: null };
 
   switch (action.type) {
     case "touch-start":
-      return touchStart(idle, action.cell, settings, finish);
+      return touchStart(idle, action.cell, settings, finish, session.tip?.before);
     case "touch-move":
       return touchMove(session, action.cell, finish);
     case "touch-end":
@@ -148,12 +159,18 @@ export function reduceSession(session: Session, action: SessionAction, settings:
       return touchEnd(touchStart(idle, action.cell, settings, finish));
     case "press":
       return press(idle, action.digit, action.flip ?? false, settings, finish);
+    case "show":
+      if (session.tip) return session;
+      // Another finger may still be on the board. Lifting it must not let go of the cell.
+      return { ...idle, shown: action.digit, touch: session.touch && { ...session.touch, letsGo: false } };
+    case "hold":
+      return hold(session, idle);
     case "move":
       return move(idle, action.direction, action.extend ?? false);
     case "deselect":
       return { ...idle, selection: [], cursor: null, held: null };
     case "set-notes-mode":
-      return { ...session, notesMode: action.on };
+      return { ...session, shown: null, notesMode: action.on };
     case "erase":
       return finish(idle, games.erase(session.game, session.selection, knownMistakes(session.game, settings)), "erased");
     case "undo":
@@ -165,7 +182,7 @@ export function reduceSession(session: Session, action: SessionAction, settings:
     case "clear-notes":
       return finish(idle, games.clearNotes(session.game), "erased");
     case "ask-tip":
-      return session.tip ? session : askTip(session);
+      return session.tip ? session : askTip(countTip(session));
     case "dismiss-tip":
       return session.tip ? { ...session, ...session.tip.before, tip: null } : session;
     case "advance-tip":
@@ -177,11 +194,14 @@ type Finish = (next: Session, game: Game, kind?: GameEvent["kind"]) => Session;
 
 // Touching the board
 
-function touchStart(session: Session, cell: Cell, settings: Settings, finish: Finish): Session {
+/** `inUse` is what a hold gives back. With a tip open, that is what the tip had put aside. */
+function touchStart(session: Session, cell: Cell, settings: Settings, finish: Finish, inUse: InUse = session): Session {
   const { game, held, selection, notesMode } = session;
   const touch: Touch = {
     last: cell,
     letsGo: selection.length === 1 && selection[0] === cell,
+    before: game.values[cell] ? { game, selection: inUse.selection, cursor: inUse.cursor, held: inUse.held } : null,
+    selectAgain: false,
     paint: null,
     hasPainted: false,
   };
@@ -207,14 +227,30 @@ function startPainting(session: Session, digit: Digit, cell: Cell, finish: Finis
 }
 
 function touchMove(session: Session, cell: Cell, finish: Finish): Session {
-  const { touch, held } = session;
+  const { touch } = session;
   if (!touch || touch.last === cell) return session;
   // A fast finger skips cells, so fill in the line between the two reports.
   const path = line(touch.last, cell);
-  const next = { ...session, touch: { ...touch, last: cell, letsGo: false } };
+  const from = touch.selectAgain ? select(session, [touch.last], touch.last) : session;
+  const next = { ...from, shown: null, touch: { ...touch, last: cell, letsGo: false, before: null, selectAgain: false } };
   // Starting on a filled cell picked up its digit, but a drag is for the digit that was in hand.
   if (touch.paint) return paint({ ...next, held: touch.paint.digit }, path, finish);
-  return held === null ? extendSelection(next, path, cell) : next;
+  return next.held === null ? extendSelection(next, path, cell) : next;
+}
+
+/** A touch acts at once, before it is known to be a hold. Showing a digit should change nothing, so this takes the touch back. */
+function hold(session: Session, idle: Session): Session {
+  const { touch } = session;
+  if (!touch?.before) return session;
+  const { game, ...inUse } = touch.before;
+  return {
+    ...idle,
+    ...inUse,
+    // The clock may have been stopped in the meantime, so only the board goes back.
+    game: session.game.values === game.values ? session.game : { ...game, elapsed: session.game.elapsed },
+    shown: game.values[touch.last],
+    touch: { ...touch, letsGo: false, before: null, selectAgain: session.held === null },
+  };
 }
 
 function touchEnd(session: Session): Session {
@@ -343,12 +379,20 @@ function finishMove(
 
 // Tips
 
+/** A tip counts as soon as the player asks for it, because the first hint is help too. */
+function countTip(session: Session): Session {
+  const { game, counted } = session;
+  const { values, notes, tips } = game;
+  if (counted?.values === values && counted.notes === notes) return session;
+  return { ...session, game: { ...game, tips: tips + 1 }, counted: { values, notes } };
+}
+
 function askTip(session: Session): Session {
   const tip = findTip(session.game);
   if (!tip) return session;
   const { selection, cursor, held } = session;
   // Keys pressed while the tip is open must not end up in a cell that no longer looks selected.
-  const next: Session = { ...session, selection: [], cursor: null, held: null, blockers: [], blockedBy: null, touch: null };
+  const next: Session = { ...session, selection: [], cursor: null, held: null, blockers: [], blockedBy: null, shown: null, touch: null };
   return report({ ...next, tip: { tip, stage: "nudge", before: { selection, cursor, held } } }, "tip");
 }
 
@@ -356,10 +400,8 @@ function advanceTip(session: Session, settings: Settings, finish: Finish): Sessi
   const shown = session.tip;
   if (!shown) return session;
   if (shown.stage === "nudge") {
-    const { values, notes, tips } = session.game;
-    const isNew = session.explained?.values !== values || session.explained.notes !== notes;
-    const game = isNew ? { ...session.game, tips: tips + 1 } : session.game;
-    return report({ ...session, game, explained: { values, notes }, tip: { ...shown, stage: "full" } }, "tip");
+    // Counts a tip that opened by itself, now that the player wants to know more.
+    return report({ ...countTip(session), tip: { ...shown, stage: "full" } }, "tip");
   }
   const { tip } = shown;
   const placed = tip.kind === "step" ? tip.step.placements[0]?.cell : tip.kind === "reveal" ? tip.answer.cell : undefined;
@@ -378,7 +420,7 @@ export interface CellLook {
   isWrong: boolean;
   notes: Mask;
   background:
-    | "plain" | "peer" | "same" | "selected" | "blocker"
+    | "plain" | "peer" | "same" | "selected" | "blocker" | "shown"
     /** The area a tip talks about, the cells of its pattern, and where it says a digit goes. */
     | "tip-area" | "tip-pattern" | "tip-target";
   /** Notes to emphasize because they match the digit in focus. */
@@ -415,7 +457,7 @@ export function digitsLeft(game: Game, digit: Digit, settings: Settings) {
 
 /** The look of all 81 cells. */
 export function lookOf(session: Session, settings: Settings): CellLook[] {
-  const { game, selection, blockers, tip } = session;
+  const { game, selection, blockers, shown, tip } = session;
   const rules = games.rulesOf(game);
   const marked = new Set(markedCells(game, settings));
   const looks = CELLS.map((cell): CellLook => ({
@@ -424,14 +466,16 @@ export function lookOf(session: Session, settings: Settings): CellLook[] {
   }));
   if (tip) return decorateWithTip(looks, tip, rules);
 
-  const focus = focusedDigit(session);
+  const focus = shown ?? focusedDigit(session);
   for (const cell of CELLS) {
     const look = looks[cell];
     if (focus) look.focusNotes = look.notes & bit(focus);
     if (blockers.includes(cell)) look.background = "blocker";
+    // Red ink would be lost on the strong color, so wrong digits get the usual ones.
+    else if (shown && look.digit === shown && !look.isWrong) look.background = "shown";
     else if (selection.includes(cell)) look.background = "selected";
     else if (focus && look.digit === focus) look.background = "same";
-    else if (settings.highlightPeers && selection.length === 1 && rules.peers[selection[0]].includes(cell)) look.background = "peer";
+    else if (!shown && settings.highlightPeers && selection.length === 1 && rules.peers[selection[0]].includes(cell)) look.background = "peer";
   }
   return looks;
 }

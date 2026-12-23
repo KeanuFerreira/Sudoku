@@ -148,6 +148,7 @@
 .play-key.is-noted { background: var(--cell-same); color: var(--pen); }
 .play-key.is-held { background: var(--pen); color: var(--on-pen); }
 .play-key.is-held .play-key-label { color: inherit; }
+.play-key.is-shown { box-shadow: inset 0 0 0 3px var(--pen); }
 .play-key.is-down, .play-erase:active:enabled { background: var(--cell-selected); transform: scale(0.95); transition: none; }
 .play-key.is-down, .play-key.is-down .play-key-label { color: var(--print); }
 .play-erase { color: var(--print); }

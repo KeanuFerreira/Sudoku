@@ -1,7 +1,8 @@
+import { CELLS, has } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
 import { MODE_INFO } from "../../engine/modes/modes";
 import { aDigit, capitalize } from "../../engine/techniques/words";
-import { conflictingCells, isGiven, isSolved, rulesOf, wrongCells } from "../../game/game";
+import { conflictingCells, isGiven, isSolved, notesIn, rulesOf, wrongCells } from "../../game/game";
 import type { Game } from "../../game/game";
 import { digitsLeft } from "../../game/session";
 import type { Session, Settings } from "../../game/session";
@@ -9,6 +10,7 @@ import type { Session, Settings } from "../../game/session";
 const HINTS = [
   "Tap a cell, or pick a digit first.",
   "Drag across cells to note them together.",
+  "Hold a digit to see where it is.",
   "With Notes on, pick a digit, then drag.",
 ];
 
@@ -29,13 +31,17 @@ const blockerIs = ({ game, blockers }: Session) => `${capitalize(aDigit(game.val
 
 /** One line that says what the next touch will do, so that no gesture has to be learned by accident. */
 export function statusOf(session: Session, settings: Settings): string {
-  const { game, selection, held, notesMode, blockedBy } = session;
+  const { game, selection, held, notesMode, blockedBy, shown } = session;
   const { mode = "classic" } = game.puzzle;
   if (isSolved(game)) return "Solved.";
   if (blockedBy === "twist") return twistReason(session);
   if (blockedBy === "line") {
     const whose = selection.length > 1 ? "their" : "its";
     return `${blockerIs(session)} in ${whose} row, column or box.`;
+  }
+  if (shown !== null) {
+    const isAnywhere = CELLS.some((cell) => game.values[cell] === shown || has(notesIn(game, cell), shown));
+    return isAnywhere ? `Showing every ${shown} and every note of ${shown}.` : `No ${shown} on the board or in the notes yet.`;
   }
   if (held !== null) {
     if (!digitsLeft(game, held, settings)) return `Every ${held} is on the board.`;
@@ -57,7 +63,7 @@ function statusOfCell({ game, notesMode }: Session, settings: Settings, cell: nu
     : null;
   if (digit && problem) return `This ${digit} ${problem}. ${notesMode ? "Erase it to write notes here." : "Press it again to take it off."}`;
   if (digit) return notesMode ? "Erase this digit to write notes here." : `Press ${digit} again to take it off.`;
-  return notesMode ? "Press digits to note them. Hold one to place it." : "Press a digit to place it. Hold it for a note.";
+  return notesMode ? "Press digits to note them. Hold to see all." : "Press a digit to place it. Hold to see all.";
 }
 
 /** A digit can also break the rule of a mode without being repeated. */

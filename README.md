@@ -5,7 +5,8 @@ A sudoku app for phone and tablet that runs in the browser: <https://keanuferrei
 - Classic sudoku and eight game modes that each bend one rule: Diagonal, Windows, Jigsaw, Knight, Even, Thermo, Dots and Cages.
 - Five difficulties, from Easy to Master. Every puzzle is made on the device, has one solution and needs no guessing.
 - Tips that explain the next step instead of just giving a digit away, with a guide to all 27 techniques.
-- Quick notes: drag across cells to note them together, hold a digit to note it, or fill them all in.
+- Quick notes: drag across cells to note them together, or fill them all in.
+- Hold a digit to light up every one of it, and every note of it.
 - Works offline. Nothing leaves the device.
 
 To keep it on an iPhone or iPad, open the link in Safari, tap Share and choose Add to Home Screen.
