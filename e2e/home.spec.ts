@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { fillNotes, newGame, place } from "../src/game/game";
 import type { Game } from "../src/game/game";
 import { samplePuzzle } from "../tests/helpers";
-import { open } from "./open";
+import { open, savedIn } from "./open";
 
 const hardPuzzle = { ...samplePuzzle, id: "hard", difficulty: "hard" as const };
 
@@ -15,7 +15,7 @@ function unfinishedGame(): Game {
   return { ...game, elapsed: 754_000 };
 }
 
-const savedGame = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("sudoku")!).game?.puzzle.id);
+const savedGame = async (page: Page) => (await savedIn(page)).game?.puzzle.id;
 
 test.describe("home", () => {
   test.use({ serviceWorkers: "block" });

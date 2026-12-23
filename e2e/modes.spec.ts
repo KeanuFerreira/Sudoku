@@ -8,14 +8,13 @@ import { MODE_INFO, MODES } from "../src/engine/modes/modes";
 import { fillNotes, newGame } from "../src/game/game";
 import { MODE_ADVICE, TWIST_MODES } from "../src/ui/modes/content";
 import { randomFrom } from "../tests/helpers";
-import { open } from "./open";
+import { open, savedIn } from "./open";
 
 const knight = generateTwist("knight", "easy", randomFrom(1));
 const tile = (page: Page, name: string) => page.getByRole("radio", { name, exact: true });
 const pick = (page: Page, name: string) => page.locator(".mode-tile", { hasText: name }).click();
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const cell = (page: Page, index: Cell) => page.getByRole("gridcell", { name: `${cellName(index)}:` });
-const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("sudoku")!));
 
 test.use({ serviceWorkers: "block" });
 
@@ -36,7 +35,7 @@ test("a game mode is picked, played and remembered", async ({ page }) => {
   await easy.click();
   await expect(title(page)).toHaveText("Easy Knight");
   await expect(page.getByText(MODE_INFO.knight.rule)).toBeVisible();
-  expect((await saved(page)).game.puzzle).toEqual(knight);
+  expect((await savedIn(page)).game.puzzle).toEqual(knight);
 
   await page.reload();
   await expect(title(page)).toHaveText("Easy Knight");
@@ -65,7 +64,7 @@ test("a puzzle for the mode is made on the spot when none is ready", async ({ pa
   await open(page, "#/", { mode: "cages" });
   await page.getByRole("button", { name: /^Easy/ }).click();
   await expect(title(page)).toHaveText("Easy Cages");
-  const { game } = await saved(page);
+  const { game } = await savedIn(page);
   expect(game.puzzle).toMatchObject({ mode: "cages", difficulty: "easy" });
   await expect(page.getByRole("gridcell", { name: /cage of/ }).first()).toBeVisible();
 });

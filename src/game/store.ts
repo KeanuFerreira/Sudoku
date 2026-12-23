@@ -45,7 +45,12 @@ interface Saved {
   stock: Partial<Record<Level, Puzzle>>;
 }
 
-const KEY = "sudoku";
+export const KEY = "sudoku-2";
+/**
+ * Where the app saved before it had game modes. Only read, and only until the first save under the new key: a tab
+ * that still runs that version drops what it doesn't know, so it must never write over this version's progress.
+ */
+export const OLD_KEY = "sudoku";
 
 export interface StoreOptions {
   storage: Pick<Storage, "getItem" | "setItem"> | null;
@@ -231,7 +236,8 @@ export class Store {
 
   private read() {
     try {
-      return this.options.storage?.getItem(KEY) ?? null;
+      const { storage } = this.options;
+      return storage?.getItem(KEY) ?? storage?.getItem(OLD_KEY) ?? null;
     } catch {
       return null;
     }

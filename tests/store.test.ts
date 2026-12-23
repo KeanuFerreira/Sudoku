@@ -7,11 +7,9 @@ import type { Level } from "../src/engine/level";
 import { isSolved } from "../src/game/game";
 import { makePuzzle } from "../src/game/makePuzzle";
 import { DEFAULT_SETTINGS, elapsedAt } from "../src/game/session";
-import { Store } from "../src/game/store";
+import { KEY, OLD_KEY, Store } from "../src/game/store";
 import type { StoreOptions } from "../src/game/store";
 import { samplePuzzle, SOLUTION } from "./helpers";
-
-const KEY = "sudoku";
 
 class MemoryStorage {
   readonly items = new Map<string, string>();
@@ -188,6 +186,24 @@ describe("two tabs", () => {
     await workshop.finish();
     expect(await started).toBe(true);
     expect(open().getState().session!.game.puzzle.id).toBe("hard-1");
+  });
+
+  test("one from before the game modes is read, but can't write over the new version's progress", () => {
+    const { storage, open } = setUp();
+    const before = JSON.stringify({ version: 1, game: null, settings: { showTimer: false }, records: { easy: { solved: 3, best: 90_000 } }, stock: {} });
+    storage.setItem(OLD_KEY, before);
+    const store = open();
+    expect(store.getState()).toMatchObject({ mode: "classic", settings: { showTimer: false }, records: { easy: { solved: 3 } } });
+    store.begin({ ...samplePuzzle, id: "new" });
+    expect(storage.getItem(OLD_KEY)).toBe(before);
+
+    // The old tab goes on, and knows nothing of all this.
+    storage.setItem(OLD_KEY, JSON.stringify({ version: 1, game: null, settings: {}, records: {}, stock: {} }));
+    for (const tab of [store, open()]) {
+      tab.refresh();
+      expect(tab.getState()).toMatchObject({ settings: { showTimer: false }, records: { easy: { solved: 3 } } });
+      expect(tab.getState().session!.game.puzzle.id).toBe("new");
+    }
   });
 });
 
@@ -374,6 +390,12 @@ describe("game modes", () => {
     expect(store.getState().mode).toBe("knight");
     expect(open().getState().mode).toBe("knight");
     expect(setUp({ version: 1, mode: "bishop" }).store.getState().mode).toBe("classic");
+  });
+
+  test("choosing one starts to fill its stock", () => {
+    const { store, workshop } = setUp();
+    store.chooseMode("knight");
+    expect(workshop.orders.map((order) => order.level)).toEqual(["knight-easy"]);
   });
 
   test("the stock is filled for the chosen one, and kept for the others", async () => {
