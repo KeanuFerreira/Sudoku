@@ -35,8 +35,8 @@ interface Touch {
   letsGo: boolean;
   /** For a touch that began on a digit, what it found, so that holding can take the touch back. Gone once the finger moves. */
   before: (InUse & Pick<Session, "game">) | null;
-  /** Holding has put the selection back, so a drag that follows starts anew. */
-  wasHeld: boolean;
+  /** Holding took back the selection of this cell, so a drag that follows has to select it again. */
+  selectAgain: boolean;
   /** Set when a drag paints a note: `on` adds it, otherwise it is removed. */
   paint: { digit: Digit; on: boolean } | null;
   hasPainted: boolean;
@@ -145,7 +145,7 @@ export function reduceSession(session: Session, action: SessionAction, settings:
 
   switch (action.type) {
     case "touch-start":
-      return touchStart(idle, action.cell, settings, finish);
+      return touchStart(idle, action.cell, settings, finish, session.tip?.before);
     case "touch-move":
       return touchMove(session, action.cell, finish);
     case "touch-end":
@@ -189,13 +189,14 @@ type Finish = (next: Session, game: Game, kind?: GameEvent["kind"]) => Session;
 
 // Touching the board
 
-function touchStart(session: Session, cell: Cell, settings: Settings, finish: Finish): Session {
+/** `inUse` is what a hold gives back. With a tip open, that is what the tip had put aside. */
+function touchStart(session: Session, cell: Cell, settings: Settings, finish: Finish, inUse: InUse = session): Session {
   const { game, held, selection, notesMode } = session;
   const touch: Touch = {
     last: cell,
     letsGo: selection.length === 1 && selection[0] === cell,
-    before: game.values[cell] ? { game, selection, cursor: session.cursor, held } : null,
-    wasHeld: false,
+    before: game.values[cell] ? { game, selection: inUse.selection, cursor: inUse.cursor, held: inUse.held } : null,
+    selectAgain: false,
     paint: null,
     hasPainted: false,
   };
@@ -221,15 +222,15 @@ function startPainting(session: Session, digit: Digit, cell: Cell, finish: Finis
 }
 
 function touchMove(session: Session, cell: Cell, finish: Finish): Session {
-  const { touch, held } = session;
+  const { touch } = session;
   if (!touch || touch.last === cell) return session;
   // A fast finger skips cells, so fill in the line between the two reports.
   const path = line(touch.last, cell);
-  const from = touch.wasHeld && held === null ? select(session, [touch.last], touch.last) : session;
-  const next = { ...from, shown: null, touch: { ...touch, last: cell, letsGo: false, before: null, wasHeld: false } };
+  const from = touch.selectAgain ? select(session, [touch.last], touch.last) : session;
+  const next = { ...from, shown: null, touch: { ...touch, last: cell, letsGo: false, before: null, selectAgain: false } };
   // Starting on a filled cell picked up its digit, but a drag is for the digit that was in hand.
   if (touch.paint) return paint({ ...next, held: touch.paint.digit }, path, finish);
-  return held === null ? extendSelection(next, path, cell) : next;
+  return next.held === null ? extendSelection(next, path, cell) : next;
 }
 
 /** A touch acts at once, before it is known to be a hold. Showing a digit should change nothing, so this takes the touch back. */
@@ -243,7 +244,7 @@ function hold(session: Session, idle: Session): Session {
     // The clock may have been stopped in the meantime, so only the board goes back.
     game: session.game.values === game.values ? session.game : { ...game, elapsed: session.game.elapsed },
     shown: game.values[touch.last],
-    touch: { ...touch, letsGo: false, before: null, wasHeld: true },
+    touch: { ...touch, letsGo: false, before: null, selectAgain: session.held === null },
   };
 }
 

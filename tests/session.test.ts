@@ -530,6 +530,17 @@ describe("holding a digit", () => {
       }
     });
 
+    test("ends like closing the tip when one is open", () => {
+      for (const before of Object.values(states)) {
+        const asked = act(before, [{ type: "ask-tip" }]);
+        const closed = act(asked, [{ type: "dismiss-tip" }]);
+        const session = act(asked, [start(a), hold]);
+        expect({ ...act(session, [lift]), shown: null, event: null }).toEqual({ ...closed, event: null });
+        // The tip had put the digit in hand aside, so this finger is selecting.
+        expect(act(session, [moveTo(b), moveTo(c), lift]).selection).toEqual(act(asked, drag(a, b, c)).selection);
+      }
+    });
+
     test("needs a finger that rests where it began, on a digit", () => {
       const touches: SessionAction[][] = [
         [start(b)], [start(a), moveTo(b)], [start(a), moveTo(b), moveTo(a)], [start(a), lift], [start(a), press(6)],

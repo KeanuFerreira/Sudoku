@@ -55,7 +55,7 @@ const SeeingADigit = () => (
     <h2>Seeing where a digit is</h2>
     <p>
       Hold a digit, on its key or on the board. Every one of it lights up, and so does every note of it. That lasts
-      until your next touch and changes nothing.
+      until your next move and changes nothing.
     </p>
   </section>
 );
