@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Board } from "../src/engine/board";
 import type { Puzzle } from "../src/engine/generate";
-import { CELLS, digitsIn, has, parseGrid } from "../src/engine/grid";
+import { cellName, CELLS, digitsIn, has, parseGrid } from "../src/engine/grid";
 import type { Cell, Digit } from "../src/engine/grid";
 import { levelName, levelOf, LEVELS, parseLevel } from "../src/engine/level";
 import { generateTwist } from "../src/engine/modes/generate";
-import { MODES } from "../src/engine/modes/modes";
+import { MODES, TWIST_MODES } from "../src/engine/modes/modes";
 import { rulesFor } from "../src/engine/modes/rulesFor";
 import type { Twist } from "../src/engine/modes/rulesFor";
-import { erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn, place, toSaved, undo } from "../src/game/game";
+import { erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn, place, setNote, toSaved, undo } from "../src/game/game";
 import type { Game } from "../src/game/game";
 import { DEFAULT_SETTINGS, lookOf, newSession, reduceSession } from "../src/game/session";
 import type { Session, SessionAction } from "../src/game/session";
@@ -16,8 +16,7 @@ import { applyTip, findTip } from "../src/game/tips";
 import { statusOf } from "../src/ui/play/status";
 import { randomFrom, samplePuzzle } from "./helpers";
 
-const TWISTS = MODES.filter((mode) => mode !== "classic");
-const PUZZLES = TWISTS.map((mode) => generateTwist(mode, "hard", randomFrom(5)));
+const PUZZLES = TWIST_MODES.map((mode) => generateTwist(mode, "hard", randomFrom(5)));
 
 const [first, second, third] = [0, 1, 2];
 /** An empty board, so that only the twist gets in the way. The solution doesn't matter here. */
@@ -81,6 +80,61 @@ describe("notes along a clue", () => {
     const both = place(place(fillNotes(newGame(thermometer)), second, 4, true), third, 6, true);
     expect(noted(erase(both, [second]), first)).toEqual([1, 2, 3, 4]);
   });
+
+  it("all come back in the end, though several digits had a part in cleaning them away", () => {
+    const full = fillNotes(newGame(thermometer));
+    const both = place(place(full, first, 2, true), third, 6, true);
+    expect(noted(both, second)).toEqual([3, 4, 5]);
+    expect(erase(erase(both, [first]), [third]).notes).toEqual(full.notes);
+    expect(erase(erase(both, [third]), [first]).notes).toEqual(full.notes);
+    expect(erase(place(both, first, 1, true), [first, third]).notes).toEqual(full.notes);
+  });
+
+  it("stay away from a clue that a mistake breaks, until the mistake is gone", () => {
+    const full = fillNotes(newGame(thermometer));
+    const belowThird = 29;
+    const broken = place(place(place(full, second, 4, true), belowThird, 3, true), first, 7, true);
+    // Nothing fits above the 7 and the 4, but the 4 alone would rule out a 3 there too.
+    const freed = erase(broken, [belowThird]);
+    expect(noted(freed, third)).toEqual([5, 6, 8, 9]);
+    expect(erase(freed, [first]).notes).toEqual(place(full, second, 4, true).notes);
+    expect(erase(freed, [first, second]).notes).toEqual(full.notes);
+  });
+});
+
+describe("a digit that is marked wrong", () => {
+  // The right digits along the thermometer are 1, 4 and 9.
+  const solution = "123456789456789123789123456214365897365897214897214365531642978642978531978531642";
+  const [bulb, middle, tip] = [0, 3, 8];
+  const game = newGame({ ...emptyWith({ mode: "thermo", clues: [{ kind: "thermo", cells: [bulb, middle, tip] }] }), solution });
+  /** Fills in all notes and then writes some digits, one after another. */
+  const write = (...digits: [Cell, Digit][]) =>
+    digits
+      .flatMap(([cell, digit]): SessionAction[] => [{ type: "tap", cell }, { type: "press", digit }, { type: "deselect" }])
+      .reduce((now, action) => reduceSession(now, action, DEFAULT_SETTINGS, 0), newSession(fillNotes(game))).game;
+
+  it("has no say in what the next digit cleans from their clue", () => {
+    expect(noted(write([bulb, 5]), middle)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    expect(noted(write([bulb, 5], [tip, 8]), middle)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+    expect(noted(write([bulb, 5], [tip, 9]), middle)).toEqual([2, 3, 4, 5, 6, 7, 8]);
+  });
+  it("does not stop the right one in its place from cleaning", () => {
+    expect(write([bulb, 5], [bulb, 1]).notes).toEqual(write([bulb, 1]).notes);
+  });
+  it("brings back what the right one before it had cleaned", () => {
+    expect(write([middle, 4], [middle, 6]).notes).toEqual(fillNotes(game).notes);
+  });
+});
+
+describe("a note for a cell that holds a digit", () => {
+  it.each(MODES)("is answered with what is in the cell (%s)", (mode) => {
+    const { puzzle, givens } = newGame(PUZZLES.find((made) => made.mode === mode) ?? samplePuzzle);
+    const cell = givens.findIndex((given) => given);
+    const session = [{ type: "tap", cell } as const, { type: "press", digit: (givens[cell] % 9) + 1, flip: true } as const].reduce<Session>(
+      (now, action) => reduceSession(now, action, DEFAULT_SETTINGS, 0), newSession(newGame(puzzle)),
+    );
+    expect(statusOf(session, DEFAULT_SETTINGS)).toBe(`This ${givens[cell]} is printed, so it stays.`);
+  });
 });
 
 describe("a note that the twist rules out", () => {
@@ -101,7 +155,7 @@ describe("a note that the twist rules out", () => {
     ["by a knight's move", { mode: "knight" }, [10, 5], [29], 5, [10], "A 5 is already a knight's move away."],
     ["in several cells", { mode: "diagonal" }, [0, 5], [70, 80], 5, [0], "A 5 is already on the same diagonal."],
     ["by shading", { mode: "even", clues: [{ kind: "even", cells: [40] }] }, [0, 5], [40], 3, [], "Shaded cells take even digits only."],
-    ["by a thermometer", thermometer, [first, 5], [third], 6, [first, second], "Digits rise from the bulb, so that one can't go here."],
+    ["by a thermometer", thermometer, [first, 5], [third], 6, [first, second], "That digit doesn't rise from the bulb."],
     ["by a dot", { mode: "dots", clues: [{ kind: "dot", cells: [4, 5] }] }, [4, 5], [5], 7, [4], "Digits joined by a dot are one apart."],
     ["by a cage's sum", cage, [2, 1], [3], 3, [2, 12], "That digit doesn't fit in this cage."],
     ["by a cage across boxes", cage, [2, 4], [12], 4, [2], "That digit doesn't fit in this cage."],
@@ -111,6 +165,16 @@ describe("a note that the twist rules out", () => {
     expect(session).toMatchObject({ blockedBy: "twist", blockers });
     expect(statusOf(session, DEFAULT_SETTINGS)).toBe(status);
     expect(reduceSession(session, { type: "deselect" }, DEFAULT_SETTINGS, 0)).toMatchObject({ blockedBy: null, blockers: [] });
+  });
+
+  it("gives way to a digit held to see where it is", () => {
+    const blocked = attempt({ mode: "knight" }, [10, 5], [29], 5);
+    const holds: SessionAction[][] = [[{ type: "show", digit: 5 }], [{ type: "touch-start", cell: 10 }, { type: "hold" }]];
+    for (const actions of holds) {
+      const session = actions.reduce((now, action) => reduceSession(now, action, DEFAULT_SETTINGS, 0), blocked);
+      expect(session).toMatchObject({ blockedBy: null, blockers: [], shown: 5 });
+      expect(statusOf(session, DEFAULT_SETTINGS)).toBe("Showing every 5 and every note of 5.");
+    }
   });
 
   it("is put down to the row, column or box where those say the same", () => {
@@ -152,23 +216,44 @@ describe("a tip about a clue", () => {
     expect(notesOf(nudge)).toEqual([[], [], []]);
     expect(notesOf(shown)).toEqual([[1, 2, 3, 4, 5, 6, 7], [2, 3, 4, 5, 6, 7, 8], [3, 4, 5, 6, 7, 8]]);
   });
+  it("is about a note that is still there", () => {
+    // Column 1 rules 4 and 6 out of the first cell, so the second can't be 5. Row 1 does the same for 3, 5 and 7.
+    const solution = "891234567234567891567891234912345678345678912678912345789123456123456789456789123";
+    const puzzle: Puzzle = {
+      ...samplePuzzle, solution, mode: "dots", clues: [{ kind: "dot", cells: [first, second] }],
+      givens: Array.from(solution, (digit, cell) => ([3, 4, 27, 36, 45].includes(cell) ? digit : ".")).join(""),
+    };
+    const start = fillNotes(newGame(puzzle));
+    const wordsOf = (game: Game) => {
+      const tip = findTip(game)!;
+      return tip.kind === "step" ? { out: tip.step.eliminations, words: tip.step.explanation } : null;
+    };
+    const { out } = wordsOf(start)!;
+    expect(out.length).toBeGreaterThan(1);
+    const [done, next] = out;
+    const lean = setNote(start, done.digit, false, [done.cell]);
+    const after = wordsOf(lean)!;
+    expect(after.out).toEqual(out.slice(1));
+    expect(after.words).toContain(`If ${cellName(next.cell)} were ${next.digit},`);
+  });
 });
 
 describe("saved puzzles", () => {
   const byMode = Object.fromEntries(PUZZLES.map((puzzle) => [puzzle.mode!, puzzle]));
-  const { jigsaw, thermo, cages, knight } = byMode;
+  const { jigsaw, even, thermo, dots, cages, knight } = byMode;
+  const [shaded, dotted] = [even, dots].map((puzzle) => puzzle.clues![0].cells);
   it.each<[string, object]>([
     ["an unknown mode", { ...knight, mode: "bishop" }],
     ["a solution that breaks the rule of its mode", { ...samplePuzzle, mode: "knight" }],
-    ["a jigsaw without its boxes", { ...jigsaw, regions: undefined }],
-    ["boxes of the wrong size", { ...jigsaw, regions: "0".repeat(81) }],
+    ["a jigsaw without its boxes", { ...samplePuzzle, mode: "jigsaw" }],
+    ["boxes that repeat a digit", { ...jigsaw, regions: "0".repeat(81) }],
+    ["boxes that don't exist", { ...jigsaw, regions: "9".repeat(81) }],
     ["odd boxes in another mode", { ...knight, regions: jigsaw.regions }],
-    ["an unknown clue", { ...thermo, clues: [{ kind: "arrow", cells: [0, 1] }] }],
+    ["an unknown clue", { ...even, clues: [{ kind: "arrow", cells: [0, 1] }] }],
     ["a clue without cells", { ...thermo, clues: [{ kind: "thermo", cells: [] }] }],
     ["a clue off the board", { ...thermo, clues: [{ kind: "thermo", cells: [80, 81] }] }],
-    ["a clue that uses a cell twice", { ...thermo, clues: [{ kind: "thermo", cells: [0, 1, 0] }] }],
-    ["a dot between three cells", { ...thermo, clues: [{ kind: "dot", cells: [0, 1, 2] }] }],
-    ["a cage without a sum", { ...cages, clues: [{ kind: "cage", cells: [0, 1] }] }],
+    ["a clue that shades two cells", { ...even, clues: [{ kind: "even", cells: [...shaded, even.clues![1].cells[0]] }] }],
+    ["a dot between three cells", { ...dots, clues: [{ kind: "dot", cells: [...dotted, 80] }] }],
     ["clues that are not a list", { ...cages, clues: "many" }],
   ])("with %s are turned away", (_, puzzle) => {
     expect(isPuzzle(puzzle)).toBe(false);

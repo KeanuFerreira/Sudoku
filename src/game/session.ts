@@ -9,11 +9,11 @@ import { applyTip, findTip } from "./tips";
 import type { ShownTip } from "./tips";
 
 export interface Settings {
-  /** `instant` marks a digit as soon as it is wrong, `conflicts` only when it repeats in a row, column or box. */
+  /** `instant` marks a digit as soon as it is wrong, `conflicts` only when it repeats or breaks a clue. */
   mistakes: "instant" | "conflicts" | "never";
-  /** Placing a digit removes it from the notes of the cells it rules out. */
+  /** Placing a digit removes the notes that it rules out. */
   cleanNotes: boolean;
-  /** Shade the row, column and box of the selected cell. */
+  /** Shade the cells that can't have the same digit as the selected one. */
   highlightPeers: boolean;
   showTimer: boolean;
 }
@@ -322,9 +322,10 @@ function write(session: Session, digit: Digit, cell: Cell, settings: Settings, f
   const { game, held } = session;
   if (games.isGiven(game, cell)) return report(session, "blocked");
   if (game.values[cell] === digit) return finish(session, games.erase(game, [cell], knownMistakes(game, settings)), "erased");
-  // A digit marked wrong at once will be taken back, so it must not wipe any notes.
   const isMistake = digit !== game.solution[cell] && settings.mistakes === "instant";
-  const next = games.place(game, cell, digit, settings.cleanNotes && !isMistake);
+  // Digits marked wrong will be taken back, so they must not wipe any notes.
+  const mistakes = knownMistakes(game, settings).filter((other) => other !== cell);
+  const next = games.place(game, cell, digit, settings.cleanNotes, isMistake ? [...mistakes, cell] : mistakes);
   const isDone = digitsLeft(next, digit, settings) === 0;
   return finish(
     { ...session, held: isDone && held === digit ? null : held },
@@ -333,7 +334,10 @@ function write(session: Session, digit: Digit, cell: Cell, settings: Settings, f
   );
 }
 
-/** Shows what stands in the way instead of silently doing nothing: the same digit in sight, or else a clue. */
+/**
+ * Shows what stands in the way instead of silently doing nothing: the same digit in sight, or else a clue. When no
+ * cell is empty there is nothing to show, as the status line speaks of the digit that is there.
+ */
 function block(session: Session, digit: Digit, cells: readonly Cell[]): Session {
   const { values } = session.game;
   const rules = games.rulesOf(session.game);
@@ -341,7 +345,7 @@ function block(session: Session, digit: Digit, cells: readonly Cell[]): Session 
   const inSight = open.flatMap((cell) => rules.peers[cell].filter((peer) => values[peer] === digit));
   const isInLine = open.some((cell) => inSight.some((other) => inLine(cell, other, rules)));
   const blockers = inSight.length ? [...new Set(inSight)] : restOfClue(digit, open, values, rules);
-  return report({ ...session, blockers, blockedBy: isInLine ? "line" : "twist" }, "blocked");
+  return report({ ...session, blockers, blockedBy: isInLine ? "line" : open.length ? "twist" : null }, "blocked");
 }
 
 /** The other cells of a clue that rules the digit out in one of the cells. A shaded cell has only itself to blame. */

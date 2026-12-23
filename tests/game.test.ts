@@ -108,11 +108,37 @@ describe("notes", () => {
     expect(has(notesIn(both, at(1, 8)), 1)).toBe(false);
     expect(has(notesIn(game, at(1, 8)), 1)).toBe(false);
     expect(has(notesIn(game, at(3, 1)), 1)).toBe(true);
+    // The other one takes the rest back with it, though it found those notes already gone.
+    expect(board(erase(game, [at(4, 8)]))).toEqual(board(noted));
+  });
+
+  test("come back with the digit that ruled them out, not with any other", () => {
+    const wrong = place(fillNotes(start), a, 1, true);
+    const game = place(wrong, at(1, 9), 2, true);
+    // Even when the player can see by now that the 1 is wrong.
+    expect(board(erase(game, [at(1, 9)], [a]))).toEqual(board(wrong));
   });
 
   test("cleared by hand stay cleared when a digit is erased", () => {
     const game = clearNotes(place(fillNotes(start), a, 1, true));
     expect(erase(game, [a]).notes.every((notes, cell) => cell === a || !notes)).toBe(true);
+  });
+
+  test("don't come back to a cell that was emptied by hand, even if it has held a digit since", () => {
+    // Without the 2 beside it, the cell could be 2 or 6.
+    const emptied = erase(fillNotes(place(start, a, 2, true)), [b]);
+    expect(notesIn(erase(emptied, [a]), b)).toBe(0);
+    expect(notesIn(erase(erase(place(emptied, b, 6, true), [b]), [a]), b)).toBe(0);
+  });
+
+  test("that were never there don't come back", () => {
+    const begun = setNote(start, 6, true, [b]);
+    expect(board(erase(place(begun, a, 2, true), [a]))).toEqual(board(begun));
+  });
+
+  test("crossed off by hand stay off when a digit is erased", () => {
+    const lean = setNote(fillNotes(start), 2, false, [a]);
+    expect(board(erase(place(lean, at(1, 7), 4, true), [at(1, 7)]))).toEqual(board(lean));
   });
 
   test("erasing several cells takes digits first and notes second", () => {
@@ -154,10 +180,28 @@ describe("notes", () => {
     expect(board(fillNotes(begun))).toEqual(board(fillNotes(start)));
   });
 
-  test("filling brings back a digit that a mistake had kept out, once the mistake is gone", () => {
+  test("left out by filling because of a digit come back with it too", () => {
     const wrong = fillNotes(place(start, a, 1, true));
     expect(has(notesIn(wrong, at(1, 8)), 1)).toBe(false);
+    expect(board(erase(wrong, [a]))).toEqual(board(fillNotes(start)));
+    // Also when they were cleaned away once before.
+    const again = fillNotes(clearNotes(place(fillNotes(start), a, 1, true)));
+    expect(board(erase(again, [a]))).toEqual(board(fillNotes(start)));
+  });
+
+  test("filling brings back a digit that a mistake had kept out, once the mistake is gone", () => {
+    const begun = setNote(start, 2, true, [at(1, 8)]);
+    const wrong = fillNotes(place(begun, a, 1, true));
+    expect(has(notesIn(wrong, at(1, 8)), 1)).toBe(false);
     expect(board(fillNotes(erase(wrong, [a])))).toEqual(board(fillNotes(start)));
+  });
+
+  test("filling empties a cell where nothing fits, but only while that is so", () => {
+    let game = replaceNotes(start, new Map([[a, maskOf([1, 2, 4])]]));
+    for (const [cell, digit] of [[at(1, 7), 4], [at(2, 3), 2], [at(3, 1), 1]]) game = place(game, cell, digit, false);
+    game = fillNotes(game);
+    expect(notesIn(game, a)).toBe(0);
+    expect(notesIn(erase(game, [at(1, 7)]), a)).toBe(bit(4));
   });
 
   test("filling also writes under the player's digits, for when they are erased", () => {

@@ -21,7 +21,7 @@ function twistReason(session: Session) {
     case "windows": return `${blockerIs(session)} in the same window.`;
     case "knight": return `${blockerIs(session)} a knight's move away.`;
     case "even": return "Shaded cells take even digits only.";
-    case "thermo": return "Digits rise from the bulb, so that one can't go here.";
+    case "thermo": return "That digit doesn't rise from the bulb.";
     case "dots": return "Digits joined by a dot are one apart.";
     default: return "That digit doesn't fit in this cage.";
   }

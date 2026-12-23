@@ -1,13 +1,13 @@
 import { DIFFICULTIES } from "../engine/difficulty";
 import type { Puzzle } from "../engine/generate";
-import { ALL_DIGITS, bit, CELLS, has, parseGrid } from "../engine/grid";
+import { ALL_DIGITS, bit, CELLS, has, parseGrid, sizeOf } from "../engine/grid";
 import type { Cell, Digit, Mask, Values } from "../engine/grid";
-import { ruledOutByClue } from "../engine/modes/clues";
+import { clueConflicts } from "../engine/modes/clues";
 import type { Clue } from "../engine/modes/clues";
 import { isMode } from "../engine/modes/modes";
 import { rulesFor } from "../engine/modes/rulesFor";
 import type { Twist } from "../engine/modes/rulesFor";
-import { cluesAt, conflictsIn, digitsSeenBy } from "../engine/rules";
+import { cluesAt, conflictsIn, digitsSeenBy, sweep } from "../engine/rules";
 import type { Rules } from "../engine/rules";
 
 /** What one move did to one cell, so it can be undone and redone. Saved after every move, so it is kept short. */
@@ -62,7 +62,7 @@ export const isSolved = (game: Game) => game.values.every((value, cell) => value
 export const isFull = (game: Game) => !game.values.includes(0);
 export const wrongCells = (game: Game) =>
   CELLS.filter((cell) => game.values[cell] && game.values[cell] !== game.solution[cell]);
-export const conflictingCells = (game: Game) => conflictsIn(game.values, rulesOf(game)).filter((cell) => !isGiven(game, cell));
+export const conflictingCells = (game: Game) => conflictsIn(game.values, rulesOf(game), game.givens);
 /** Share of the player's cells that are filled, 0...1. */
 export function progress(game: Game) {
   const toFill = game.givens.filter((value) => !value).length;
@@ -87,22 +87,19 @@ export function crossedOut(game: Game): Mask[] {
 
 // Changing
 
-/** Writes a digit. `cleanNotes` also removes the notes that it rules out in other cells. */
-export function place(game: Game, cell: Cell, digit: Digit, cleanNotes: boolean): Game {
+/**
+ * Writes a digit. `cleanNotes` also removes the notes that it rules out in other cells. The digits in `ignored`,
+ * which can include the new one, rule nothing out: a player who sees that a digit is wrong is going to take it back.
+ */
+export function place(game: Game, cell: Cell, digit: Digit, cleanNotes: boolean, ignored: readonly Cell[] = []): Game {
   if (isGiven(game, cell) || game.values[cell] === digit) return game;
   const next = change(game, (values, notes) => {
     values[cell] = digit;
-    if (game.values[cell]) returnNotes(game, cell, values, notes);
-    if (cleanNotes) cleanUp(cell, digit, values, notes, rulesOf(game));
+    const counted = without(values, ignored);
+    if (game.values[cell]) returnNotes(game, [cell], counted, notes);
+    if (cleanNotes && counted[cell]) sweep(cell, digit, counted, notes, rulesOf(game));
   });
   return digit === game.solution[cell] ? next : { ...next, mistakes: next.mistakes + 1 };
-}
-
-function cleanUp(cell: Cell, digit: Digit, values: Values, notes: number[], rules: Rules) {
-  for (const peer of rules.peers[cell]) notes[peer] &= ~bit(digit);
-  for (const clue of cluesAt(rules)[cell]) {
-    for (const other of clue.cells) if (other !== cell) notes[other] &= ~ruledOutByClue(clue, other, values);
-  }
 }
 
 /**
@@ -134,8 +131,7 @@ export function replaceNotes(game: Game, replacements: ReadonlyMap<Cell, Mask>, 
 /**
  * Clears the player's digits; when none of the cells holds one, clears their notes instead.
  * The board then looks as if the digits had never been there: notes under them show again, and so do the
- * notes they had cleaned away elsewhere, except for what other digits have ruled out since. The digits in
- * `ignored` rule nothing out: a player who sees that a digit is wrong is going to take it back.
+ * notes they had cleaned away elsewhere, except for what other digits rule out. The digits in `ignored` don't.
  */
 export function erase(game: Game, cells: readonly Cell[], ignored: readonly Cell[] = []): Game {
   const editable = cells.filter((cell) => !isGiven(game, cell));
@@ -144,28 +140,52 @@ export function erase(game: Game, cells: readonly Cell[], ignored: readonly Cell
     for (const cell of filled) values[cell] = 0;
     const counted = without(values, ignored);
     for (const cell of filled) notes[cell] &= ~digitsSeenBy(cell, counted, rulesOf(game));
-    for (const cell of filled) returnNotes(game, cell, counted, notes);
+    returnNotes(game, filled, counted, notes);
     if (!filled.length) for (const cell of editable) notes[cell] = 0;
   });
 }
 
-/** Puts back the notes that were cleaned away when the digit now leaving `cell` was placed there. */
-function returnNotes(game: Game, cell: Cell, values: Values, notes: number[]) {
-  const digit = game.values[cell];
-  const placedAt = game.undoable.findLastIndex((move) =>
-    move.some(([at, oldValue, , newValue]) => at === cell && oldValue !== digit && newValue === digit),
-  );
-  if (placedAt < 0) return;
-  const later = game.undoable.slice(placedAt + 1);
-  /** Notes can also run out because digits placed since then have cleaned away the rest. Those do come back. */
-  const isClearedByHand = (peer: Cell) => {
-    const emptying = later.findLast((move) => move.some(([at, , before, , after]) => at === peer && before && !after));
-    return !notes[peer] && !!emptying && emptying.every(([, oldValue, , newValue]) => oldValue === newValue);
+/**
+ * Puts back the notes that were ruled out with the help of the digits now leaving `cells`, unless something in
+ * `values` still rules them out.
+ */
+function returnNotes(game: Game, cells: readonly Cell[], values: Values, notes: number[]) {
+  const rules = rulesOf(game);
+  const missing = ruledOutNotes(game);
+  const putBack = (cell: Cell, digits: Mask) => {
+    const found = missing[cell] & digits;
+    // While a mistake breaks a clue, there is no telling what that clue rules out. All of it waits for the mistake to go.
+    if (!found || cluesAt(rules)[cell].some((clue) => clueConflicts(clue, values).length)) return;
+    notes[cell] |= found & ~digitsSeenBy(cell, values, rules);
   };
-  for (const [peer, , oldNotes, , newNotes] of game.undoable[placedAt]) {
-    const cleaned = oldNotes & ~newNotes;
-    if (!isClearedByHand(peer)) notes[peer] |= cleaned & ~digitsSeenBy(peer, values, rulesOf(game));
+  for (const cell of cells) {
+    for (const peer of rules.peers[cell]) putBack(peer, bit(game.values[cell]));
+    // In a clue, a digit can rule out any other together with the rest.
+    for (const clue of cluesAt(rules)[cell]) for (const other of clue.cells) putBack(other, ALL_DIGITS);
   }
+}
+
+/**
+ * For each cell, the digits its notes lack because digits on the board had ruled them out. What the player took
+ * out is not among them, and a cell the player emptied lacks nothing.
+ */
+function ruledOutNotes(game: Game): Mask[] {
+  const missing = CELLS.map(() => 0);
+  const isEmptied = CELLS.map(() => false);
+  for (const move of game.undoable) {
+    const isByHand = move.every(([, oldValue, , newValue]) => oldValue === newValue);
+    /** Several notes at once in an empty cell are always all that fit there, so the board rules out the rest. */
+    const isFilling = isByHand && move.some(([, , oldNotes, , newNotes]) => !oldNotes && sizeOf(newNotes) > 1);
+    for (const [cell, , oldNotes, , newNotes] of move) {
+      // Filling empties a cell when the board leaves nothing for it.
+      const isByBoard = !isByHand || (isFilling && !newNotes);
+      if (isByBoard) missing[cell] |= oldNotes;
+      else if (isFilling && !oldNotes) missing[cell] = ALL_DIGITS;
+      missing[cell] &= ~newNotes;
+      if (oldNotes || newNotes) isEmptied[cell] = !isByBoard && !newNotes;
+    }
+  }
+  return missing.map((mask, cell) => (isEmptied[cell] ? 0 : mask));
 }
 
 /**
@@ -268,10 +288,19 @@ function isTwist(value: Record<string, unknown>): value is Twist {
   const { mode = "classic", clues = [], regions } = value;
   return isMode(mode) && isList(clues, isClue) && (mode === "jigsaw" ? isRegions(regions) : regions === undefined);
 }
-/** Nine boxes of nine cells. */
-const isRegions = (value: unknown) =>
-  typeof value === "string" && /^[0-8]{81}$/.test(value) &&
-  [0, 1, 2, 3, 4, 5, 6, 7, 8].every((region) => value.split(String(region)).length === 10);
+// Boxes of other sizes, or a thermometer that comes back to its bulb, need no check of their own: no solution fits them.
+const isRegions = (value: unknown) => typeof value === "string" && /^[0-8]{81}$/.test(value);
+const isClue = (value: unknown): value is Clue => {
+  if (!isRecord(value) || !isList(value.cells, isCell)) return false;
+  const { kind, sum, cells: { length } } = value;
+  switch (kind) {
+    case "even": return length === 1;
+    case "dot": return length === 2;
+    case "thermo": return length > 0;
+    case "cage": return length > 0 && isCount(sum);
+    default: return false;
+  }
+};
 
 export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 export const isCount = (value: unknown): value is number => Number.isFinite(value) && (value as number) >= 0;
@@ -279,18 +308,6 @@ const isUpTo = (most: number) => (value: unknown): value is number => isCount(va
 const isValue = isUpTo(9);
 const isMask = isUpTo(ALL_DIGITS);
 const isCell = isUpTo(80);
-const isClue = (value: unknown): value is Clue => {
-  if (!isRecord(value) || !isList(value.cells, isCell)) return false;
-  const size = value.cells.length;
-  if (!size || new Set(value.cells).size !== size) return false;
-  switch (value.kind) {
-    case "even": return true;
-    case "dot": return size === 2;
-    case "thermo": return size <= 9;
-    case "cage": return size <= 9 && isCount(value.sum);
-    default: return false;
-  }
-};
 const isList = <T>(value: unknown, isItem: (item: unknown) => item is T): value is T[] =>
   Array.isArray(value) && value.every(isItem);
 const isMove = (value: unknown): value is Move => isList(value, isCellChange);
