@@ -4,7 +4,7 @@ import type { Cell, Digit, House } from "../grid";
 import { ruledOutByClue } from "./clues";
 import type { Clue } from "./clues";
 import { REMINDERS } from "./twists";
-import { capitalized, cellList, digitRanges } from "./words";
+import { aDigit, capitalized, cellList, digitRanges, spotsIn } from "./words";
 
 /** Why a digit can't go in a cell. */
 type Reason =
@@ -39,6 +39,12 @@ const evidence = (reason: Reason): readonly Cell[] =>
     : reason.kind === "clue" && reason.clue.kind !== "even" ? reason.clue.cells : [];
 
 const CLUE_NAMES: Record<Clue["kind"], string> = { even: "shading", thermo: "thermometer", dot: "dot", cage: "cage" };
+/** "The dot rules out", or "The dots rule out" when several of them do. */
+const clueDoes = (reasons: readonly Reason[], verb: string) => {
+  const clues = new Set(reasons.map((reason) => reason.kind === "clue" && reason.clue));
+  const name = CLUE_NAMES[[...clues].find((clue) => clue !== false)!.kind];
+  return clues.size > 1 ? `The ${name}s ${verb}` : `The ${name} ${verb}s`;
+};
 
 /**
  * The wording of classic singles only knows rows, columns and boxes. When the twist is what rules the other spots or
@@ -65,29 +71,29 @@ function explainHidden(step: Step, board: Board, target: Cell, digit: Digit): St
     switch (reason.kind) {
       case "house":
         return `${capitalized(where)} ${are} ${reason.house < 29 && board.rules.mode === "diagonal" ? "on" : "in"} ` +
-          `${board.houseName(reason.house)}, which already has a ${digit}.`;
+          `${board.houseName(reason.house)}, which already has ${aDigit(digit)}.`;
       case "knight":
         return cells.length === 1
           ? `${capitalized(where)} is a knight's move from the ${digit} in ${cellName(reason.holder)}.`
-          : `${capitalized(where)} are a knight's move from a ${digit}.`;
+          : `${capitalized(where)} are a knight's move from ${aDigit(digit)}.`;
       case "clue":
         return reason.clue.kind === "even"
           ? "The shaded cells there only take even digits."
-          : `The ${CLUE_NAMES[reason.clue.kind]} leaves no room for a ${digit} in ${where}.`;
+          : `${clueDoes(cells.map((cell) => reasons.get(cell)!), "leave")} no room for ${aDigit(digit)} in ${where}.`;
       default:
         return "";
     }
   });
   const inLine = others.filter((cell) => reasons.get(cell)!.kind === "line").length;
   const inNotes = others.filter((cell) => reasons.get(cell)!.kind === "notes").length;
-  if (inLine) because.push(inLine === 1 ? `The other one already sees a ${digit}.` : `The others already see a ${digit}.`);
+  if (inLine) because.push(`${inLine === 1 ? "The other one already sees" : "The others already see"} ${aDigit(digit)}.`);
   if (inNotes) because.push("Your notes rule out the rest.");
 
   return {
     ...step,
     area: [...new Set(twisted.flatMap((cell) => evidence(reasons.get(cell)!)))],
     nudge: `${step.nudge.replace(/\.$/, "")}, and ${REMINDERS[board.rules.mode]}.`,
-    explanation: `In ${board.houseName(house)}, ${digit} only fits in ${cellName(target)}. ${because.join(" ")}`,
+    explanation: `In ${board.houseName(house)}, ${digit} only fits in ${spotsIn(house, [target])}. ${because.join(" ")}`,
   };
 }
 
@@ -102,11 +108,14 @@ function explainNaked(step: Step, board: Board, target: Cell, digit: Digit): Ste
     const which = digitRanges(digits);
     switch (reason.kind) {
       case "house": return `${capitalized(board.houseName(reason.house))} already has ${which}.`;
-      case "knight": return `A knight's move away ${digits.length === 1 ? "is a" : "are"} ${which}.`;
+      case "knight":
+        return digits.length === 1
+          ? `${capitalized(aDigit(digits[0]))} is a knight's move away.`
+          : `${capitalized(which)} are a knight's move away.`;
       case "clue":
         return reason.clue.kind === "even"
           ? "It is shaded, so it has to be even."
-          : `The ${CLUE_NAMES[reason.clue.kind]} rules out ${which}.`;
+          : `${clueDoes(digits.map((other) => reasons.get(other)!), "rule")} out ${which}.`;
       default: return "";
     }
   });
@@ -125,7 +134,7 @@ function explainNaked(step: Step, board: Board, target: Cell, digit: Digit): Ste
 
 /** Reasons that can share one sentence have the same key. */
 const groupKey = (reason: Reason) =>
-  reason.kind === "house" ? `house ${reason.house}` : reason.kind === "clue" ? `clue ${reason.clue.cells[0]}` : reason.kind;
+  reason.kind === "house" ? `house ${reason.house}` : reason.kind;
 
 function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): T[][] {
   const groups = new Map<string, T[]>();

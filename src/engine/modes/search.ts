@@ -1,23 +1,40 @@
 import type { Random } from "../generate";
 import { ALL_DIGITS, bit, CELLS, digitsIn, sizeOf } from "../grid";
-import type { Mask, Values } from "../grid";
+import type { Cell, Mask, Values } from "../grid";
 import type { Rules } from "../rules";
 import { highest, narrow } from "./clues";
 
 interface SearchOptions {
+  /** Stops after this many solutions. */
+  limit?: number;
   /** Tries digits in random order, for making a grid from nothing. */
   random?: Random;
   /** Gives up after this many guesses. */
   maxGuesses?: number;
 }
 
+interface SearchResult {
+  solutions: number[][];
+  /** False when the search gave up, so there may be more solutions. */
+  isComplete: boolean;
+}
+
 /**
- * Finds up to `limit` solutions under any rules. Slower than the classic search in ../search, but still around a tenth
- * of a millisecond for a typical puzzle, because it draws all simple conclusions before it guesses.
+ * Finds solutions under any rules. Slower than the classic search in ../search, but still around a tenth of a
+ * millisecond for a typical puzzle, because it draws all simple conclusions before it guesses.
  */
-export function searchWithRules(
-  grid: Values, rules: Rules, limit = 2, { random, maxGuesses = Infinity }: SearchOptions = {},
-): number[][] {
+export const searchWithRules = (grid: Values, rules: Rules, options?: SearchOptions): SearchResult =>
+  search(Uint16Array.from(grid, (digit) => (digit ? bit(digit) : ALL_DIGITS)), rules, options);
+
+/** True when the rest of the grid proves the digit in a cell. False also when that takes too long to find out. */
+export function isImplied(grid: Values, cell: Cell, rules: Rules, maxGuesses: number): boolean {
+  const options = Uint16Array.from(grid, (digit) => (digit ? bit(digit) : ALL_DIGITS));
+  options[cell] = ALL_DIGITS & ~bit(grid[cell]);
+  const { solutions, isComplete } = search(options, rules, { limit: 1, maxGuesses });
+  return isComplete && !solutions.length;
+}
+
+function search(start: Uint16Array, rules: Rules, { limit = 2, random, maxGuesses = Infinity }: SearchOptions = {}): SearchResult {
   const solutions: number[][] = [];
   let guesses = 0;
 
@@ -38,8 +55,8 @@ export function searchWithRules(
     }
   };
 
-  explore(Uint16Array.from(grid, (digit) => (digit ? bit(digit) : ALL_DIGITS)), new Uint8Array(81));
-  return solutions;
+  explore(start, new Uint8Array(81));
+  return { solutions, isComplete: guesses <= maxGuesses };
 }
 
 /** Applies singles and clues until nothing changes. `settled` marks cells already dealt with. False on a dead end. */

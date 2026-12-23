@@ -1,12 +1,12 @@
 import { makeStep } from "../board";
 import type { Board, CellDigit, Finder, Step } from "../board";
-import { bit, cellName, DIGITS, digitsIn } from "../grid";
+import { bit, cellName, DIGITS, digitsIn, sees } from "../grid";
 import type { Cell, Digit, House } from "../grid";
 import { cageMixes, highest, lowest, narrow, neighborsOf } from "./clues";
 import type { Clue, Options } from "./clues";
 import type { TwistTechnique } from "./twists";
 import type { Mode } from "./modes";
-import { capitalized, list } from "./words";
+import { aDigit, capitalized, list, spotsIn } from "./words";
 
 /**
  * A digit has only a few spots in a house, and a cell elsewhere sees all of them, so it can't hold that digit.
@@ -35,17 +35,18 @@ const COUNTING: Partial<Record<Mode, string>> = {
 
 function sharedViewStep(board: Board, digit: Digit, house: House, spots: Cell[], targets: Cell[]): Step {
   const place = board.houseName(house);
-  const both = (spots.length === 2 ? "both of them" : "all of them") + (COUNTING[board.rules.mode] ?? "");
+  const isPlainView = targets.every((target) => spots.every((spot) => sees(target, spot)));
+  const all = (spots.length === 2 ? "both of them" : "all of them") + ((!isPlainView && COUNTING[board.rules.mode]) || "");
   const seen = targets.length === 1
-    ? `${capitalized(cellName(targets[0]))} sees ${both}, so it can't be ${digit}.`
-    : `${targets.length} other cells see ${both}, so none of those can be ${digit}.`;
+    ? `${capitalized(cellName(targets[0]))} sees ${all}, so it can't be ${digit}.`
+    : `The cells with a struck-out ${digit} see ${all}, so they can't hold it.`;
   return makeStep({
     technique: "shared-view",
     eliminations: targets.map((cell) => ({ cell, digit })),
     key: spots.map((cell) => ({ cell, digit })),
     houses: [house],
     nudge: `Look at where ${digit} can go in ${place}, and what those cells see.`,
-    explanation: `In ${place}, ${digit} only fits in ${list(spots.map(cellName), "or")}. ${seen}`,
+    explanation: `In ${place}, ${digit} only fits in ${spotsIn(house, spots)}. ${seen}`,
   });
 }
 
@@ -82,18 +83,20 @@ function wordsFor(clue: Clue, now: Options, next: Options, eliminations: readonl
         nudge: `Follow the thermometer that starts in ${cellName(clue.cells[0])}.`,
         explanation:
           `Digits rise from the bulb. ${capitalized(cellName(other))} is ${isTooLow ? "at least" : "at most"} ${bound}, ` +
-          `so ${cellName(cell)} has to be ${isTooLow ? "higher" : "lower"}. ` +
-          "The struck-out notes can't be part of any rising line.",
+          `so ${cellName(cell)} has to be ${isTooLow ? "higher" : "lower"}.` +
+          (eliminations.some((other) => other.cell !== cell) ? " The struck-out notes can't be part of any rising line." : ""),
       };
     }
     case "dot": {
       const other = clue.cells.find((c) => c !== cell)!;
-      const partners = list(digitsIn(neighborsOf(bit(digit))), "or");
+      const partners = digitsIn(neighborsOf(bit(digit)));
       return {
         nudge: `Look at the dot between ${list(clue.cells.map(cellName))}.`,
         explanation:
-          `The digits beside a dot are one apart. A ${digit} in ${cellName(cell)} would need ${partners} ` +
-          `in ${cellName(other)}, and that isn't possible there. The same goes for every struck-out note.`,
+          `The digits beside a dot are one apart. ${capitalized(aDigit(digit))} in ${cellName(cell)} would need ` +
+          `${partners.length === 1 ? aDigit(partners[0]) : list(partners, "or")} in ${cellName(other)}, ` +
+          "and that isn't possible there." +
+          (eliminations.length > 1 ? " The same goes for every struck-out note." : ""),
       };
     }
     case "cage": {
@@ -103,8 +106,8 @@ function wordsFor(clue: Clue, now: Options, next: Options, eliminations: readonl
         explanation:
           `These ${clue.cells.length} cells add up to ${clue.sum}. ` +
           (mixes.length > 4
-            ? "No way to get there uses the struck-out notes."
-            : `With the notes left, that takes ${list(mixes, "or")}, and the struck-out notes don't fit in.`),
+            ? "There are several ways to get there, but none with a struck-out note."
+            : `With the notes left, only ${list(mixes, "or")} works, and never with a struck-out note.`),
       };
     }
     case "even":

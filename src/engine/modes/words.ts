@@ -1,5 +1,5 @@
-import type { Cell, Digit } from "../grid";
-import { cellName } from "../grid";
+import { cellName, columnOf, rowOf } from "../grid";
+import type { Cell, Digit, House } from "../grid";
 
 /** "a", "a and b" or "a, b and c". */
 export const list = (items: readonly (string | number)[], joiner = "and"): string =>
@@ -8,6 +8,16 @@ export const list = (items: readonly (string | number)[], joiner = "and"): strin
 /** Names up to two cells; more would be hard to follow, so they are counted instead. */
 export const cellList = (cells: readonly Cell[]): string =>
   cells.length > 2 ? `${cells.length} cells` : list(cells.map(cellName));
+
+/** Says where in a house some cells are, right after the house was named: "column 2 or 5", "the 3 marked cells". */
+export function spotsIn(house: House, cells: readonly Cell[]): string {
+  if (house < 9) return `column ${list(cells.map((cell) => columnOf(cell) + 1), "or")}`;
+  if (house < 18) return `row ${list(cells.map((cell) => rowOf(cell) + 1), "or")}`;
+  return cells.length > 2 ? `the ${cells.length} marked cells` : list(cells.map(cellName), "or");
+}
+
+/** "a 7", but "an 8". */
+export const aDigit = (digit: Digit): string => `${digit === 8 ? "an" : "a"} ${digit}`;
 
 export const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
