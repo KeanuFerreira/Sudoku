@@ -16,6 +16,9 @@ const pick = (page: Page, name: string) => page.locator(".mode-tile", { hasText:
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const cell = (page: Page, index: Cell) => page.getByRole("gridcell", { name: `${cellName(index)}:` });
 
+/** All of it is in view. Safari's rounding can take away a hair. */
+const WHOLE = { ratio: 0.99 };
+
 test.use({ serviceWorkers: "block" });
 
 test("a game mode is picked, played and remembered", async ({ page }) => {
@@ -47,7 +50,7 @@ test("a game mode is picked, played and remembered", async ({ page }) => {
 test("every level is in view, also with a game to go on with", async ({ page }) => {
   await open(page, "#/", { mode: "knight", game: newGame(knight) });
   await expect(page.getByRole("link", { name: /Easy Knight.*Continue/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Master/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: /^Master/ })).toBeInViewport(WHOLE);
 });
 
 test("the modes can be picked from a keyboard, and each comes into view", async ({ page }) => {
@@ -61,7 +64,7 @@ test("the modes can be picked from a keyboard, and each comes into view", async 
   for (const [key, mode] of steps) {
     await page.keyboard.press(key);
     await expect(tile(page, MODE_INFO[mode].name)).toBeChecked();
-    await expect(page.locator(".mode-tile.is-chosen")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".mode-tile.is-chosen")).toBeInViewport(WHOLE);
     await expect(page.getByText(MODE_INFO[mode].rule)).toBeVisible();
   }
 });
