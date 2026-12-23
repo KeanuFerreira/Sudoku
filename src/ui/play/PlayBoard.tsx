@@ -51,23 +51,17 @@ export function PlayBoard({ session }: { session: Session }) {
         isDragging.current = false;
         finger.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);
-        const cell = cellUnder(event);
-        store.play({ type: "touch-start", cell });
+        store.play({ type: "touch-start", cell: cellUnder(event) });
         window.clearTimeout(holdTimer.current);
-        holdTimer.current = window.setTimeout(() => {
-          const digit = store.getState().session?.game.values[cell];
-          if (digit) store.play({ type: "show", digit });
-        }, LONG_PRESS);
+        // The session knows whether this is still a hold: the finger may have moved, or another one may have done something.
+        holdTimer.current = window.setTimeout(() => store.play({ type: "hold" }), LONG_PRESS);
       }}
       onPointerMove={(event) => {
         if (event.pointerId !== finger.current) return;
         const { touch } = store.getState().session!;
         if (!touch) return;
         const cell = cellUnder(event, touch.last);
-        if (cell !== touch.last) {
-          isDragging.current = true;
-          window.clearTimeout(holdTimer.current);
-        }
+        if (cell !== touch.last) isDragging.current = true;
         store.play({ type: "touch-move", cell });
       }}
       onPointerUp={endTouch}

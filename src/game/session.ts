@@ -33,6 +33,10 @@ interface Touch {
   last: Cell;
   /** A tap on the only selected cell lets go of it; a drag that comes back to it does not. */
   letsGo: boolean;
+  /** For a touch that began on a digit, what it found, so that holding can take the touch back. Gone once the finger moves. */
+  before: (InUse & Pick<Session, "game">) | null;
+  /** Holding has put the selection back, so a drag that follows starts anew. */
+  wasHeld: boolean;
   /** Set when a drag paints a note: `on` adds it, otherwise it is removed. */
   paint: { digit: Digit; on: boolean } | null;
   hasPainted: boolean;
@@ -76,8 +80,10 @@ export type SessionAction =
   | { type: "tap"; cell: Cell }
   /** `flip` (Shift on a keyboard) does the opposite of the current mode. */
   | { type: "press"; digit: Digit; flip?: boolean }
-  /** Holding a key, or a digit on the board, to see where that digit is. */
+  /** Holding a key to see where its digit is. */
   | { type: "show"; digit: Digit }
+  /** The same for the digit under a finger that rests on the board. Takes back what the touch did, and does nothing once it is over. */
+  | { type: "hold" }
   | { type: "move"; direction: "up" | "down" | "left" | "right"; extend?: boolean }
   | { type: "set-notes-mode"; on: boolean }
   | { type: "erase" | "undo" | "redo" | "fill-notes" | "clear-notes" | "restart" }
@@ -149,8 +155,11 @@ export function reduceSession(session: Session, action: SessionAction, settings:
     case "press":
       return press(idle, action.digit, action.flip ?? false, settings, finish);
     case "show":
-      // The finger may still be on the board. Lifting it must not let go of the cell.
+      if (session.tip) return session;
+      // Another finger may still be on the board. Lifting it must not let go of the cell.
       return { ...idle, shown: action.digit, touch: session.touch && { ...session.touch, letsGo: false } };
+    case "hold":
+      return hold(session, idle);
     case "move":
       return move(idle, action.direction, action.extend ?? false);
     case "deselect":
@@ -185,6 +194,8 @@ function touchStart(session: Session, cell: Cell, settings: Settings, finish: Fi
   const touch: Touch = {
     last: cell,
     letsGo: selection.length === 1 && selection[0] === cell,
+    before: game.values[cell] ? { game, selection, cursor: session.cursor, held } : null,
+    wasHeld: false,
     paint: null,
     hasPainted: false,
   };
@@ -214,10 +225,26 @@ function touchMove(session: Session, cell: Cell, finish: Finish): Session {
   if (!touch || touch.last === cell) return session;
   // A fast finger skips cells, so fill in the line between the two reports.
   const path = line(touch.last, cell);
-  const next = { ...session, shown: null, touch: { ...touch, last: cell, letsGo: false } };
+  const from = touch.wasHeld && held === null ? select(session, [touch.last], touch.last) : session;
+  const next = { ...from, shown: null, touch: { ...touch, last: cell, letsGo: false, before: null, wasHeld: false } };
   // Starting on a filled cell picked up its digit, but a drag is for the digit that was in hand.
   if (touch.paint) return paint({ ...next, held: touch.paint.digit }, path, finish);
   return held === null ? extendSelection(next, path, cell) : next;
+}
+
+/** A touch acts at once, before it is known to be a hold. Showing a digit should change nothing, so this takes the touch back. */
+function hold(session: Session, idle: Session): Session {
+  const { touch } = session;
+  if (!touch?.before) return session;
+  const { game, ...inUse } = touch.before;
+  return {
+    ...idle,
+    ...inUse,
+    // The clock may have been stopped in the meantime, so only the board goes back.
+    game: session.game.values === game.values ? session.game : { ...game, elapsed: session.game.elapsed },
+    shown: game.values[touch.last],
+    touch: { ...touch, letsGo: false, before: null, wasHeld: true },
+  };
 }
 
 function touchEnd(session: Session): Session {
@@ -420,8 +447,8 @@ export function lookOf(session: Session, settings: Settings): CellLook[] {
     const look = looks[cell];
     if (focus) look.focusNotes = look.notes & bit(focus);
     if (blockers.includes(cell)) look.background = "blocker";
-    // Red ink would be lost on the strong color.
-    else if (shown && look.digit === shown) look.background = look.isWrong ? "same" : "shown";
+    // Red ink would be lost on the strong color, so wrong digits get the usual ones.
+    else if (shown && look.digit === shown && !look.isWrong) look.background = "shown";
     else if (selection.includes(cell)) look.background = "selected";
     else if (focus && look.digit === focus) look.background = "same";
     else if (!shown && settings.highlightPeers && selection.length === 1 && rules.peers[selection[0]].includes(cell)) look.background = "peer";

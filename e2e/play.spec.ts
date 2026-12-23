@@ -229,16 +229,38 @@ test("holding a key shows that digit and its notes, and writes nothing", async (
   expect(await background(page, 60)).not.toBe("shown");
 });
 
-test("holding a digit on the board shows the others, again and again", async ({ page }) => {
+test("holding a digit on the board shows the others and keeps the selection", async ({ page }) => {
   await open(page);
   await button(page, "Fill notes").click();
+  await cell(page, 2).click();
   for (let time = 0; time < 2; time++) {
     await longPress(page, cell(page, 60));
     await expect(page.getByText("Showing every 2 and every note of 2.")).toBeVisible();
     expect(await background(page, 49)).toBe("shown");
+    await expect(cell(page, 2)).toHaveAttribute("aria-selected", "true");
   }
-  await cell(page, 2).click();
+  await key(page, 4).click();
+  await reads(page, 2, "4");
   expect(await background(page, 49)).toBe("plain");
+});
+
+test("holding a digit on the board leaves it there with the same digit in hand", async ({ page }) => {
+  await open(page);
+  await key(page, 4).click();
+  await cell(page, 2).click();
+  await longPress(page, cell(page, 2));
+  await expect(page.getByText("Showing every 4 and every note of 4.")).toBeVisible();
+  await expect(key(page, 4)).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await reads(page, 2, "4");
+});
+
+test("a slow tap that fills the board wrongly leaves the explanation open", async ({ page }) => {
+  await open(page, place(solvedBut(2, 3), 3, 4, true), { mistakes: "conflicts" });
+  await key(page, 4).click();
+  await longPress(page, cell(page, 2));
+  await page.waitForTimeout(100);
+  await expect(page.getByText("Something doesn't fit")).toBeVisible();
 });
 
 test("does nothing when the finger slides off a key", async ({ page }) => {
