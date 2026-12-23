@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent, PointerEvent, TouchEvent } from "react";
 
-const LONG_PRESS = 400;
+/** How long a finger must rest to hold something instead of tapping it, in milliseconds. */
+export const LONG_PRESS = 400;
 /** How far, in pixels, a finger may roll over the edge of a key and still press it. */
 const SLIP = 12;
 
@@ -24,8 +25,8 @@ export function useLoneClick() {
   };
 }
 
-/** A key that can be tapped and, with `canHold`, held. Unlike clicks, this also works while another finger is down. */
-export function usePress(onPress: (isLong: boolean) => void, canHold = false) {
+/** A key that can be tapped and, with `onHold`, held. Unlike clicks, this also works while another finger is down. */
+export function usePress(onPress: () => void, onHold?: () => void) {
   const [isDown, setIsDown] = useState(false);
   const timer = useRef<number>(undefined);
   const press = useRef<(() => void) | null>(null);
@@ -54,12 +55,12 @@ export function usePress(onPress: (isLong: boolean) => void, canHold = false) {
         setIsDown(true);
         pressNow = press.current = () => {
           letGo();
-          onPress(false);
+          onPress();
         };
-        if (!canHold) return;
+        if (!onHold) return;
         timer.current = window.setTimeout(() => {
           letGo();
-          onPress(true);
+          onHold();
         }, LONG_PRESS);
       },
       onPointerMove: (event: PointerEvent) => {
@@ -72,7 +73,7 @@ export function usePress(onPress: (isLong: boolean) => void, canHold = false) {
       onPointerCancel: letGo,
       onTouchEnd: stopClick,
       onClick: (event: MouseEvent) => {
-        if (isLoneClick(event)) onPress(false);
+        if (isLoneClick(event)) onPress();
       },
       onContextMenu: (event: MouseEvent) => event.preventDefault(),
     },

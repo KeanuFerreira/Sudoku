@@ -211,12 +211,34 @@ test("writes notes in notes mode", async ({ page }) => {
   await expect(page.getByText("A 5 is already in its row, column or box.")).toBeVisible();
 });
 
-test("writes one note with a long press and stays in digit mode", async ({ page }) => {
+const background = (page: Page, index: number) => cell(page, index).getAttribute("data-background");
+
+test("holding a key shows that digit and its notes, and writes nothing", async ({ page }) => {
   await open(page);
+  await button(page, "Fill notes").click();
   await cell(page, 2).click();
-  await longPress(page, key(page, 4));
-  await reads(page, 2, "notes 4");
-  await expect(button(page, "Digits")).toHaveAttribute("aria-pressed", "true");
+  await longPress(page, key(page, 2));
+  await expect(page.getByText("Showing every 2 and every note of 2.")).toBeVisible();
+  // Column 7, row 7 has a printed 2. Row 1, column 3 keeps its notes and stays selected.
+  expect(await background(page, 60)).toBe("shown");
+  await expect(page.locator(".note.is-focus")).toHaveText(Array(await page.locator(".note", { hasText: "2" }).count()).fill("2 "));
+  await reads(page, 2, "notes 1 2 4");
+  await expect(cell(page, 2)).toHaveAttribute("aria-selected", "true");
+  await key(page, 4).click();
+  await reads(page, 2, "4");
+  expect(await background(page, 60)).not.toBe("shown");
+});
+
+test("holding a digit on the board shows the others, again and again", async ({ page }) => {
+  await open(page);
+  await button(page, "Fill notes").click();
+  for (let time = 0; time < 2; time++) {
+    await longPress(page, cell(page, 60));
+    await expect(page.getByText("Showing every 2 and every note of 2.")).toBeVisible();
+    expect(await background(page, 49)).toBe("shown");
+  }
+  await cell(page, 2).click();
+  expect(await background(page, 49)).toBe("plain");
 });
 
 test("does nothing when the finger slides off a key", async ({ page }) => {

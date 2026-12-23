@@ -7,7 +7,7 @@ import { lookOf } from "../../game/session";
 import type { Session } from "../../game/session";
 import { Board } from "../board/Board";
 import { store, useApp } from "../store";
-import { settlePress, useLoneClick } from "./usePress";
+import { LONG_PRESS, settlePress, useLoneClick } from "./usePress";
 
 const CENTER = 40;
 /** How far from the middle of its cell, in cells, a finger must be to leave it. More than half, so a tap near an edge may slip. */
@@ -23,6 +23,8 @@ export function PlayBoard({ session }: { session: Session }) {
   // The finger that counts is the latest on the board, unless the one before it is in the middle of a drag.
   const finger = useRef<number | null>(null);
   const isDragging = useRef(false);
+  const holdTimer = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(holdTimer.current), []);
 
   useEffect(() => {
     if (cursor === null || !board.current!.contains(document.activeElement)) return;
@@ -33,6 +35,7 @@ export function PlayBoard({ session }: { session: Session }) {
     noteTouch(event);
     if (event.pointerId !== finger.current) return;
     finger.current = null;
+    window.clearTimeout(holdTimer.current);
     store.play({ type: "touch-end" });
   };
   return (
@@ -48,14 +51,23 @@ export function PlayBoard({ session }: { session: Session }) {
         isDragging.current = false;
         finger.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);
-        store.play({ type: "touch-start", cell: cellUnder(event) });
+        const cell = cellUnder(event);
+        store.play({ type: "touch-start", cell });
+        window.clearTimeout(holdTimer.current);
+        holdTimer.current = window.setTimeout(() => {
+          const digit = store.getState().session?.game.values[cell];
+          if (digit) store.play({ type: "show", digit });
+        }, LONG_PRESS);
       }}
       onPointerMove={(event) => {
         if (event.pointerId !== finger.current) return;
         const { touch } = store.getState().session!;
         if (!touch) return;
         const cell = cellUnder(event, touch.last);
-        if (cell !== touch.last) isDragging.current = true;
+        if (cell !== touch.last) {
+          isDragging.current = true;
+          window.clearTimeout(holdTimer.current);
+        }
         store.play({ type: "touch-move", cell });
       }}
       onPointerUp={endTouch}

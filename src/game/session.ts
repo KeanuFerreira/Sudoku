@@ -57,6 +57,8 @@ export interface Session {
   readonly tip: (ShownTip & { readonly before: InUse }) | null;
   /** The position last explained in full. Looking at the same tip again doesn't count. */
   readonly explained: Pick<Game, "values" | "notes"> | null;
+  /** The digit pointed out on the whole board by holding it. Changes nothing else, and ends with the next action. */
+  readonly shown: Digit | null;
   /** Cells that ruled out the note just tried. Cleared by the next action. */
   readonly blockers: readonly Cell[];
   readonly event: GameEvent | null;
@@ -72,8 +74,10 @@ export type SessionAction =
   | { type: "touch-end" }
   /** A complete tap, for screen readers. */
   | { type: "tap"; cell: Cell }
-  /** `flip` (a long press, or Shift on a keyboard) does the opposite of the current mode. */
+  /** `flip` (Shift on a keyboard) does the opposite of the current mode. */
   | { type: "press"; digit: Digit; flip?: boolean }
+  /** Holding a key, or a digit on the board, to see where that digit is. */
+  | { type: "show"; digit: Digit }
   | { type: "move"; direction: "up" | "down" | "left" | "right"; extend?: boolean }
   | { type: "set-notes-mode"; on: boolean }
   | { type: "erase" | "undo" | "redo" | "fill-notes" | "clear-notes" | "restart" }
@@ -89,6 +93,7 @@ export const newSession = (game: Game): Session => ({
   notesMode: false,
   tip: null,
   explained: null,
+  shown: null,
   blockers: [],
   event: null,
   runningSince: null,
@@ -130,7 +135,7 @@ export function reduceSession(session: Session, action: SessionAction, settings:
 
   const finish = (next: Session, game: Game, kind?: GameEvent["kind"]) => finishMove(next, game, kind, settings, now);
   // Any other action ends a touch still going on, such as a second finger on the keypad during a drag.
-  const idle: Session = { ...session, blockers: [], tip: null, touch: null };
+  const idle: Session = { ...session, blockers: [], shown: null, tip: null, touch: null };
 
   switch (action.type) {
     case "touch-start":
@@ -143,12 +148,15 @@ export function reduceSession(session: Session, action: SessionAction, settings:
       return touchEnd(touchStart(idle, action.cell, settings, finish));
     case "press":
       return press(idle, action.digit, action.flip ?? false, settings, finish);
+    case "show":
+      // The finger may still be on the board. Lifting it must not let go of the cell.
+      return { ...idle, shown: action.digit, touch: session.touch && { ...session.touch, letsGo: false } };
     case "move":
       return move(idle, action.direction, action.extend ?? false);
     case "deselect":
       return { ...idle, selection: [], cursor: null, held: null };
     case "set-notes-mode":
-      return { ...session, notesMode: action.on };
+      return { ...session, shown: null, notesMode: action.on };
     case "erase":
       return finish(idle, games.erase(session.game, session.selection, knownMistakes(session.game, settings)), "erased");
     case "undo":
@@ -206,7 +214,7 @@ function touchMove(session: Session, cell: Cell, finish: Finish): Session {
   if (!touch || touch.last === cell) return session;
   // A fast finger skips cells, so fill in the line between the two reports.
   const path = line(touch.last, cell);
-  const next = { ...session, touch: { ...touch, last: cell, letsGo: false } };
+  const next = { ...session, shown: null, touch: { ...touch, last: cell, letsGo: false } };
   // Starting on a filled cell picked up its digit, but a drag is for the digit that was in hand.
   if (touch.paint) return paint({ ...next, held: touch.paint.digit }, path, finish);
   return held === null ? extendSelection(next, path, cell) : next;
@@ -331,7 +339,7 @@ function askTip(session: Session): Session {
   if (!tip) return session;
   const { selection, cursor, held } = session;
   // Keys pressed while the tip is open must not end up in a cell that no longer looks selected.
-  const next: Session = { ...session, selection: [], cursor: null, held: null, blockers: [], touch: null };
+  const next: Session = { ...session, selection: [], cursor: null, held: null, blockers: [], shown: null, touch: null };
   return report({ ...next, tip: { tip, stage: "nudge", before: { selection, cursor, held } } }, "tip");
 }
 
@@ -361,7 +369,7 @@ export interface CellLook {
   isWrong: boolean;
   notes: Mask;
   background:
-    | "plain" | "peer" | "same" | "selected" | "blocker"
+    | "plain" | "peer" | "same" | "selected" | "blocker" | "shown"
     /** The area a tip talks about, the cells of its pattern, and where it says a digit goes. */
     | "tip-area" | "tip-pattern" | "tip-target";
   /** Notes to emphasize because they match the digit in focus. */
@@ -398,7 +406,7 @@ export function digitsLeft(game: Game, digit: Digit, settings: Settings) {
 
 /** The look of all 81 cells. */
 export function lookOf(session: Session, settings: Settings): CellLook[] {
-  const { game, selection, blockers, tip } = session;
+  const { game, selection, blockers, shown, tip } = session;
   const rules = games.rulesOf(game);
   const marked = new Set(markedCells(game, settings));
   const looks = CELLS.map((cell): CellLook => ({
@@ -407,14 +415,16 @@ export function lookOf(session: Session, settings: Settings): CellLook[] {
   }));
   if (tip) return decorateWithTip(looks, tip, rules);
 
-  const focus = focusedDigit(session);
+  const focus = shown ?? focusedDigit(session);
   for (const cell of CELLS) {
     const look = looks[cell];
     if (focus) look.focusNotes = look.notes & bit(focus);
     if (blockers.includes(cell)) look.background = "blocker";
+    // Red ink would be lost on the strong color.
+    else if (shown && look.digit === shown) look.background = look.isWrong ? "same" : "shown";
     else if (selection.includes(cell)) look.background = "selected";
     else if (focus && look.digit === focus) look.background = "same";
-    else if (settings.highlightPeers && selection.length === 1 && rules.peers[selection[0]].includes(cell)) look.background = "peer";
+    else if (!shown && settings.highlightPeers && selection.length === 1 && rules.peers[selection[0]].includes(cell)) look.background = "peer";
   }
   return looks;
 }

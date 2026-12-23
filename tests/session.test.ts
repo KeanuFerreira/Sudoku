@@ -118,7 +118,7 @@ describe("writing with a selected cell", () => {
     expect(notesAt(act(noted, [press(1)]), a)).toEqual([4]);
   });
 
-  test("a long press does the opposite of the mode", () => {
+  test("Shift does the opposite of the mode", () => {
     expect(notesAt(act(fresh, [...tap(a), press(4, true)]), a)).toEqual([4]);
     expect(act(fresh, [notesOn, ...tap(a), press(4, true)]).game.values[a]).toBe(4);
   });
@@ -144,7 +144,7 @@ describe("writing with a selected cell", () => {
 describe("writing in several cells", () => {
   const several = act(fresh, drag(a, b, c));
 
-  test("always takes notes, with or without a long press", () => {
+  test("always takes notes, with or without Shift", () => {
     expect(writesNotes(several)).toBe(true);
     for (const flip of [false, true]) {
       expect(cellsNoting(act(several, [press(2, flip)]), 2)).toEqual([a, b, c]);
@@ -214,7 +214,7 @@ describe("a digit in hand", () => {
     expect(act(session, [notesOn, ...tap(given)]).held).toBe(5);
   });
 
-  test("a long press takes it in hand for the other mode", () => {
+  test("Shift takes it in hand for the other mode", () => {
     const forNotes = act(fresh, [press(4, true)]);
     expect([forNotes.held, forNotes.notesMode]).toEqual([4, true]);
     const forDigits = act(forNotes, [press(6, true)]);
@@ -452,6 +452,52 @@ describe("the look of the board", () => {
   });
 });
 
+describe("holding a digit", () => {
+  const show = (digit: Digit): SessionAction => ({ type: "show", digit });
+  const noted = newSession(fillNotes(fresh.game));
+  const shownCells = (session: Session, settings = DEFAULT_SETTINGS) =>
+    CELLS.filter((cell) => lookOf(session, settings)[cell].background === "shown");
+
+  test("points out every one of it and every note of it, and nothing else", () => {
+    const session = act(noted, [...tap(a), show(2)]);
+    const looks = lookOf(session, DEFAULT_SETTINGS);
+    expect(shownCells(session)).toEqual(CELLS.filter((cell) => noted.game.values[cell] === 2));
+    expect(CELLS.filter((cell) => looks[cell].focusNotes === bit(2))).toEqual(cellsNoting(noted, 2));
+    expect(looks[a].background).toBe("selected");
+    expect(looks.some(({ background }) => background === "peer" || background === "same")).toBe(false);
+  });
+
+  test("changes nothing in the game, the selection, the digit in hand or the mode", () => {
+    for (const before of [act(noted, tap(a)), act(noted, drag(a, b)), act(noted, [notesOn, press(4)]), noted]) {
+      expect({ ...act(before, [show(2)]), shown: null }).toEqual(before);
+    }
+  });
+
+  test("ends with the next action, which works as if nothing had been shown", () => {
+    const before = act(noted, tap(a));
+    const next: SessionAction[][] = [
+      [press(4)], tap(b), [{ type: "move", direction: "down" }], [notesOn], [{ type: "undo" }], [{ type: "ask-tip" }],
+    ];
+    for (const actions of next) expect(act(before, [show(2), ...actions])).toEqual(act(before, actions));
+  });
+
+  test("on the board keeps the cell selected, also when it already was, until the finger moves on", () => {
+    const start: SessionAction = { type: "touch-start", cell: given };
+    const lift: SessionAction = { type: "touch-end" };
+    for (const before of [fresh, act(fresh, tap(given))]) {
+      const session = act(before, [start, show(5), lift]);
+      expect(session).toMatchObject({ selection: [given], shown: 5, touch: null });
+      expect(act(before, [start, show(5), { type: "touch-move", cell: a }, lift])).toMatchObject({ selection: [a], shown: null });
+    }
+  });
+
+  test("leaves a wrong digit red", () => {
+    const session = act(fresh, [...tap(a), press(2), show(2)]);
+    expect(lookOf(session, DEFAULT_SETTINGS)[a]).toMatchObject({ isWrong: true, background: "same" });
+    expect(shownCells(session, { ...DEFAULT_SETTINGS, mistakes: "never" })).toContain(a);
+  });
+});
+
 /** Mashes every control there is, the same way each time. */
 function* randomActions(seed: number, count: number): Generator<SessionAction> {
   let state = seed;
@@ -466,13 +512,14 @@ function* randomActions(seed: number, count: number): Generator<SessionAction> {
       "touch-end", "erase", "undo", "redo", "undo", "deselect", "ask-tip", "advance-tip", "dismiss-tip", "fill-notes",
       "clear-notes", "resume", "pause",
     ] as const;
-    const kind = random(16);
+    const kind = random(17);
     if (kind < 3) yield { type: "touch-start", cell };
     else if (kind < 6) yield { type: "touch-move", cell };
     else if (kind < 7) yield { type: "tap", cell };
     else if (kind < 11) yield { type: "press", digit: random(4) ? random(9) + 1 : right(cell), flip: !random(3) };
     else if (kind < 12) yield { type: "move", direction, extend: !random(2) };
     else if (kind < 13) yield { type: "set-notes-mode", on: !random(2) };
+    else if (kind < 14) yield { type: "show", digit: random(9) + 1 };
     else yield { type: others[random(others.length)] };
   }
 }
