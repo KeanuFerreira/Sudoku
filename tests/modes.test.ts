@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Board, makeStep } from "../src/engine/board";
 import { DIFFICULTIES, TECHNIQUE_IDS } from "../src/engine/difficulty";
 import type { Technique } from "../src/engine/difficulty";
-import { ALL_DIGITS, bit, CELLS, columnOf, DIGITS, formatGrid, HOUSES, maskOf, parseGrid, rowOf } from "../src/engine/grid";
+import { ALL_DIGITS, bit, CELLS, columnOf, DIGITS, formatGrid, maskOf, parseGrid, rowOf } from "../src/engine/grid";
 import type { Cell, Digit } from "../src/engine/grid";
 import { FINDERS, nextStep, solveByLogic, techniquesFor } from "../src/engine/logic";
 import type { Clue } from "../src/engine/modes/clues";
@@ -12,16 +12,14 @@ import { DIAGONAL_RULES, KNIGHT_RULES } from "../src/engine/modes/layouts";
 import { TWIST_MODES } from "../src/engine/modes/modes";
 import { rulesFor } from "../src/engine/modes/rulesFor";
 import { searchWithRules } from "../src/engine/modes/search";
-import { CLASSIC, conflictsIn, makeRules } from "../src/engine/rules";
+import { CLASSIC, conflictsIn } from "../src/engine/rules";
 import type { Rules } from "../src/engine/rules";
 import { hasUniqueSolution } from "../src/engine/search";
 import { decorateWithTip, plainLook } from "../src/game/session";
 import { TECHNIQUE_TEXTS } from "../src/ui/guide/content";
-import { GIVENS, isBeside, isConnected, randomFrom, SOLUTION } from "./helpers";
+import { GIVENS, isBeside, isConnected, randomFrom, SOLUTION, withClues, withDigits } from "./helpers";
 
 const EMPTY = CELLS.map(() => 0);
-const withDigits = (digits: Record<Cell, Digit>) => CELLS.map((cell) => digits[cell] ?? 0);
-const withClues = (...clues: Clue[]) => makeRules({ mode: "thermo", houses: HOUSES, clues });
 /** True for two cells that share a side or a corner. */
 const touches = (a: Cell, b: Cell) =>
   a !== b && Math.abs(rowOf(a) - rowOf(b)) < 2 && Math.abs(columnOf(a) - columnOf(b)) < 2;

@@ -3,14 +3,11 @@ import { Board } from "../src/engine/board";
 import { bit, CELLS, digitsIn, has, HOUSES } from "../src/engine/grid";
 import type { Cell, Digit } from "../src/engine/grid";
 import { clueConflicts } from "../src/engine/modes/clues";
-import type { Clue } from "../src/engine/modes/clues";
 import { bendBoxes, DIAGONAL_RULES, jigsawRules, KNIGHT_RULES, WINDOWS_RULES } from "../src/engine/modes/layouts";
-import { boxes, CLASSIC, conflictsIn, digitsSeenBy, makeRules, sight } from "../src/engine/rules";
+import { boxes, CLASSIC, conflictsIn, digitsSeenBy, sight } from "../src/engine/rules";
 import type { Rules } from "../src/engine/rules";
-import { isConnected, PEERS, randomFrom } from "./helpers";
+import { isConnected, PEERS, randomFrom, withClues, withDigits } from "./helpers";
 
-const withDigits = (digits: Record<Cell, Digit>) => CELLS.map((cell) => digits[cell] ?? 0);
-const withClues = (...clues: Clue[]) => makeRules({ mode: "thermo", houses: HOUSES, clues });
 /** The digits still possible in a cell, going by the digits on the board. */
 const possible = (cell: Cell, digits: Record<Cell, Digit>, rules: Rules) =>
   digitsIn(0x1ff & ~digitsSeenBy(cell, withDigits(digits), rules));

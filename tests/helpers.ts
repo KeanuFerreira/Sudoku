@@ -1,6 +1,8 @@
 import type { Puzzle } from "../src/engine/generate";
-import { boxOf, CELLS, columnOf, formatGrid, parseGrid, rowOf } from "../src/engine/grid";
-import type { Cell } from "../src/engine/grid";
+import { boxOf, CELLS, columnOf, formatGrid, HOUSES, parseGrid, rowOf } from "../src/engine/grid";
+import type { Cell, Digit } from "../src/engine/grid";
+import type { Clue } from "../src/engine/modes/clues";
+import { makeRules } from "../src/engine/rules";
 import { findSolutions } from "../src/engine/search";
 
 /** A well-known easy puzzle with one solution. */
@@ -11,6 +13,11 @@ export const samplePuzzle: Puzzle = { id: "sample", givens: GIVENS, solution: SO
 export const puzzleFrom = (givens: string): Puzzle => ({
   id: givens, givens, solution: formatGrid(findSolutions(parseGrid(givens))[0]), difficulty: "easy",
 });
+
+/** A board with just these digits. */
+export const withDigits = (digits: Record<Cell, Digit>) => CELLS.map((cell) => digits[cell] ?? 0);
+/** Classic sudoku with these clues on top. */
+export const withClues = (...clues: Clue[]) => makeRules({ mode: "thermo", houses: HOUSES, clues });
 
 /** The 20 cells that share a row, column or box with each cell. */
 export const PEERS = CELLS.map((a) =>

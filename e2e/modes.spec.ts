@@ -174,9 +174,13 @@ async function expectAccessible(page: Page) {
 
 for (const mode of TWIST_MODES) {
   const { name } = MODE_INFO[mode];
-  test(`the board of ${name} is accessible`, async ({ page }) => {
-    await open(page, "#/play", { game: fillNotes(newGame(generateTwist(mode, "easy", randomFrom(1)))) });
-    await expect(page.getByRole("grid")).toBeVisible();
+  test(`the board of ${name} has its marks and is accessible`, async ({ page }) => {
+    const puzzle = generateTwist(mode, "easy", randomFrom(1));
+    await open(page, "#/play", { game: fillNotes(newGame(puzzle)) });
+    await expect(page.locator(".board")).toHaveAttribute("data-mode", mode);
+    // A thermometer has a bulb and a tube, a cage an outline and a sum.
+    const perClue = { diagonal: 1, windows: 4, jigsaw: 1, knight: 0, even: 1, thermo: 2, dots: 1, cages: 2 }[mode];
+    await expect(page.locator(".marks > *")).toHaveCount(perClue * (puzzle.clues?.length ?? 1));
     await expectAccessible(page);
   });
 }

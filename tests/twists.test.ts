@@ -8,7 +8,9 @@ import { generateTwist } from "../src/engine/modes/generate";
 import { MODES, TWIST_MODES } from "../src/engine/modes/modes";
 import { rulesFor } from "../src/engine/modes/rulesFor";
 import type { Twist } from "../src/engine/modes/rulesFor";
-import { erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn, place, setNote, toSaved, undo } from "../src/game/game";
+import {
+  conflictingCells, erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn, place, setNote, toSaved, undo,
+} from "../src/game/game";
 import type { Game } from "../src/game/game";
 import { DEFAULT_SETTINGS, lookOf, newSession, reduceSession } from "../src/game/session";
 import type { Session, SessionAction } from "../src/game/session";
@@ -201,6 +203,20 @@ describe("the rule of the game", () => {
     const session = play(thermometer, { type: "tap", cell: second }, { type: "press", digit: 1 });
     expect(lookOf(session, settings)[second].isWrong).toBe(true);
     expect(statusOf(session, settings)).toBe("This 1 doesn't fit. Press it again to take it off.");
+  });
+  it("never blames a printed digit", () => {
+    // Without the printed 4, the 5 and the 6 before it would fit.
+    const start = newGame({ ...thermometer, givens: `..4${".".repeat(78)}` });
+    expect(conflictingCells(place(place(start, first, 5, true), second, 6, true))).toEqual([first, second]);
+  });
+});
+
+describe("a tip", () => {
+  it("gives the reasons that the twist adds", () => {
+    const givens = Array.from(samplePuzzle.solution, (digit, cell) => ([7, 12, 56].includes(cell) ? digit : ".")).join("");
+    expect(findTip(newGame({ ...emptyWith({ mode: "knight" }), givens }))).toMatchObject({
+      step: { explanation: expect.stringContaining("Row 3, column 2 is a knight's move from the 1 in row 2, column 4.") },
+    });
   });
 });
 
