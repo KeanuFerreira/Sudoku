@@ -52,7 +52,7 @@ const POSITIONS: Record<Technique, string> = {
   "xy-chain": "2..746583...2154975473986217.48.123.6..93..45.3.4...1....6741584..189372178523964",
 };
 
-/** With only as many clues as each position needs to have one solution, so that the board stays easy to read. */
+/** With few clues, so that the board stays easy to read, but enough for one solution. */
 const TWISTS: Partial<Record<Technique, Twist>> = {
   "shared-view": { mode: "knight" },
   thermometer: {

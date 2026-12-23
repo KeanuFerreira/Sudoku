@@ -340,7 +340,7 @@ function write(session: Session, digit: Digit, cell: Cell, settings: Settings, f
 
 /**
  * Shows what stands in the way instead of silently doing nothing: the same digit in sight, or else a clue. When no
- * cell is empty there is nothing to show, as the status line speaks of the digit that is there.
+ * cell is empty there is nothing to show. For a single cell, the status line speaks of the digit that is there.
  */
 function block(session: Session, digit: Digit, cells: readonly Cell[]): Session {
   const { values } = session.game;

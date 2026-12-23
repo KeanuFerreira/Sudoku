@@ -64,8 +64,9 @@ describe("twist techniques", () => {
     );
   });
   it("uses the notes on a thermometer", () => {
-    const step = stepWith("thermometer", withClues({ kind: "thermo", cells: [0, 10, 20] }), { 0: [4, 6], 10: [2, 5, 7], 20: [8, 9] });
-    expect(step.eliminations).toEqual([{ cell: 10, digit: 2 }]);
+    const thermo = withClues({ kind: "thermo", cells: [0, 10, 20] });
+    const step = stepWith("thermometer", thermo, { 0: [4, 6], 10: [2, 3, 5, 7], 20: [8, 9] });
+    expect(step.eliminations).toEqual([{ cell: 10, digit: 2 }, { cell: 10, digit: 3 }]);
     expect(step.explanation).toBe("Digits rise from the bulb. Row 1, column 1 is at least 4, so row 2, column 2 has to be higher.");
   });
   it("follows a thermometer from the limit that the notes show", () => {
@@ -73,37 +74,51 @@ describe("twist techniques", () => {
     // The 8 goes from the second cell, and with it the 7 from the first. Only the reason for the 8 can be seen.
     expect(stepWith("thermometer", thermo, { 0: [3, 7], 10: [4, 6, 8], 20: [6, 8] }).explanation).toBe(
       "Digits rise from the bulb. Row 3, column 3 is at most 8, so row 2, column 2 has to be lower. " +
-      "The other crossed-out notes don't fit either.",
+      "The other crossed-out note doesn't fit either.",
     );
     expect(stepWith("thermometer", thermo, { 0: [3, 4], 10: [2, 3, 5], 20: [4, 5, 6] }).explanation).toBe(
       "Digits rise from the bulb. Row 1, column 1 is at least 3, so row 2, column 2 has to be higher. " +
       "The other crossed-out notes don't fit either.",
     );
   });
+  it.each<[string, Record<Cell, Digit[]>, string]>([
+    ["all of them, up to the limit", { 0: [4, 6], 10: [2, 4, 5, 7], 20: [8, 9] }, ""],
+    ["all of them, down to the limit", { 0: [1, 2], 10: [3, 5, 6], 20: [5] }, ""],
+    ["not the one at the other end of the cell", { 0: [4], 10: [3, 5, 8], 20: [6, 8] }, "note doesn't"],
+    ["not the one in another cell", { 0: [4], 10: [3, 5], 20: [3, 6] }, "note doesn't"],
+    ["not the two in another cell", { 0: [4], 10: [3, 5], 20: [3, 4, 6] }, "notes don't"],
+  ])("knows which crossed-out notes a limit on a thermometer explains: %s", (_, notes, others) => {
+    const { explanation } = stepWith("thermometer", withClues({ kind: "thermo", cells: [0, 10, 20] }), notes);
+    expect(explanation.split(/(?:higher|lower)\./)[1]).toBe(others && ` The other crossed-out ${others} fit either.`);
+  });
   it("uses the notes beside a dot", () => {
-    const step = stepWith("dot", withClues({ kind: "dot", cells: [0, 1] }), { 0: [2, 6], 1: [3, 8] });
-    expect(step.eliminations).toEqual([{ cell: 0, digit: 6 }, { cell: 1, digit: 8 }]);
-    expect(step.explanation).toBe(
+    const dot = withClues({ kind: "dot", cells: [0, 1] });
+    const reason =
       "The digits beside a dot are one apart. If row 1, column 1 were 6, the cell across the dot would have to be 5 or 7, " +
-      "which it can't be. The other crossed-out notes don't fit either.",
-    );
+      "which it can't be.";
+    const step = stepWith("dot", dot, { 0: [2, 6], 1: [3, 8] });
+    expect(step.eliminations).toEqual([{ cell: 0, digit: 6 }, { cell: 1, digit: 8 }]);
+    expect(step.explanation).toBe(`${reason} The other crossed-out note doesn't fit either.`);
+    expect(stepWith("dot", dot, { 0: [2, 6], 1: [3] }).explanation).toBe(reason);
   });
   it("uses the notes in a cage", () => {
-    const step = stepWith("cage", withClues({ kind: "cage", cells: [0, 1], sum: 10 }), { 0: [1, 4], 1: [6, 8] });
+    const cage = withClues({ kind: "cage", cells: [0, 1], sum: 10 });
+    const reason = "These 2 cells add up to 10 with no repeats. With the notes left, that only works with 4 and 6.";
+    const step = stepWith("cage", cage, { 0: [1, 4], 1: [6, 8] });
     expect(step.eliminations).toEqual([{ cell: 0, digit: 1 }, { cell: 1, digit: 8 }]);
-    expect(step.explanation).toBe(
-      "These 2 cells add up to 10. With the notes left, that only works with 4 and 6. The crossed-out notes don't fit.",
-    );
+    expect(step.explanation).toBe(`${reason} The crossed-out notes don't fit.`);
+    expect(stepWith("cage", cage, { 0: [1, 4], 1: [6] }).explanation).toBe(`${reason} The crossed-out note doesn't fit.`);
   });
   it.each<[string, Cell[], number, Record<Cell, Digit[]>, string]>([
     ["the other cell of two", [0, 1], 8, { 0: [3, 5], 1: [3, 6] },
-      "These 2 cells add up to 8. If row 1, column 1 were 3, the other cell would have to be 5, which it can't be. " +
-      "The other crossed-out notes don't fit either."],
-    ["what is left for the others", [0, 1, 2], 13, { 0: [2, 4], 1: [7, 9], 2: [2, 3] },
-      "These 3 cells add up to 13. If row 1, column 1 were 2, the others would have to add up to 11 without another 2, " +
-      "which they can't. The other crossed-out notes don't fit either."],
+      "These 2 cells add up to 8 with no repeats. If row 1, column 1 were 3, the other cell would have to be 5, " +
+      "which it can't be. The other crossed-out note doesn't fit either."],
+    ["a repeat among the others", [0, 1, 2], 13, { 0: [2, 4], 1: [7, 9], 2: [2, 3] },
+      "These 3 cells add up to 13 with no repeats. If row 1, column 1 were 2, the others would have to add up to 11, " +
+      "which they can't without a repeat. The other crossed-out notes don't fit either."],
     ["one note when there are many ways", [0, 1, 2], 15, { 0: [1, 2, 3, 4, 5], 1: [2, 3, 4, 5], 2: [6, 7, 8] },
-      "These 3 cells add up to 15. If row 1, column 1 were 1, the others would have to add up to 14, which they can't."],
+      "These 3 cells add up to 15 with no repeats. If row 1, column 1 were 1, the others would have to add up to 14, " +
+      "which they can't."],
   ])("explains a crossed-out digit that fits elsewhere in the cage: %s", (_, cells, sum, notes, words) => {
     const step = stepWith("cage", withClues({ kind: "cage", cells, sum }), notes);
     expect(step.explanation).toBe(words);

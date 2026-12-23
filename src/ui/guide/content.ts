@@ -38,7 +38,7 @@ export const TECHNIQUE_TEXTS: Record<Technique, TechniqueText> = {
   claiming: {
     summary: "A line keeps a digit inside one box and clears the rest of the box",
     idea: "This is Pointing Digits the other way around. When all the places left for a digit in a row or column are inside one box, the line claims the digit for those cells. So it can't be anywhere else in the box.",
-    spot: "Look for a digit with only two or three places left in a row or column, and see if they fall in the same box. If they do, the digit can go from the notes in the other six cells of that box.",
+    spot: "Look for a digit with only two or three places left in a row or column, and see if they fall in the same box. If they do, the digit can go from the notes in the other cells of that box.",
   },
   "shared-view": {
     summary: "A cell that sees every place left for a digit",
@@ -105,7 +105,7 @@ export const TECHNIQUE_TEXTS: Record<Technique, TechniqueText> = {
   "two-string-kite": {
     summary: "A row and a column tied together in a box",
     idea: "Follow one digit with only two places left in a row and only two in a column. These are the two strings of the kite, and they are tied together: one end of each is in the same box. The digit fits in that box only once, so at least one of the loose ends must have it. The cell that sees both loose ends (shares a line with each) can't have the digit.",
-    spot: "Take one digit and find a row and a column with exactly two places each. One end of each should be in the same box, but in different cells. Then check the cell where the lines from the two loose ends cross.",
+    spot: "Take one digit and find a row and a column with exactly two places each. One end of each should be in the same box, but in different cells. Then check the cell where the lines from the two loose ends cross. In some game modes, more cells can see both.",
     yellow: "The tied ends",
     green: "The loose ends",
   },
@@ -127,7 +127,7 @@ export const TECHNIQUE_TEXTS: Record<Technique, TechniqueText> = {
   "xyz-wing": {
     summary: "An XY-Wing whose middle cell has a third note",
     idea: "The pivot has three notes, say 1, 2 and 3. One wing has 1 and 3, the other 2 and 3. If the pivot is 1 or 2, one of the wings must be 3, and otherwise the pivot is 3 itself. So one of the three cells is always 3, and a cell that sees all three (shares a row, column or box with each) can't be.",
-    spot: "Look for a cell with three notes. One wing is in its box and the other is outside the box, in its row or column. The notes to remove are in the box, on the line that leads to the outside wing.",
+    spot: "Look for a cell with three notes. In classic sudoku, one wing is in its box and the other is outside the box, in its row or column. The notes to remove are in the box, on the line that leads to the outside wing. In the other game modes, look at every cell that sees the pivot and both wings.",
     yellow: "The pivot",
     green: "The wings",
   },

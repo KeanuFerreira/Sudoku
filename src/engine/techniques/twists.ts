@@ -1,7 +1,7 @@
 import { makeStep } from "../board";
 import type { Board, CellDigit, Finder } from "../board";
 import type { Technique } from "../difficulty";
-import { ALL_DIGITS, bit, cellName, DIGITS, has } from "../grid";
+import { ALL_DIGITS, bit, cellName, DIGITS, digitsIn, has } from "../grid";
 import type { Cell } from "../grid";
 import { cageMixes, highest, lowest, narrow, neighborsOf, sumCell } from "../modes/clues";
 import type { Clue, Options } from "../modes/clues";
@@ -62,9 +62,9 @@ const clueFinder = <Kind extends Clue["kind"]>(kind: Kind, technique: Technique,
 const optionsOf = ({ values, candidates }: Board, { cells }: Clue): Options =>
   Object.fromEntries(cells.map((cell) => [cell, values[cell] ? bit(values[cell]) : candidates[cell]]));
 
-/** Follows the explanation of a single note. */
-const andTheRest = (eliminations: readonly CellDigit[]) =>
-  eliminations.length > 1 ? " The other crossed-out notes don't fit either." : "";
+/** Follows an explanation that leaves out `count` of the crossed-out notes. */
+const andTheRest = (count: number) =>
+  count ? ` The other crossed-out ${count > 1 ? "notes don't" : "note doesn't"} fit either.` : "";
 
 export const thermometer = clueFinder("thermo", "thermometer", ({ cells }, eliminations, _, next) => {
   // One limit leads to the next, so this starts with the one that the notes show: the lowest digits go from the bulb
@@ -72,14 +72,14 @@ export const thermometer = clueFinder("thermo", "thermometer", ({ cells }, elimi
   const tooLow = eliminations.find(({ cell, digit }) => digit < lowest(next[cell]));
   const { cell } = tooLow ?? eliminations[eliminations.length - 1];
   const other = cells[cells.indexOf(cell) + (tooLow ? -1 : 1)];
+  const limit = tooLow ? lowest(next[other]) : highest(next[other]);
+  const isExplained = (out: CellDigit) => out.cell === cell && (tooLow ? out.digit <= limit : out.digit >= limit);
   return {
     nudge: `Follow the thermometer that starts in ${cellName(cells[0])}.`,
     explanation:
-      `Digits rise from the bulb. ${capitalize(cellName(other))} is ` +
-      (tooLow
-        ? `at least ${lowest(next[other])}, so ${cellName(cell)} has to be higher.`
-        : `at most ${highest(next[other])}, so ${cellName(cell)} has to be lower.`) +
-      andTheRest(eliminations),
+      `Digits rise from the bulb. ${capitalize(cellName(other))} is at ${tooLow ? "least" : "most"} ${limit}, ` +
+      `so ${cellName(cell)} has to be ${tooLow ? "higher" : "lower"}.` +
+      andTheRest(eliminations.filter((out) => !isExplained(out)).length),
   };
 });
 
@@ -89,7 +89,7 @@ export const dot = clueFinder("dot", "dot", ({ cells }, eliminations) => {
     nudge: `Look at the dot between ${listOf(cells.map(cellName))}.`,
     explanation:
       `The digits beside a dot are one apart. If ${cellName(cell)} were ${digit}, the cell across the dot ` +
-      `would have to be ${listDigits(neighborsOf(bit(digit)), "or")}, which it can't be.${andTheRest(eliminations)}`,
+      `would have to be ${listDigits(neighborsOf(bit(digit)), "or")}, which it can't be.${andTheRest(eliminations.length - 1)}`,
   };
 });
 
@@ -101,19 +101,22 @@ export const cage = clueFinder("cage", "cage", ({ cells, sum }, eliminations, no
   return {
     nudge: `Look at the cage that starts in ${cellName(sumCell(cells))}.`,
     explanation:
-      `These ${cells.length} cells add up to ${sum}. ` +
+      `These ${cells.length} cells add up to ${sum} with no repeats. ` +
       (puzzling
-        ? whyNotInCage(puzzling, cells, sum, now) + andTheRest(eliminations)
+        ? whyNotInCage(puzzling, cells, sum, now) + andTheRest(eliminations.length - 1)
         : `With the notes left, that only works with ${mixes.map((mix) => listDigits(mix)).sort().join(", or with ")}. ` +
-          "The crossed-out notes don't fit."),
+          `The crossed-out ${eliminations.length > 1 ? "notes don't" : "note doesn't"} fit.`),
   };
 });
 
 function whyNotInCage({ cell, digit }: CellDigit, cells: readonly Cell[], sum: number, now: Options) {
   const others = cells.filter((other) => other !== cell);
   const left = sum - digit;
-  const without = others.some((other) => has(now[other], digit)) ? ` without another ${digit}` : "";
   return `If ${cellName(cell)} were ${digit}, ` + (others.length === 1
     ? `the other cell would have to be ${left}, which it can't be.`
-    : `the others would have to add up to ${left}${without}, which they can't.`);
+    : `the others would have to add up to ${left}, which they can't${canAddUp(others, left, now) ? " without a repeat" : ""}.`);
 }
+
+/** Whether the notes of these cells lead to this sum in any way, even one that repeats a digit. */
+const canAddUp = ([cell, ...others]: readonly Cell[], sum: number, now: Options): boolean =>
+  cell === undefined ? sum === 0 : digitsIn(now[cell]).some((digit) => canAddUp(others, sum - digit, now));
