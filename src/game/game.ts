@@ -1,8 +1,10 @@
 import { DIFFICULTIES } from "../engine/difficulty";
 import type { Difficulty } from "../engine/difficulty";
 import type { Puzzle } from "../engine/generate";
-import { ALL_DIGITS, bit, CELLS, conflictsIn, digitsSeenBy, has, parseGrid, PEERS } from "../engine/grid";
+import { ALL_DIGITS, bit, CELLS, has, parseGrid } from "../engine/grid";
 import type { Cell, Digit, Mask, Values } from "../engine/grid";
+import { CLASSIC, conflictsIn, digitsSeenBy } from "../engine/rules";
+import type { Rules } from "../engine/rules";
 
 /** What one move did to one cell, so it can be undone and redone. Saved after every move, so it is kept short. */
 type CellChange = readonly [cell: Cell, oldValue: number, oldNotes: Mask, newValue: number, newNotes: Mask];
@@ -46,6 +48,9 @@ export function newGame(puzzle: Puzzle): Game {
 
 // Reading
 
+/** The layout the game is played on. Everything that depends on it asks here. */
+export const rulesOf = (_: { puzzle: Puzzle }): Rules => CLASSIC;
+
 export const difficultyOf = (game: Game): Difficulty => game.puzzle.difficulty;
 export const isGiven = (game: Game, cell: Cell) => game.givens[cell] !== 0;
 /** Notes showing in a cell: none while it holds a digit. */
@@ -54,7 +59,7 @@ export const isSolved = (game: Game) => game.values.every((value, cell) => value
 export const isFull = (game: Game) => !game.values.includes(0);
 export const wrongCells = (game: Game) =>
   CELLS.filter((cell) => game.values[cell] && game.values[cell] !== game.solution[cell]);
-export const conflictingCells = (game: Game) => conflictsIn(game.values).filter((cell) => !isGiven(game, cell));
+export const conflictingCells = (game: Game) => conflictsIn(game.values, rulesOf(game)).filter((cell) => !isGiven(game, cell));
 /** Share of the player's cells that are filled, 0...1. */
 export function progress(game: Game) {
   const toFill = game.givens.filter((value) => !value).length;
@@ -63,7 +68,7 @@ export function progress(game: Game) {
 }
 /** The empty cells among `cells` where a note for the digit makes sense: no digit in sight rules it out. */
 export const notableCells = (game: Game, digit: Digit, cells: readonly Cell[]) =>
-  cells.filter((cell) => !game.values[cell] && !has(digitsSeenBy(cell, game.values), digit));
+  cells.filter((cell) => !game.values[cell] && !has(digitsSeenBy(cell, game.values, rulesOf(game)), digit));
 
 // Changing
 
@@ -73,7 +78,7 @@ export function place(game: Game, cell: Cell, digit: Digit, cleanNotes: boolean)
   const next = change(game, (values, notes) => {
     values[cell] = digit;
     if (game.values[cell]) returnNotes(game, cell, values, notes);
-    if (cleanNotes) for (const peer of PEERS[cell]) notes[peer] &= ~bit(digit);
+    if (cleanNotes) for (const peer of rulesOf(game).peers[cell]) notes[peer] &= ~bit(digit);
   });
   return digit === game.solution[cell] ? next : { ...next, mistakes: next.mistakes + 1 };
 }
@@ -112,7 +117,7 @@ export function erase(game: Game, cells: readonly Cell[], ignored: readonly Cell
   return change(game, (values, notes) => {
     for (const cell of filled) values[cell] = 0;
     const counted = without(values, ignored);
-    for (const cell of filled) notes[cell] &= ~digitsSeenBy(cell, counted);
+    for (const cell of filled) notes[cell] &= ~digitsSeenBy(cell, counted, rulesOf(game));
     for (const cell of filled) returnNotes(game, cell, counted, notes);
     if (!filled.length) for (const cell of editable) notes[cell] = 0;
   });
@@ -128,7 +133,7 @@ function returnNotes(game: Game, cell: Cell, values: Values, notes: number[]) {
     const wasCleaned = has(oldNotes, digit) && !has(newNotes, digit);
     // Notes that have been cleared by hand since then stay cleared.
     const isCleared = newNotes !== 0 && notes[peer] === 0;
-    if (wasCleaned && !isCleared && !has(digitsSeenBy(peer, values), digit)) notes[peer] |= bit(digit);
+    if (wasCleaned && !isCleared && !has(digitsSeenBy(peer, values, rulesOf(game)), digit)) notes[peer] |= bit(digit);
   }
 }
 
@@ -136,7 +141,7 @@ function returnNotes(game: Game, cell: Cell, values: Values, notes: number[]) {
 export const fillNotes = (game: Game, ignored: readonly Cell[] = []) =>
   change(game, (values, notes) => {
     const counted = without(values, ignored);
-    for (const cell of CELLS) if (!values[cell]) notes[cell] = ALL_DIGITS & ~digitsSeenBy(cell, counted);
+    for (const cell of CELLS) if (!values[cell]) notes[cell] = ALL_DIGITS & ~digitsSeenBy(cell, counted, rulesOf(game));
   });
 
 const without = (values: Values, cells: readonly Cell[]): Values =>
@@ -214,7 +219,7 @@ export function isPuzzle(value: unknown): value is Puzzle {
     DIFFICULTIES.some((known) => known === difficulty) &&
     typeof givens === "string" && /^[1-9.]{81}$/.test(givens) &&
     typeof solution === "string" && /^[1-9]{81}$/.test(solution) &&
-    !conflictsIn(parseGrid(solution)).length &&
+    !conflictsIn(parseGrid(solution), rulesOf({ puzzle: value as unknown as Puzzle })).length &&
     Array.from(givens).every((given, cell) => given === "." || given === solution[cell])
   );
 }

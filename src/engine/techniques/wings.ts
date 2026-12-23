@@ -1,6 +1,6 @@
 import { makeStep } from "../board";
 import type { Board, CellDigit, Finder } from "../board";
-import { bit, CELLS, cellName, digitsIn, houseName, PEERS, sees, sizeOf } from "../grid";
+import { bit, CELLS, cellName, digitsIn, sizeOf } from "../grid";
 import type { Cell, Digit } from "../grid";
 import { notesOf, notesSeeing, twoSpots } from "./patterns";
 import { listDigits } from "./words";
@@ -19,7 +19,7 @@ function findWing(board: Board, pivotSize: 2 | 3): Wing | null {
   for (const pivot of CELLS) {
     const notes = candidates[pivot];
     if (sizeOf(notes) !== pivotSize) continue;
-    const peers = PEERS[pivot];
+    const peers = board.peers[pivot];
     for (let i = 0; i < peers.length; i++) {
       const a = candidates[peers[i]];
       if (sizeOf(a) !== 2 || !(a & notes)) continue;
@@ -27,7 +27,7 @@ function findWing(board: Board, pivotSize: 2 | 3): Wing | null {
         const b = candidates[peers[j]];
         if (sizeOf(b) !== 2 || (pivotSize === 2 ? a ^ b : a | b) !== notes) continue;
         // Three cells that all see each other are a Naked Triple.
-        if (sees(peers[i], peers[j])) continue;
+        if (board.sees(peers[i], peers[j])) continue;
         const pincers: [Cell, Cell] = [peers[i], peers[j]];
         const [digit] = digitsIn(a & b);
         const eliminations = notesSeeing(board, digit, pivotSize === 2 ? pincers : [pivot, ...pincers]);
@@ -82,7 +82,7 @@ export const wWing: Finder = (board) => {
     const notes = candidates[first];
     if (sizeOf(notes) !== 2) continue;
     for (let second = first + 1; second < 81; second++) {
-      if (candidates[second] !== notes || sees(first, second)) continue;
+      if (candidates[second] !== notes || board.sees(first, second)) continue;
       const [x, y] = digitsIn(notes);
       const step = wWingWith(board, [first, second], x, y) ?? wWingWith(board, [first, second], y, x);
       if (step) return step;
@@ -95,11 +95,12 @@ export const wWing: Finder = (board) => {
 function wWingWith(board: Board, ends: [Cell, Cell], linked: Digit, digit: Digit) {
   const eliminations = notesSeeing(board, digit, ends);
   if (!eliminations.length) return null;
-  for (let house = 0; house < 27; house++) {
+  for (let house = 0; house < board.houses.length; house++) {
     const spots = twoSpots(board, linked, house);
     if (!spots) continue;
     const isLink =
-      (sees(spots[0], ends[0]) && sees(spots[1], ends[1])) || (sees(spots[0], ends[1]) && sees(spots[1], ends[0]));
+      (board.sees(spots[0], ends[0]) && board.sees(spots[1], ends[1])) ||
+      (board.sees(spots[0], ends[1]) && board.sees(spots[1], ends[0]));
     if (!isLink) continue;
     return makeStep({
       technique: "w-wing",
@@ -112,7 +113,7 @@ function wWingWith(board: Board, ends: [Cell, Cell], linked: Digit, digit: Digit
         `What links them?`,
       explanation:
         `Both green cells are either ${linked} or ${digit}. If both were ${linked}, the two yellow ${linked}s would be ` +
-        `ruled out and ${houseName(house)} would have no spot left for ${linked}. ` +
+        `ruled out and ${board.houseName(house)} would have no spot left for ${linked}. ` +
         `So at least one green ${digit} is right, and any cell that sees both can't be ${digit}.`,
     });
   }

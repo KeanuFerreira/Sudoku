@@ -7,14 +7,7 @@ import { solveByLogic } from "../src/engine/logic";
 import { findSolutions } from "../src/engine/search";
 import { isSolved, newGame } from "../src/game/game";
 import { applyTip, findTip } from "../src/game/tips";
-
-/** The same numbers for the same seed every time (mulberry32). */
-const randomFrom = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-};
+import { randomFrom } from "./helpers";
 
 const GIVENS: Record<Difficulty, [number, number]> = {
   easy: [36, 44], medium: [30, 36], hard: [26, 30], expert: [24, 28], master: [23, 28],

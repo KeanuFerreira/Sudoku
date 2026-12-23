@@ -1,6 +1,6 @@
 import { makeStep } from "../board";
 import type { Board, CellDigit, Finder } from "../board";
-import { bit, CELLS, cellName, digitsIn, sees, sizeOf } from "../grid";
+import { bit, CELLS, cellName, digitsIn, sizeOf } from "../grid";
 import type { Cell, Digit, Mask } from "../grid";
 import { notesOf, notesSeeing } from "./patterns";
 
@@ -35,7 +35,7 @@ function shortestChain(board: Board, pairs: readonly Cell[], start: Cell, digit:
     if (link.length >= maxLength) return null;
     for (const cell of pairs) {
       const notes = board.candidates[cell];
-      if (!(notes & link.forced) || !sees(link.cell, cell)) continue;
+      if (!(notes & link.forced) || !board.sees(link.cell, cell)) continue;
       const forced = notes & ~link.forced;
       const state = cell * 512 + forced;
       if (reached.has(state) || isInChain(link, cell)) continue;

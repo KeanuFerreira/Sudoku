@@ -3,6 +3,8 @@ import type { Finder, Step } from "./board";
 import { DIFFICULTIES, isHarder, TECHNIQUE_IDS, TECHNIQUES } from "./difficulty";
 import type { Difficulty, Technique } from "./difficulty";
 import type { Values } from "./grid";
+import { CLASSIC } from "./rules";
+import type { Rules } from "./rules";
 import { xyChain } from "./techniques/chains";
 import { jellyfish, swordfish, xWing } from "./techniques/fish";
 import { claiming, pointing } from "./techniques/locked";
@@ -38,10 +40,14 @@ export const FINDERS: Record<Technique, Finder> = {
   "xy-chain": xyChain,
 };
 
+/** These argue that the digits of a rectangle, or of the whole board, could trade places. Extra rules can forbid that. */
+const CLASSIC_ONLY: readonly Technique[] = ["unique-rectangle", "bug-plus-one"];
+
 /** The easiest step available, or null when no known technique (up to `limit`) applies. */
 export function nextStep(board: Board, limit: Difficulty = "master"): Step | null {
   for (const technique of TECHNIQUE_IDS) {
     if (isHarder(TECHNIQUES[technique].difficulty, limit)) return null;
+    if (board.rules !== CLASSIC && CLASSIC_ONLY.includes(technique)) continue;
     const step = FINDERS[technique](board);
     if (step) return step;
   }
@@ -56,8 +62,8 @@ export interface Path {
 }
 
 /** Solves the way a person does, as far as the techniques up to `limit` allow. */
-export function solveByLogic(values: Values, limit: Difficulty = "master"): Path {
-  const board = Board.from(values);
+export function solveByLogic(values: Values, limit: Difficulty = "master", rules: Rules = CLASSIC): Path {
+  const board = Board.from(values, undefined, rules);
   const steps: Step[] = [];
   let hardest = 0;
   while (!board.isFull) {

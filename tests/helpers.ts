@@ -10,3 +10,11 @@ export const samplePuzzle: Puzzle = { id: "sample", givens: GIVENS, solution: SO
 export const puzzleFrom = (givens: string): Puzzle => ({
   id: givens, givens, solution: formatGrid(findSolutions(parseGrid(givens))[0]), difficulty: "easy",
 });
+
+/** The same numbers for the same seed every time (mulberry32). */
+export const randomFrom = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+};

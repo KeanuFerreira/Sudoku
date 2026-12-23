@@ -1,8 +1,8 @@
 import { makeStep } from "../board";
 import type { Board, CellDigit, Finder } from "../board";
-import { ALL_DIGITS, bit, digitsIn, DIGITS, HOUSES, houseName, sizeOf } from "../grid";
+import { ALL_DIGITS, bit, digitsIn, DIGITS, sizeOf } from "../grid";
 import type { Cell, Digit, House, Mask } from "../grid";
-import { BOXES_FIRST } from "./singles";
+import { boxesFirst } from "../rules";
 import { allOf, listDigits, numberWord } from "./words";
 import type { Size } from "./words";
 
@@ -48,7 +48,7 @@ function hasSmallerGroup(options: readonly number[], members: number) {
 export function spotsFor(board: Board, digit: Digit, house: House): number {
   const mask = bit(digit);
   let spots = 0;
-  for (let i = 0; i < 9; i++) if (board.candidates[HOUSES[house][i]] & mask) spots |= 1 << i;
+  for (let i = 0; i < 9; i++) if (board.candidates[board.houses[house][i]] & mask) spots |= 1 << i;
   return spots;
 }
 
@@ -57,13 +57,13 @@ export const candidatesIn = (board: Board, cells: readonly Cell[], digits: Mask)
   cells.flatMap((cell) => digitsIn(board.candidates[cell] & digits).map((digit) => ({ cell, digit })));
 
 const naked = (technique: "naked-pair" | "naked-triple" | "naked-quad", size: Size): Finder => (board) => {
-  for (const house of BOXES_FIRST) {
-    const cells = HOUSES[house];
+  for (const house of boxesFirst(board.rules)) {
+    const cells = board.houses[house];
     const group = findGroup(cells.map((cell) => board.candidates[cell]), size);
     if (!group) continue;
 
     const inGroup = (_: Cell, i: number) => (group.members & (1 << i)) !== 0;
-    const place = houseName(house);
+    const place = board.houseName(house);
     return makeStep({
       technique,
       key: candidatesIn(board, cells.filter(inGroup), ALL_DIGITS),
@@ -79,13 +79,13 @@ const naked = (technique: "naked-pair" | "naked-triple" | "naked-quad", size: Si
 };
 
 const hidden = (technique: "hidden-pair" | "hidden-triple" | "hidden-quad", size: Size): Finder => (board) => {
-  for (const house of BOXES_FIRST) {
+  for (const house of boxesFirst(board.rules)) {
     const group = findGroup(DIGITS.map((digit) => spotsFor(board, digit, house)), size);
     if (!group) continue;
 
     const digits: Mask = group.members;
-    const cells = HOUSES[house].filter((_, i) => group.taken & (1 << i));
-    const place = houseName(house);
+    const cells = board.houses[house].filter((_, i) => group.taken & (1 << i));
+    const place = board.houseName(house);
     return makeStep({
       technique,
       key: candidatesIn(board, cells, digits),

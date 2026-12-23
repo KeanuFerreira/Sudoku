@@ -1,5 +1,6 @@
-import { bit, cellAt, CELLS, columnOf, DIGITS, has, HOUSES, maskOf, PEERS, rowOf, sees } from "../engine/grid";
+import { bit, cellAt, CELLS, columnOf, DIGITS, has, maskOf, rowOf } from "../engine/grid";
 import type { Cell, Digit, Mask } from "../engine/grid";
+import { CLASSIC } from "../engine/rules";
 import * as games from "./game";
 import type { Game } from "./game";
 import { applyTip, findTip } from "./tips";
@@ -288,7 +289,8 @@ function write(session: Session, digit: Digit, cell: Cell, settings: Settings, f
 /** Shows which digits stand in the way instead of silently doing nothing. */
 function block(session: Session, digit: Digit, cells: readonly Cell[]): Session {
   const { values } = session.game;
-  const inSight = cells.filter((cell) => !values[cell]).flatMap((cell) => PEERS[cell].filter((p) => values[p] === digit));
+  const { peers } = games.rulesOf(session.game);
+  const inSight = cells.filter((cell) => !values[cell]).flatMap((cell) => peers[cell].filter((p) => values[p] === digit));
   return report({ ...session, blockers: [...new Set(inSight)] }, "blocked");
 }
 
@@ -387,12 +389,13 @@ export function digitsLeft(game: Game, digit: Digit, settings: Settings) {
 /** The look of all 81 cells. */
 export function lookOf(session: Session, settings: Settings): CellLook[] {
   const { game, selection, blockers, tip } = session;
+  const rules = games.rulesOf(game);
   const marked = new Set(markedCells(game, settings));
   const looks = CELLS.map((cell): CellLook => ({
     ...plainLook(game.values[cell], games.isGiven(game, cell), games.notesIn(game, cell)),
     isWrong: marked.has(cell),
   }));
-  if (tip) return decorateWithTip(looks, tip);
+  if (tip) return decorateWithTip(looks, tip, rules);
 
   const focus = focusedDigit(session);
   for (const cell of CELLS) {
@@ -401,14 +404,14 @@ export function lookOf(session: Session, settings: Settings): CellLook[] {
     if (blockers.includes(cell)) look.background = "blocker";
     else if (selection.includes(cell)) look.background = "selected";
     else if (focus && look.digit === focus) look.background = "same";
-    else if (settings.highlightPeers && selection.length === 1 && sees(selection[0], cell)) look.background = "peer";
+    else if (settings.highlightPeers && selection.length === 1 && rules.peers[selection[0]].includes(cell)) look.background = "peer";
   }
   return looks;
 }
 
 /** Adds a tip's colors to the looks, in place. Also used by the guide to draw its examples. */
-export function decorateWithTip(looks: CellLook[], { tip, stage }: ShownTip): CellLook[] {
-  const area = tip.kind === "step" ? tip.step.houses.flatMap((house) => HOUSES[house]) : [];
+export function decorateWithTip(looks: CellLook[], { tip, stage }: ShownTip, rules = CLASSIC): CellLook[] {
+  const area = tip.kind === "step" ? tip.step.houses.flatMap((house) => rules.houses[house]) : [];
   for (const cell of area) looks[cell].background = "tip-area";
   if (stage === "nudge") return looks;
 

@@ -1,6 +1,6 @@
 import { makeStep } from "../board";
 import type { Finder } from "../board";
-import { bit, digitsIn, DIGITS, HOUSES } from "../grid";
+import { bit, digitsIn, DIGITS } from "../grid";
 import type { House } from "../grid";
 import { candidatesIn, findGroup, spotsFor } from "./subsets";
 import { allOf, listDigits } from "./words";
@@ -27,11 +27,11 @@ const fish = (technique: "x-wing" | "swordfish" | "jellyfish", size: Size): Find
       const lineNames = `${base.name}s ${listDigits(lines)}`;
       const houses = housesOf(base.first, lines);
       const crossingCells = housesOf(cover.first, crossings).flatMap((house) =>
-        HOUSES[house].filter((_, i) => !(lines & (1 << i))),
+        board.houses[house].filter((_, i) => !(lines & (1 << i))),
       );
       return makeStep({
         technique,
-        key: candidatesIn(board, houses.flatMap((house) => HOUSES[house]), bit(digit)),
+        key: candidatesIn(board, houses.flatMap((house) => board.houses[house]), bit(digit)),
         eliminations: candidatesIn(board, crossingCells, bit(digit)),
         houses,
         nudge: `Look at where ${digit} can go in ${lineNames}.`,

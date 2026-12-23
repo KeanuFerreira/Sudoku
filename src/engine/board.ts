@@ -1,6 +1,8 @@
 import type { Technique } from "./difficulty";
-import { ALL_DIGITS, bit, CELLS, digitsSeenBy, has, HOUSES, PEERS } from "./grid";
+import { ALL_DIGITS, bit, CELLS, has } from "./grid";
 import type { Cell, Digit, House, Mask, Values } from "./grid";
+import { boxes, CLASSIC, digitsSeenBy, sight } from "./rules";
+import type { Rules } from "./rules";
 
 /** A digit in a particular cell: a placement, a note or a candidate. */
 export interface CellDigit {
@@ -29,31 +31,51 @@ export interface Step {
 
 /** Digits on the board plus the digits still possible in each empty cell. Techniques read this and return a `Step`. */
 export class Board {
+  readonly houses: Rules["houses"];
+  readonly peers: Rules["peers"];
+  readonly houseName: Rules["houseName"];
+  private readonly sight: readonly Uint8Array[];
+
   private constructor(
     readonly values: number[],
     /** 81 digit sets; 0 for cells that hold a digit. */
     readonly candidates: Mask[],
-  ) {}
+    readonly rules: Rules,
+  ) {
+    ({ houses: this.houses, peers: this.peers, houseName: this.houseName } = rules);
+    this.sight = sight(rules);
+  }
 
   /**
    * Starts with every digit the rules allow in each empty cell.
    * `limits` can narrow the cells further; digits the rules forbid are dropped either way.
    */
-  static from(values: Values, limits?: readonly Mask[]): Board {
+  static from(values: Values, limits?: readonly Mask[], rules: Rules = CLASSIC): Board {
     return new Board(
       [...values],
       CELLS.map((cell) =>
-        values[cell] ? 0 : ALL_DIGITS & ~digitsSeenBy(cell, values) & (limits ? limits[cell] : ALL_DIGITS),
+        values[cell] ? 0 : ALL_DIGITS & ~digitsSeenBy(cell, values, rules) & (limits ? limits[cell] : ALL_DIGITS),
       ),
+      rules,
     );
   }
 
   clone(): Board {
-    return new Board([...this.values], [...this.candidates]);
+    return new Board([...this.values], [...this.candidates], this.rules);
   }
 
   get isFull() {
     return !this.values.includes(0);
+  }
+
+  /** True when two cells can't hold the same digit. */
+  sees(a: Cell, b: Cell) {
+    return this.sight[a][b] === 1;
+  }
+
+  /** The box a cell is in. */
+  boxOf(cell: Cell): House {
+    return boxes(this.rules)[cell];
   }
 
   allows(cell: Cell, digit: Digit) {
@@ -63,14 +85,14 @@ export class Board {
   /** Empty cells of a house that could hold the digit, in house order. */
   cellsFor(digit: Digit, house: House): Cell[] {
     const mask = bit(digit);
-    return HOUSES[house].filter((cell) => this.candidates[cell] & mask);
+    return this.houses[house].filter((cell) => this.candidates[cell] & mask);
   }
 
   place(cell: Cell, digit: Digit) {
     this.values[cell] = digit;
     this.candidates[cell] = 0;
     const keep = ~bit(digit);
-    for (const peer of PEERS[cell]) this.candidates[peer] &= keep;
+    for (const peer of this.peers[cell]) this.candidates[peer] &= keep;
   }
 
   eliminate(cell: Cell, digit: Digit) {

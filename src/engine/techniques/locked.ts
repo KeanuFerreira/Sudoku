@@ -1,10 +1,12 @@
 import { makeStep } from "../board";
 import type { Finder } from "../board";
-import { bit, digitsIn, HOUSES, houseName } from "../grid";
+import { bit, digitsIn } from "../grid";
 import type { Cell, House, Mask } from "../grid";
+import { perRules } from "../rules";
+import type { Rules } from "../rules";
 import { candidatesIn } from "./subsets";
 
-/** Two houses that share three cells. A digit confined to those cells in `home` is ruled out in the rest of `away`. */
+/** Two houses that share some cells. A digit confined to those cells in `home` is ruled out in the rest of `away`. */
 interface Overlap {
   home: House;
   away: House;
@@ -16,32 +18,37 @@ interface Overlap {
 const LINES: House[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 const BOXES: House[] = [18, 19, 20, 21, 22, 23, 24, 25, 26];
 
-const overlapsOf = (homes: House[], aways: House[]): Overlap[] =>
+const overlapsOf = ({ houses }: Rules, homes: House[], aways: House[]): Overlap[] =>
   homes
     .flatMap((home) => aways.map((away) => {
-      const isShared = (cell: Cell) => HOUSES[home].includes(cell) && HOUSES[away].includes(cell);
+      const isShared = (cell: Cell) => houses[home].includes(cell) && houses[away].includes(cell);
       return {
         home,
         away,
-        shared: HOUSES[home].filter(isShared),
-        restOfHome: HOUSES[home].filter((cell) => !isShared(cell)),
-        restOfAway: HOUSES[away].filter((cell) => !isShared(cell)),
+        shared: houses[home].filter(isShared),
+        restOfHome: houses[home].filter((cell) => !isShared(cell)),
+        restOfAway: houses[away].filter((cell) => !isShared(cell)),
       };
     }))
-    .filter(({ shared }) => shared.length);
+    .filter(({ shared }) => shared.length > 1);
 
-const locked = (technique: "pointing" | "claiming", overlaps: readonly Overlap[]): Finder => (board) => {
-  const { candidates } = board;
+const locked = (technique: "pointing" | "claiming", overlapsIn: (rules: Rules) => readonly Overlap[]): Finder => (board) => {
+  const { candidates, houseName } = board;
   const unionOf = (cells: Cell[]) => {
     let union: Mask = 0;
     for (const cell of cells) union |= candidates[cell];
     return union;
   };
 
-  for (const { home, away, shared, restOfHome, restOfAway } of overlaps) {
-    const [a, b, c] = [candidates[shared[0]], candidates[shared[1]], candidates[shared[2]]];
+  for (const { home, away, shared, restOfHome, restOfAway } of overlapsIn(board.rules)) {
+    let once: Mask = 0;
+    let twice: Mask = 0;
+    for (const cell of shared) {
+      twice |= once & candidates[cell];
+      once |= candidates[cell];
+    }
     // A digit with a single spot is a hidden single, so at least two of the cells must have it.
-    const digits = ((a & b) | (a & c) | (b & c)) & ~unionOf(restOfHome) & unionOf(restOfAway);
+    const digits = twice && twice & ~unionOf(restOfHome) & unionOf(restOfAway);
     if (!digits) continue;
 
     const [digit] = digitsIn(digits);
@@ -60,5 +67,5 @@ const locked = (technique: "pointing" | "claiming", overlaps: readonly Overlap[]
   return null;
 };
 
-export const pointing = locked("pointing", overlapsOf(BOXES, LINES));
-export const claiming = locked("claiming", overlapsOf(LINES, BOXES));
+export const pointing = locked("pointing", perRules((rules) => overlapsOf(rules, BOXES, LINES)));
+export const claiming = locked("claiming", perRules((rules) => overlapsOf(rules, LINES, BOXES)));

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { ALL_DIGITS, bit, CELLS, cellAt, digitsSeenBy, has } from "../src/engine/grid";
+import { ALL_DIGITS, bit, CELLS, cellAt, has } from "../src/engine/grid";
+import { CLASSIC, digitsSeenBy } from "../src/engine/rules";
 import type { Mask } from "../src/engine/grid";
 import { solveByLogic } from "../src/engine/logic";
 import { hasUniqueSolution } from "../src/engine/search";
@@ -101,7 +102,7 @@ describe("finding a tip", () => {
 
   test("notes that leave out the right digit are ignored", () => {
     for (const game of stuck) {
-      const misled = withNotes(game, (cell) => ALL_DIGITS & ~digitsSeenBy(cell, game.values) & ~bit(game.solution[cell]));
+      const misled = withNotes(game, (cell) => ALL_DIGITS & ~digitsSeenBy(cell, game.values, CLASSIC) & ~bit(game.solution[cell]));
       expect(findTip(misled)).toEqual(findTip(game));
     }
   });
@@ -135,7 +136,7 @@ describe("ruling notes out", () => {
     for (const { game, step } of cases) {
       const [first, ...rest] = step.eliminations;
       const partly = withNotes(fillNotes(game), (cell) =>
-        ALL_DIGITS & ~digitsSeenBy(cell, game.values) & ~(cell === first.cell ? bit(first.digit) : 0));
+        ALL_DIGITS & ~digitsSeenBy(cell, game.values, CLASSIC) & ~(cell === first.cell ? bit(first.digit) : 0));
       const tip = findTip(partly)!;
       if (rest.length) expect(tip).toMatchObject({ kind: "step", step: { technique: step.technique, eliminations: rest } });
       else expect(tip).not.toMatchObject({ kind: "step", step: { eliminations: [first] } });

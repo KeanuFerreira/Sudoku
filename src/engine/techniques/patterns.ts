@@ -1,7 +1,7 @@
 import { makeStep } from "../board";
 import type { Board, CellDigit, Finder, Step } from "../board";
 import type { Technique } from "../difficulty";
-import { bit, boxHouse, columnHouse, DIGITS, houseName, HOUSES, PEERS, rowHouse, sees } from "../grid";
+import { bit, columnHouse, DIGITS, rowHouse } from "../grid";
 import type { Cell, Digit, House } from "../grid";
 
 /** The two cells left for a digit in a house, or null when there are more or fewer. */
@@ -9,7 +9,7 @@ export function twoSpots(board: Board, digit: Digit, house: House): [Cell, Cell]
   const mask = bit(digit);
   let first = -1;
   let second = -1;
-  for (const cell of HOUSES[house]) {
+  for (const cell of board.houses[house]) {
     if (!(board.candidates[cell] & mask)) continue;
     if (second >= 0) return null;
     if (first < 0) first = cell;
@@ -21,19 +21,19 @@ export function twoSpots(board: Board, digit: Digit, house: House): [Cell, Cell]
 /** Every candidate of the digit that sees all the given cells. */
 export function notesSeeing(board: Board, digit: Digit, cells: readonly Cell[]): CellDigit[] {
   const found: CellDigit[] = [];
-  for (const cell of PEERS[cells[0]]) {
-    if (board.allows(cell, digit) && cells.every((other) => sees(cell, other))) found.push({ cell, digit });
+  for (const cell of board.peers[cells[0]]) {
+    if (board.allows(cell, digit) && cells.every((other) => board.sees(cell, other))) found.push({ cell, digit });
   }
   return found;
 }
 
 export const notesOf = (digit: Digit, cells: readonly Cell[]): CellDigit[] => cells.map((cell) => ({ cell, digit }));
 
-const ROWS_AND_COLUMNS = HOUSES.slice(0, 18).map((_, house) => house);
+const ROWS_AND_COLUMNS: readonly House[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 
 type Pair = readonly [Cell, Cell];
 /** The house that joins the near ends of two pairs, or null when the pattern does not fit. */
-type JointFinder = (near: Pair, far: Pair) => House | null;
+type JointFinder = (near: Pair, far: Pair, board: Board) => House | null;
 
 export const skyscraper: Finder = (board) => {
   for (const digit of DIGITS) {
@@ -68,10 +68,10 @@ const sharedLine = (houseOf: (cell: Cell) => House): JointFinder => (near, far) 
 const sharedColumn = sharedLine(columnHouse);
 const sharedRow = sharedLine(rowHouse);
 
-const sharedBox: JointFinder = (near, far) => {
-  const box = boxHouse(near[0]);
-  const isJoined = near[0] !== near[1] && boxHouse(near[1]) === box;
-  return isJoined && far.every((cell) => boxHouse(cell) !== box) ? box : null;
+const sharedBox: JointFinder = (near, far, board) => {
+  const box = board.boxOf(near[0]);
+  const isJoined = near[0] !== near[1] && board.boxOf(near[1]) === box;
+  return isJoined && far.every((cell) => board.boxOf(cell) !== box) ? box : null;
 };
 
 /** Two houses with two spots each. The near ends can't both hold the digit, so one of the far ends does. */
@@ -85,12 +85,12 @@ function joinedPairs(
     for (const j of [0, 1]) {
       const far: Pair = [one[1 - i], two[1 - j]];
       const near: Pair = [one[i], two[j]];
-      const joint = jointOf(near, far);
+      const joint = jointOf(near, far, board);
       // A near end that sees the other far end only happens when one pair fits in a box: Claiming Digits.
-      if (joint === null || sees(near[0], far[1]) || sees(near[1], far[0])) continue;
+      if (joint === null || board.sees(near[0], far[1]) || board.sees(near[1], far[0])) continue;
       const eliminations = notesSeeing(board, digit, far);
       if (!eliminations.length) continue;
-      const [a, b] = houses.map(houseName);
+      const [a, b] = houses.map(board.houseName);
       return makeStep({
         technique,
         eliminations,
@@ -99,7 +99,7 @@ function joinedPairs(
         houses,
         nudge: `Compare where ${digit} can go in ${a} and in ${b}.`,
         explanation:
-          `${digit} has just two spots in ${a} and two in ${b}. The yellow ${digit}s share ${houseName(joint)}, ` +
+          `${digit} has just two spots in ${a} and two in ${b}. The yellow ${digit}s share ${board.houseName(joint)}, ` +
           `so they can't both be right, and at least one green ${digit} must be. ` +
           `Any cell that sees both green ${digit}s can't be ${digit}.`,
       });
@@ -112,7 +112,7 @@ export const simpleColoring: Finder = (board) => {
   for (const digit of DIGITS) {
     for (const [yellow, green] of colorGroups(board, digit)) {
       const step =
-        clashingColor(digit, yellow, green) ?? clashingColor(digit, green, yellow) ??
+        clashingColor(board, digit, yellow, green) ?? clashingColor(board, digit, green, yellow) ??
         seesBothColors(board, digit, yellow, green);
       if (step) return step;
     }
@@ -126,7 +126,7 @@ export const simpleColoring: Finder = (board) => {
  */
 function colorGroups(board: Board, digit: Digit): [Cell[], Cell[]][] {
   const links = new Map<Cell, Cell[]>();
-  for (let house = 0; house < 27; house++) {
+  for (let house = 0; house < board.houses.length; house++) {
     const spots = twoSpots(board, digit, house);
     if (!spots) continue;
     for (const i of [0, 1]) links.set(spots[i], [...(links.get(spots[i]) ?? []), spots[1 - i]]);
@@ -154,8 +154,8 @@ const eitherColor = (digit: Digit) =>
   `Each yellow ${digit} is linked to a green one by a row, column or box where ${digit} has just those two spots. ` +
   `So either every yellow ${digit} is right, or every green one is. `;
 
-function clashingColor(digit: Digit, right: Cell[], wrong: Cell[]): Step | null {
-  const house = HOUSES.findIndex((cells) => cells.filter((cell) => wrong.includes(cell)).length > 1);
+function clashingColor(board: Board, digit: Digit, right: Cell[], wrong: Cell[]): Step | null {
+  const house = board.houses.findIndex((cells) => cells.filter((cell) => wrong.includes(cell)).length > 1);
   if (house < 0) return null;
   return makeStep({
     technique: "simple-coloring",
@@ -165,7 +165,7 @@ function clashingColor(digit: Digit, right: Cell[], wrong: Cell[]): Step | null 
     houses: [house],
     nudge: coloringNudge(digit),
     explanation:
-      `${eitherColor(digit)}Two green ones share ${houseName(house)}, which is impossible, so they are all wrong.`,
+      `${eitherColor(digit)}Two green ones share ${board.houseName(house)}, which is impossible, so they are all wrong.`,
   });
 }
 
@@ -173,7 +173,7 @@ function seesBothColors(board: Board, digit: Digit, yellow: Cell[], green: Cell[
   const mask = bit(digit);
   const eliminations: CellDigit[] = [];
   for (const [cell, notes] of board.candidates.entries()) {
-    const isTrapped = notes & mask && yellow.some((c) => sees(c, cell)) && green.some((c) => sees(c, cell));
+    const isTrapped = notes & mask && yellow.some((c) => board.sees(c, cell)) && green.some((c) => board.sees(c, cell));
     if (isTrapped && !yellow.includes(cell) && !green.includes(cell)) eliminations.push({ cell, digit });
   }
   if (!eliminations.length) return null;

@@ -4,7 +4,7 @@ import { TECHNIQUES } from "../engine/difficulty";
 import { bit, cellName, CELLS, has, sizeOf } from "../engine/grid";
 import type { Cell, Digit, Mask } from "../engine/grid";
 import { nextStep } from "../engine/logic";
-import { erase, isSolved, notesIn, place, replaceNotes, wrongCells } from "./game";
+import { erase, isSolved, notesIn, place, replaceNotes, rulesOf, wrongCells } from "./game";
 import type { Game } from "./game";
 
 /** Help for the position on the board right now. */
@@ -34,7 +34,7 @@ export function findTip(game: Game): Tip | null {
   const wrong = wrongCells(game);
   if (wrong.length) return { kind: "mistakes", cells: wrong };
 
-  const board = Board.from(game.values);
+  const board = Board.from(game.values, undefined, rulesOf(game));
   for (let step = nextStep(board); step; step = nextStep(board)) {
     const eliminations = step.eliminations.filter(({ cell, digit }) => !hasRuledOut(game, cell, digit));
     if (step.placements.length || eliminations.length) {
