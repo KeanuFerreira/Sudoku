@@ -29,11 +29,11 @@ export interface GameEvent {
 
 /** A finger or pointer on the board. */
 interface Touch {
-  start: Cell;
   last: Cell;
-  wasOnlySelection: boolean;
-  /** Set while painting a note: true adds it, false removes it. */
-  paints: boolean | null;
+  /** A tap on the only selected cell lets go of it; a drag that comes back to it does not. */
+  letsGo: boolean;
+  /** Set when a drag paints a note: `on` adds it, otherwise it is removed. */
+  paint: { digit: Digit; on: boolean } | null;
   hasPainted: boolean;
 }
 
@@ -96,13 +96,14 @@ export const elapsedAt = (session: Session, now: number) =>
 export const writesNotes = (session: Session) => session.notesMode || session.selection.length > 1;
 
 /** Digits noted in every selected cell that could take them, so the keypad can show them as on. */
-export function notedDigits({ game, selection }: Session): Mask {
-  return maskOf(
-    DIGITS.filter((digit) => {
-      const cells = games.notableCells(game, digit, selection);
-      return cells.length > 0 && cells.every((cell) => has(game.notes[cell], digit));
-    }),
-  );
+export const notedDigits = ({ game, selection }: Session): Mask =>
+  maskOf(DIGITS.filter((digit) => noteToggle(game, digit, selection) === "remove"));
+
+/** What pressing a digit does to the notes of some cells: added until all of them have it, then removed. */
+function noteToggle(game: Game, digit: Digit, cells: readonly Cell[]): "add" | "remove" | "blocked" {
+  if (games.notableCells(game, digit, cells).some((cell) => !has(game.notes[cell], digit))) return "add";
+  // Notes that a digit on the board has since ruled out can no longer be added, but can still be removed.
+  return cells.some((cell) => has(games.notesIn(game, cell), digit)) ? "remove" : "blocked";
 }
 
 export const canErase = ({ game, selection }: Session) =>
@@ -121,7 +122,8 @@ export function reduceSession(session: Session, action: SessionAction, settings:
   if (games.isSolved(session.game)) return session;
 
   const finish = (next: Session, game: Game, kind?: GameEvent["kind"]) => finishMove(next, game, kind, settings, now);
-  const idle: Session = { ...session, blockers: [], tip: null };
+  // Any other action ends a touch still going on, such as a second finger on the keypad during a drag.
+  const idle: Session = { ...session, blockers: [], tip: null, touch: null };
 
   switch (action.type) {
     case "touch-start":
@@ -141,13 +143,13 @@ export function reduceSession(session: Session, action: SessionAction, settings:
     case "set-notes-mode":
       return { ...session, notesMode: action.on };
     case "erase":
-      return finish(idle, games.erase(session.game, session.selection), "erased");
+      return finish(idle, games.erase(session.game, session.selection, knownMistakes(session.game, settings)), "erased");
     case "undo":
       return finish(idle, games.undo(session.game));
     case "redo":
       return finish(idle, games.redo(session.game));
     case "fill-notes":
-      return finish(idle, games.fillNotes(session.game), "noted");
+      return finish(idle, games.fillNotes(session.game, knownMistakes(session.game, settings)), "noted");
     case "clear-notes":
       return finish(idle, games.clearNotes(session.game), "erased");
     case "ask-tip":
@@ -164,53 +166,57 @@ type Finish = (next: Session, game: Game, kind?: GameEvent["kind"]) => Session;
 // Touching the board
 
 function touchStart(session: Session, cell: Cell, settings: Settings, finish: Finish): Session {
+  const { game, held, selection, notesMode } = session;
   const touch: Touch = {
-    start: cell,
     last: cell,
-    wasOnlySelection: session.selection.length === 1 && session.selection[0] === cell,
-    paints: null,
+    letsGo: selection.length === 1 && selection[0] === cell,
+    paint: null,
     hasPainted: false,
   };
-  const next = { ...session, touch };
-  if (session.held === null) return select(next, [cell], cell);
+  if (held === null) return select({ ...session, touch }, [cell], cell);
+  if (notesMode) return startPainting({ ...session, touch }, held, cell, finish);
 
-  const { game, held } = session;
   const value = game.values[cell];
-  if (value) {
-    // Tapping another digit picks that one up; tapping the same one takes it off the board.
-    if (value !== held) return { ...next, held: value };
-    return session.notesMode ? next : finish(next, games.erase(game, [cell]), "erased");
-  }
-  if (!session.notesMode) return write(next, held, cell, settings, finish);
+  const next = { ...session, touch };
+  // Tapping another digit picks that one up; tapping the same one takes it off the board.
+  if (value && value !== held) return { ...next, held: value };
+  return write(next, held, cell, settings, finish);
+}
 
-  if (!has(game.notes[cell], held) && !games.notableCells(game, held, [cell]).length) return block(next, held, [cell]);
-  return paint({ ...next, touch: { ...touch, paints: !has(game.notes[cell], held) } }, held, [cell], finish);
+/** A drag paints wherever it starts, so that a whole row or box can be swept without aiming for an empty cell. */
+function startPainting(session: Session, digit: Digit, cell: Cell, finish: Finish): Session {
+  const { game } = session;
+  const toggle = noteToggle(game, digit, [cell]);
+  const touch: Touch = { ...session.touch!, paint: { digit, on: toggle !== "remove" } };
+  const value = game.values[cell];
+  if (value) return { ...session, touch, held: value };
+  if (toggle === "blocked") return block({ ...session, touch }, digit, [cell]);
+  return paint({ ...session, touch }, [cell], finish);
 }
 
 function touchMove(session: Session, cell: Cell, finish: Finish): Session {
-  const { touch, held, game } = session;
+  const { touch, held } = session;
   if (!touch || touch.last === cell) return session;
   // A fast finger skips cells, so fill in the line between the two reports.
   const path = line(touch.last, cell);
-  const next = { ...session, touch: { ...touch, last: cell } };
-  if (held !== null) return touch.paints === null ? next : paint(next, held, path, finish);
-  // A selection of several cells is for notes, so it leaves the givens out.
-  const open = [...session.selection, ...path].filter((c) => !games.isGiven(game, c));
-  return select(next, open.length ? [...new Set(open)] : [cell], cell);
+  const next = { ...session, touch: { ...touch, last: cell, letsGo: false } };
+  // Starting on a filled cell picked up its digit, but a drag is for the digit that was in hand.
+  if (touch.paint) return paint({ ...next, held: touch.paint.digit }, path, finish);
+  return held === null ? extendSelection(next, path, cell) : next;
 }
 
 function touchEnd(session: Session): Session {
-  const { touch } = session;
+  if (!session.touch) return session;
   const next = { ...session, touch: null };
-  // Tapping the selected cell again lets go of it.
-  const letsGo = touch?.wasOnlySelection && touch.last === touch.start && session.held === null;
-  return letsGo ? { ...next, selection: [], cursor: null } : next;
+  return session.touch.letsGo ? { ...next, selection: [], cursor: null } : next;
 }
 
-function paint(session: Session, digit: Digit, cells: Cell[], finish: Finish): Session {
+function paint(session: Session, cells: Cell[], finish: Finish): Session {
   const touch = session.touch!;
-  const game = games.setNote(session.game, digit, touch.paints!, cells, touch.hasPainted);
-  return game === session.game ? session : finish({ ...session, touch: { ...touch, hasPainted: true } }, game, "noted");
+  const { digit, on } = touch.paint!;
+  const game = games.setNote(session.game, digit, on, cells, touch.hasPainted);
+  if (game === session.game) return session;
+  return finish({ ...session, blockers: [], touch: { ...touch, hasPainted: true } }, game, "noted");
 }
 
 /** The cells passed on the way from `a` to `b`, without `a`. */
@@ -227,6 +233,12 @@ function select(session: Session, selection: Cell[], cursor: Cell): Session {
   return { ...session, selection, cursor, held: null };
 }
 
+/** A selection of several cells is for notes, so it leaves the givens out. */
+function extendSelection(session: Session, path: Cell[], cursor: Cell): Session {
+  const open = [...session.selection, ...path].filter((cell) => !games.isGiven(session.game, cell));
+  return select(session, open.length ? [...new Set(open)] : [cursor], cursor);
+}
+
 function move(session: Session, direction: "up" | "down" | "left" | "right", extend: boolean): Session {
   if (session.cursor === null) return select(session, [40], 40);
   const [row, column] = [rowOf(session.cursor), columnOf(session.cursor)];
@@ -236,7 +248,7 @@ function move(session: Session, direction: "up" | "down" | "left" | "right", ext
     left: cellAt(row, Math.max(0, column - 1)),
     right: cellAt(row, Math.min(8, column + 1)),
   }[direction];
-  return select(session, extend ? [...new Set([...session.selection, cell])] : [cell], cell);
+  return extend ? extendSelection(session, [cell], cell) : select(session, [cell], cell);
 }
 
 // Entering digits
@@ -253,26 +265,23 @@ function press(session: Session, digit: Digit, flip: boolean, settings: Settings
 
 function toggleNote(session: Session, digit: Digit, finish: Finish): Session {
   const { game, selection } = session;
-  const targets = games.notableCells(game, digit, selection);
-  // Notes that a digit has since ruled out can no longer be added, but can still be removed.
-  const noted = selection.filter((cell) => has(games.notesIn(game, cell), digit));
-  if (!targets.length && !noted.length) return block(session, digit, selection);
-  const turnOn = targets.some((cell) => !has(game.notes[cell], digit));
-  return finish(session, games.setNote(game, digit, turnOn, selection), "noted");
+  const toggle = noteToggle(game, digit, selection);
+  if (toggle === "blocked") return block(session, digit, selection);
+  return finish(session, games.setNote(game, digit, toggle === "add", selection), "noted");
 }
 
 function write(session: Session, digit: Digit, cell: Cell, settings: Settings, finish: Finish): Session {
-  const { game } = session;
+  const { game, held } = session;
   if (games.isGiven(game, cell)) return report(session, "blocked");
-  if (game.values[cell] === digit) return finish(session, games.erase(game, [cell]), "erased");
+  if (game.values[cell] === digit) return finish(session, games.erase(game, [cell], knownMistakes(game, settings)), "erased");
   // A digit marked wrong at once will be taken back, so it must not wipe any notes.
-  const isMarkedWrong = digit !== game.solution[cell] && settings.mistakes === "instant";
-  const next = games.place(game, cell, digit, settings.cleanNotes && !isMarkedWrong);
-  const isDone = games.remaining(next, digit) === 0;
+  const isMistake = digit !== game.solution[cell] && settings.mistakes === "instant";
+  const next = games.place(game, cell, digit, settings.cleanNotes && !isMistake);
+  const isDone = digitsLeft(next, digit, settings) === 0;
   return finish(
-    { ...session, held: isDone && session.held === digit ? null : session.held },
+    { ...session, held: isDone && held === digit ? null : held },
     next,
-    isMarkedWrong ? "mistake" : isDone ? "digit-done" : "placed",
+    isMistake ? "mistake" : isDone ? "digit-done" : "placed",
   );
 }
 
@@ -362,13 +371,23 @@ export function focusedDigit({ held, selection, game }: Session): Digit | null {
   return held ?? (selection.length === 1 && game.values[selection[0]] ? game.values[selection[0]] : null);
 }
 
+/** The digits the player can see are wrong, rather than one of two that repeat. */
+const knownMistakes = (game: Game, settings: Settings) => (settings.mistakes === "instant" ? games.wrongCells(game) : []);
+
+/** The player's digits drawn in red. */
+const markedCells = (game: Game, settings: Settings) =>
+  settings.mistakes === "conflicts" ? games.conflictingCells(game) : knownMistakes(game, settings);
+
+/** How many of a digit are still to be placed. One that is shown as wrong has yet to find its place. */
+export function digitsLeft(game: Game, digit: Digit, settings: Settings) {
+  const marked = markedCells(game, settings).filter((cell) => game.values[cell] === digit);
+  return Math.max(0, 9 - game.values.filter((value) => value === digit).length + marked.length);
+}
+
 /** The look of all 81 cells. */
 export function lookOf(session: Session, settings: Settings): CellLook[] {
   const { game, selection, blockers, tip } = session;
-  const marked = new Set(
-    settings.mistakes === "instant" ? games.wrongCells(game)
-      : settings.mistakes === "conflicts" ? games.conflictingCells(game) : [],
-  );
+  const marked = new Set(markedCells(game, settings));
   const looks = CELLS.map((cell): CellLook => ({
     ...plainLook(game.values[cell], games.isGiven(game, cell), games.notesIn(game, cell)),
     isWrong: marked.has(cell),
@@ -389,7 +408,8 @@ export function lookOf(session: Session, settings: Settings): CellLook[] {
 
 /** Adds a tip's colors to the looks, in place. Also used by the guide to draw its examples. */
 export function decorateWithTip(looks: CellLook[], { tip, stage }: ShownTip): CellLook[] {
-  if (tip.kind === "step") for (const house of tip.step.houses) for (const cell of HOUSES[house]) looks[cell].background = "tip-area";
+  const area = tip.kind === "step" ? tip.step.houses.flatMap((house) => HOUSES[house]) : [];
+  for (const cell of area) looks[cell].background = "tip-area";
   if (stage === "nudge") return looks;
 
   switch (tip.kind) {

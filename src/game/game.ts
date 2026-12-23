@@ -1,15 +1,14 @@
+import { DIFFICULTIES } from "../engine/difficulty";
 import type { Difficulty } from "../engine/difficulty";
 import type { Puzzle } from "../engine/generate";
 import { ALL_DIGITS, bit, CELLS, conflictsIn, digitsSeenBy, has, parseGrid, PEERS } from "../engine/grid";
 import type { Cell, Digit, Mask, Values } from "../engine/grid";
 
-/** What one move did to one cell, so it can be undone and redone. */
-interface CellChange {
-  cell: Cell;
-  before: readonly [value: number, notes: Mask];
-  after: readonly [value: number, notes: Mask];
-}
+/** What one move did to one cell, so it can be undone and redone. Saved after every move, so it is kept short. */
+type CellChange = readonly [cell: Cell, oldValue: number, oldNotes: Mask, newValue: number, newNotes: Mask];
 type Move = readonly CellChange[];
+/** Far more than a puzzle takes, but it stops the saved game from growing without end. */
+const MOST_MOVES = 500;
 
 /** A puzzle being played. Immutable: every change returns a new game, or the same one when nothing changed. */
 export interface Game {
@@ -76,6 +75,7 @@ export function place(game: Game, cell: Cell, digit: Digit, cleanNotes: boolean)
   if (isGiven(game, cell) || game.values[cell] === digit) return game;
   const next = change(game, (values, notes) => {
     values[cell] = digit;
+    if (game.values[cell]) returnNotes(game, cell, values, notes);
     if (cleanNotes) for (const peer of PEERS[cell]) notes[peer] &= ~bit(digit);
   });
   return digit === game.solution[cell] ? next : { ...next, mistakes: next.mistakes + 1 };
@@ -103,23 +103,47 @@ export function replaceNotes(game: Game, replacements: ReadonlyMap<Cell, Mask>):
   });
 }
 
-/** Clears the player's digits; when none of the cells holds one, clears their notes instead. */
-export function erase(game: Game, cells: readonly Cell[]): Game {
+/**
+ * Clears the player's digits; when none of the cells holds one, clears their notes instead.
+ * The board then looks as if the digits had never been there: notes under them show again, and so do the
+ * notes they had cleaned away elsewhere, except for what other digits have ruled out since. The digits in
+ * `ignored` rule nothing out: a player who sees that a digit is wrong is going to take it back.
+ */
+export function erase(game: Game, cells: readonly Cell[], ignored: readonly Cell[] = []): Game {
   const editable = cells.filter((cell) => !isGiven(game, cell));
   const filled = editable.filter((cell) => game.values[cell]);
   return change(game, (values, notes) => {
     for (const cell of filled) values[cell] = 0;
-    // Digits placed since may have ruled out some of the notes underneath.
-    for (const cell of filled) notes[cell] &= ~digitsSeenBy(cell, values);
+    const counted = without(values, ignored);
+    for (const cell of filled) notes[cell] &= ~digitsSeenBy(cell, counted);
+    for (const cell of filled) returnNotes(game, cell, counted, notes);
     if (!filled.length) for (const cell of editable) notes[cell] = 0;
   });
 }
 
-/** Writes every possible digit into the notes of every empty cell. */
-export const fillNotes = (game: Game) =>
+/** Puts back the notes that were cleaned away when the digit now leaving `cell` was placed there. */
+function returnNotes(game: Game, cell: Cell, values: Values, notes: number[]) {
+  const digit = game.values[cell];
+  const placing = game.undoable.findLast((move) =>
+    move.some(([at, oldValue, , newValue]) => at === cell && oldValue !== digit && newValue === digit),
+  );
+  for (const [peer, , oldNotes, , newNotes] of placing ?? []) {
+    const wasCleaned = has(oldNotes, digit) && !has(newNotes, digit);
+    // Notes that have been cleared by hand since then stay cleared.
+    const isCleared = newNotes !== 0 && notes[peer] === 0;
+    if (wasCleaned && !isCleared && !has(digitsSeenBy(peer, values), digit)) notes[peer] |= bit(digit);
+  }
+}
+
+/** Writes every possible digit into the notes of every empty cell. The digits in `ignored` rule nothing out. */
+export const fillNotes = (game: Game, ignored: readonly Cell[] = []) =>
   change(game, (values, notes) => {
-    for (const cell of CELLS) if (!values[cell]) notes[cell] = ALL_DIGITS & ~digitsSeenBy(cell, values);
+    const counted = without(values, ignored);
+    for (const cell of CELLS) if (!values[cell]) notes[cell] = ALL_DIGITS & ~digitsSeenBy(cell, counted);
   });
+
+const without = (values: Values, cells: readonly Cell[]): Values =>
+  values.map((value, cell) => (cells.includes(cell) ? 0 : value));
 
 export const clearNotes = (game: Game) => change(game, (_, notes) => void notes.fill(0));
 
@@ -146,7 +170,9 @@ export function redo(game: Game): Game {
 function replay(game: Game, move: Move, side: "before" | "after"): Game {
   const values = [...game.values];
   const notes = [...game.notes];
-  for (const entry of move) [values[entry.cell], notes[entry.cell]] = entry[side];
+  for (const [cell, oldValue, oldNotes, newValue, newNotes] of move) {
+    [values[cell], notes[cell]] = side === "before" ? [oldValue, oldNotes] : [newValue, newNotes];
+  }
   return { ...game, values, notes };
 }
 
@@ -154,20 +180,57 @@ function change(game: Game, edit: (values: number[], notes: number[]) => void, j
   const values = [...game.values];
   const notes = [...game.notes];
   edit(values, notes);
-  const move: CellChange[] = CELLS.filter(
-    (cell) => values[cell] !== game.values[cell] || notes[cell] !== game.notes[cell],
-  ).map((cell) => ({
-    cell,
-    before: [game.values[cell], game.notes[cell]],
-    after: [values[cell], notes[cell]],
-  }));
+  const move = CELLS.filter((cell) => values[cell] !== game.values[cell] || notes[cell] !== game.notes[cell]).map(
+    (cell): CellChange => [cell, game.values[cell], game.notes[cell], values[cell], notes[cell]],
+  );
   if (!move.length) return game;
   const last = joinLast ? game.undoable.at(-1) : undefined;
-  return {
-    ...game,
-    values,
-    notes,
-    undoable: last ? [...game.undoable.slice(0, -1), [...last, ...move]] : [...game.undoable, move],
-    redoable: [],
-  };
+  const undoable = last ? [...game.undoable.slice(0, -1), [...last, ...move]] : [...game.undoable, move];
+  return { ...game, values, notes, undoable: undoable.slice(-MOST_MOVES), redoable: [] };
 }
+
+// Saving
+
+/** A game without what can be worked out from its puzzle. */
+export type SavedGame = Omit<Game, "givens" | "solution">;
+
+export const toSaved = ({ givens, solution, ...saved }: Game): SavedGame => saved;
+
+/** Reads a stored game. Null when it is damaged or not a game at all. */
+export function fromSaved(saved: unknown): Game | null {
+  if (!isRecord(saved) || !isPuzzle(saved.puzzle)) return null;
+  const fresh = newGame(saved.puzzle);
+  const { values, notes, undoable, redoable, elapsed, mistakes, tips } = saved;
+  const isIntact =
+    isList(values, isValue) && values.length === 81 && fresh.givens.every((given, cell) => !given || values[cell] === given) &&
+    isList(notes, isMask) && notes.length === 81 &&
+    isList(undoable, isMove) && isList(redoable, isMove) &&
+    isCount(elapsed) && isCount(mistakes) && isCount(tips);
+  return isIntact ? { ...fresh, values, notes, undoable, redoable, elapsed, mistakes, tips } : null;
+}
+
+export function isPuzzle(value: unknown): value is Puzzle {
+  if (!isRecord(value)) return false;
+  const { id, givens, solution, difficulty } = value;
+  return (
+    typeof id === "string" &&
+    DIFFICULTIES.some((known) => known === difficulty) &&
+    typeof givens === "string" && /^[1-9.]{81}$/.test(givens) &&
+    typeof solution === "string" && /^[1-9]{81}$/.test(solution) &&
+    !conflictsIn(parseGrid(solution)).length &&
+    Array.from(givens).every((given, cell) => given === "." || given === solution[cell])
+  );
+}
+
+export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+export const isCount = (value: unknown): value is number => Number.isFinite(value) && (value as number) >= 0;
+const isUpTo = (most: number) => (value: unknown): value is number => isCount(value) && Number.isInteger(value) && value <= most;
+const isValue = isUpTo(9);
+const isMask = isUpTo(ALL_DIGITS);
+const isCell = isUpTo(80);
+const isList = <T>(value: unknown, isItem: (item: unknown) => item is T): value is T[] =>
+  Array.isArray(value) && value.every(isItem);
+const isMove = (value: unknown): value is Move => isList(value, isCellChange);
+const isCellChange = (value: unknown): value is CellChange =>
+  Array.isArray(value) && value.length === 5 && isCell(value[0]) &&
+  isValue(value[1]) && isMask(value[2]) && isValue(value[3]) && isMask(value[4]);

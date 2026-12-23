@@ -3,12 +3,15 @@ import { GuidePage } from "./guide/GuidePage";
 import { TechniquePage } from "./guide/TechniquePage";
 import { HomePage } from "./home/HomePage";
 import { PlayPage } from "./play/PlayPage";
-import { useRoute } from "./router";
+import { hrefFor, useRoute } from "./router";
 import { SettingsPage } from "./settings/SettingsPage";
 
 export function App() {
   const route = useRoute();
-  useEffect(() => window.scrollTo(0, 0), [route.page]);
+  const address = hrefFor(route);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [address]);
   switch (route.page) {
     case "home": return <HomePage />;
     case "play": return <PlayPage />;

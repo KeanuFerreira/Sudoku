@@ -1,0 +1,200 @@
+.home {
+  max-width: 560px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(8px + var(--safe-top)) calc(16px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.home h2 { font-size: 1.125rem; font-weight: 700; line-height: 1.3; }
+.home-quiet { color: var(--print-soft); font-size: 0.9375rem; line-height: 1.35; }
+.home svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.home-button {
+  display: inline-grid;
+  place-items: center;
+  min-height: var(--touch);
+  padding: 0 20px;
+  border-radius: var(--radius-small);
+  background: var(--pen);
+  color: var(--on-pen);
+  font-weight: 600;
+}
+.home-button.is-quiet { background: var(--surface-sunken); color: var(--print); }
+
+/* Name and links */
+
+.home-header { display: flex; align-items: center; justify-content: space-between; min-height: 52px; margin-bottom: 8px; }
+/* Set as two boxes of a printed row, with the repeated letter filled in by pen. */
+.home-name {
+  display: flex;
+  border: 2px solid var(--rule-strong);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.home-letter {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 30px;
+  border-right: 1px solid var(--rule);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.home-letter:nth-of-type(4) { border-right: 2px solid var(--rule-strong); }
+.home-letter:last-child { border-right: 0; }
+.home-letter:nth-of-type(3), .home-letter:last-child { color: var(--pen); font-weight: 500; }
+
+.home-links { display: flex; margin-right: -10px; }
+.home-links a { display: grid; place-items: center; min-height: var(--touch); padding: 0 10px; text-decoration: none; }
+
+/* The game to go on with */
+
+.home-continue {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--print);
+  text-decoration: none;
+}
+.home-picture { flex: none; width: 132px; }
+.home-continue-text { flex: 1; min-width: 0; }
+.home-continue h2 { font-size: 1.375rem; }
+.home-continue .home-button { margin-top: 12px; }
+
+/* New games */
+
+.home-new { margin-bottom: 20px; }
+.home-new > h2 { margin-bottom: 8px; }
+.home-levels { overflow: hidden; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.home-level { position: relative; display: flex; align-items: stretch; }
+.home-level + .home-level { border-top: 1px solid var(--rule); }
+.home-level-start {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  align-items: baseline;
+  column-gap: 12px;
+  min-height: 60px;
+  padding: 7px 16px;
+  text-align: left;
+}
+.home-level-start:active, .home-continue:active { background: var(--surface-sunken); }
+.home-level button:focus-visible { outline-offset: -3px; border-radius: var(--radius); }
+.home-level-name { font-size: 1.125rem; font-weight: 600; line-height: 1.3; }
+.home-level-summary { grid-column: 1 / -1; }
+.home-level-action { flex: none; padding: 0 16px; color: var(--pen); font-weight: 600; }
+.home-failed { color: var(--red); font-size: 0.9375rem; line-height: 1.35; }
+
+/* A pen line drawn across the row while the puzzle is being made. */
+.home-level.is-busy::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--pen);
+  transform-origin: left;
+  animation: home-draw 1.6s ease-in-out infinite;
+}
+@keyframes home-draw {
+  0% { transform: scaleX(0); }
+  70% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-level.is-busy::after { animation: none; }
+}
+
+/* Asking before a game is replaced */
+
+.home-dialog {
+  width: min(400px, 100vw - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--print);
+}
+.home-dialog::backdrop { background: color-mix(in srgb, var(--on-marker) 45%, transparent); }
+.home-dialog form { padding: 20px; }
+.home-dialog p { margin-top: 8px; }
+.home-dialog-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--gap); margin-top: 20px; }
+.home-dialog .home-button { padding: 0 12px; }
+
+/* A new version, and installing */
+
+.home-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.home-install {
+  position: relative;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.home-install h2 { padding-right: 32px; }
+.home-install p { margin-top: 4px; }
+.home-install ol { margin-top: 8px; padding-left: 1.4em; list-style: decimal; }
+.home-install li { margin-top: 4px; }
+.home-install .home-button { margin-top: 12px; }
+.home-share { width: 1.25em; height: 1.25em; vertical-align: -0.25em; }
+.home-install-close { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: var(--touch); height: var(--touch); color: var(--print-soft); }
+.home-install-close svg { width: 22px; height: 22px; }
+
+/* A phone with little height still shows every difficulty. */
+@media (max-width: 639px) and (max-height: 600px) {
+  .home-header { margin-bottom: 4px; }
+  .home-continue { margin-bottom: 14px; }
+  .home-picture { width: 112px; }
+  .home-level-start { min-height: 57px; padding-block: 5px; }
+}
+
+/* Wide windows: the game to go on with beside the list of new ones */
+
+@media (min-width: 640px) {
+  .home.has-game {
+    max-width: 1000px;
+    display: grid;
+    grid-template: "header header" auto "update update" auto "continue new" auto "continue install" 1fr / minmax(0, 5fr) minmax(0, 6fr);
+    column-gap: 24px;
+  }
+  .has-game .home-header { grid-area: header; }
+  .has-game .home-update { grid-area: update; }
+  .has-game .home-continue { grid-area: continue; align-self: start; }
+  .has-game .home-new { grid-area: new; }
+  .has-game .home-install { grid-area: install; align-self: start; }
+}
+@media (min-width: 640px) and (min-height: 560px) {
+  .home { max-width: 640px; padding-inline: calc(32px + var(--safe-left)) calc(32px + var(--safe-right)); padding-top: calc(24px + var(--safe-top)); }
+  .home-header { margin-bottom: 20px; }
+  .home-letter { width: 36px; height: 40px; font-size: 1.5rem; }
+  .home-level-start { min-height: 78px; padding-inline: 20px; }
+  .home-level-name { font-size: 1.25rem; }
+  .has-game .home-continue { flex-direction: column; align-items: stretch; padding: 20px; }
+  .has-game .home-picture { width: 100%; }
+  .has-game .home-continue-text { display: grid; }
+}

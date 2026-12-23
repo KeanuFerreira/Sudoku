@@ -1,0 +1,195 @@
+import { describe, expect, test } from "vitest";
+import { ALL_DIGITS, bit, CELLS, cellAt, has, maskOf, PEERS } from "../src/engine/grid";
+import {
+  clearNotes, conflictingCells, erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn, place, progress, redo,
+  remaining, replaceNotes, setNote, toSaved, undo, wrongCells,
+} from "../src/game/game";
+import type { Game } from "../src/game/game";
+import { samplePuzzle, SOLUTION } from "./helpers";
+
+// The sample puzzle:      Its solution:
+// 53. .7. ...             534 678 912
+// 6.. 195 ...             672 195 348
+// .98 ... .6.             198 342 567
+// 8.. .6. ..3             859 761 423
+// 4.. 8.3 ..1             426 853 791
+// 7.. .2. ..6             713 924 856
+// .6. ... 28.             961 537 284
+// ... 419 ..5             287 419 635
+// ... .8. .79             345 286 179
+const start = newGame(samplePuzzle);
+const at = (row: number, column: number) => cellAt(row - 1, column - 1);
+const board = ({ values, notes }: Game) => ({ values, notes });
+
+describe("digits", () => {
+  test("givens cannot be written over or erased", () => {
+    expect(place(start, at(1, 1), 4, true)).toBe(start);
+    expect(erase(start, [at(1, 1), at(1, 2)])).toBe(start);
+  });
+
+  test("each wrong entry counts as one mistake, and undo and redo leave the count alone", () => {
+    let game = place(start, at(1, 3), 1, true);
+    expect(game.mistakes).toBe(1);
+    expect(place(game, at(1, 3), 1, true)).toBe(game);
+    game = redo(undo(game));
+    expect(game.mistakes).toBe(1);
+    expect(wrongCells(game)).toEqual([at(1, 3)]);
+    game = place(game, at(1, 3), 4, true);
+    expect(game.mistakes).toBe(1);
+    game = place(game, at(1, 3), 2, true);
+    expect(game.mistakes).toBe(2);
+  });
+
+  test("conflicts name the player's digits only", () => {
+    const game = place(start, at(1, 3), 5, true);
+    expect(conflictingCells(game)).toEqual([at(1, 3)]);
+  });
+
+  test("counts what is left and how far along the game is", () => {
+    expect(remaining(start, 5)).toBe(6);
+    expect(progress(start)).toBe(0);
+    const solved = CELLS.reduce((game, cell) => place(game, cell, Number(SOLUTION[cell]), true), start);
+    expect(isSolved(solved)).toBe(true);
+    expect(progress(solved)).toBe(1);
+    expect(remaining(solved, 5)).toBe(0);
+  });
+});
+
+describe("notes", () => {
+  const [a, b] = [at(1, 3), at(1, 4)];
+
+  test("are only added where the digit could go", () => {
+    const rowOne = CELLS.slice(0, 9);
+    const game = setNote(start, 2, true, rowOne);
+    // Column 7 already has a 2; the others are free or filled.
+    expect(rowOne.filter((cell) => has(game.notes[cell], 2))).toEqual([3, 4, 6, 8, 9].map((column) => at(1, column)));
+    expect(setNote(start, 5, true, [a])).toBe(start);
+  });
+
+  test("are cleaned from every cell that sees a new digit, and undo brings each one back", () => {
+    const noted = fillNotes(start);
+    const game = place(noted, a, 4, true);
+    for (const peer of PEERS[a]) expect(has(game.notes[peer], 4)).toBe(false);
+    expect(board(undo(game))).toEqual(board(noted));
+    expect(board(redo(undo(game)))).toEqual(board(game));
+  });
+
+  test("stay as they are when cleaning is off", () => {
+    const noted = fillNotes(start);
+    expect(place(noted, a, 4, false).notes).toEqual(noted.notes);
+  });
+
+  test("under a digit come back when it is erased, without the digits ruled out since", () => {
+    let game = replaceNotes(start, new Map([[a, maskOf([1, 2, 4])]]));
+    game = place(game, a, 1, true);
+    expect(notesIn(game, a)).toBe(0);
+    game = place(game, b, 2, true);
+    game = erase(game, [a]);
+    expect(notesIn(game, a)).toBe(maskOf([1, 4]));
+    expect(notesIn(erase(game, [a]), a)).toBe(0);
+  });
+
+  test("cleaned away by a digit come back when that digit is erased", () => {
+    const noted = fillNotes(start);
+    const game = place(place(noted, a, 1, true), at(9, 1), 3, true);
+    const expected = place(noted, at(9, 1), 3, true);
+    expect(board(erase(game, [a]))).toEqual(board(expected));
+  });
+
+  test("cleaned away by a digit come back when another digit replaces it", () => {
+    const noted = fillNotes(start);
+    const game = place(place(noted, a, 1, true), a, 4, true);
+    expect(board(game)).toEqual(board(place(noted, a, 4, true)));
+  });
+
+  test("cleaned away by a digit stay away while another digit rules them out", () => {
+    const noted = fillNotes(start);
+    // Both 1s see row 1, column 8.
+    const both = place(place(noted, a, 1, true), at(4, 8), 1, true);
+    const game = erase(both, [a]);
+    expect(has(notesIn(both, at(1, 8)), 1)).toBe(false);
+    expect(has(notesIn(game, at(1, 8)), 1)).toBe(false);
+    expect(has(notesIn(game, at(3, 1)), 1)).toBe(true);
+  });
+
+  test("cleared by hand stay cleared when a digit is erased", () => {
+    const game = clearNotes(place(fillNotes(start), a, 1, true));
+    expect(erase(game, [a]).notes.every((notes, cell) => cell === a || !notes)).toBe(true);
+  });
+
+  test("erasing several cells takes digits first and notes second", () => {
+    let game = setNote(place(start, a, 4, true), 2, true, [b]);
+    game = erase(game, [a, b]);
+    expect(game.values[a]).toBe(0);
+    expect(notesIn(game, b)).toBe(bit(2));
+    expect(notesIn(erase(game, [a, b]), b)).toBe(0);
+  });
+
+  test("filling writes what the rules allow into empty cells only", () => {
+    const game = fillNotes(start);
+    expect(notesIn(game, a)).toBe(maskOf([1, 2, 4]));
+    expect(game.notes[at(1, 1)]).toBe(0);
+    expect(fillNotes(game)).toBe(game);
+  });
+});
+
+describe("history", () => {
+  test("a joined change belongs to the step before it", () => {
+    const [a, b, c] = [at(1, 3), at(1, 4), at(1, 6)];
+    const first = setNote(start, 2, true, [a]);
+    const painted = setNote(setNote(first, 2, true, [b]), 2, true, [c], true);
+    expect(painted.undoable).toHaveLength(2);
+    expect(board(undo(painted))).toEqual(board(first));
+    expect(board(redo(undo(painted)))).toEqual(board(painted));
+  });
+
+  test("a new move forgets what was undone", () => {
+    const game = place(undo(place(start, at(1, 3), 1, true)), at(1, 3), 4, true);
+    expect(game.redoable).toEqual([]);
+    expect(redo(game)).toBe(game);
+  });
+
+  test("does not grow without end", () => {
+    let game = start;
+    for (let i = 0; i < 700; i++) game = setNote(game, 2, i % 2 === 0, [at(1, 3)]);
+    expect(game.undoable).toHaveLength(500);
+    while (game.undoable.length) game = undo(game);
+    expect(game.redoable).toHaveLength(500);
+  });
+});
+
+describe("saving", () => {
+  const played = undo(place(place(fillNotes(start), at(1, 3), 1, true), at(1, 3), 4, true));
+
+  test("a game survives being written out and read back", () => {
+    expect(fromSaved(JSON.parse(JSON.stringify(toSaved(played))))).toEqual(played);
+  });
+
+  test.each<[string, (saved: any) => void]>([
+    ["no values", (saved) => delete saved.values],
+    ["too few values", (saved) => saved.values.pop()],
+    ["a digit that does not exist", (saved) => (saved.values[2] = 10)],
+    ["a changed given", (saved) => (saved.values[0] = 1)],
+    ["notes that are not numbers", (saved) => (saved.notes[2] = "4")],
+    ["notes with too many digits", (saved) => (saved.notes[2] = ALL_DIGITS + 1)],
+    ["history that is not a list", (saved) => (saved.undoable = {})],
+    ["a broken move", (saved) => saved.undoable.push([[1, 2]])],
+    ["a move outside the board", (saved) => saved.undoable.push([[81, 0, 0, 1, 0]])],
+    ["a negative time", (saved) => (saved.elapsed = -1)],
+    ["no time", (saved) => (saved.elapsed = null)],
+    ["no puzzle", (saved) => delete saved.puzzle],
+    ["a puzzle without a solution", (saved) => (saved.puzzle.solution = "")],
+  ])("a damaged game is refused: %s", (_, damage) => {
+    const saved = JSON.parse(JSON.stringify(toSaved(played)));
+    damage(saved);
+    expect(fromSaved(saved)).toBeNull();
+  });
+
+  test("only real puzzles are puzzles", () => {
+    expect(isPuzzle(samplePuzzle)).toBe(true);
+    expect(isPuzzle({ ...samplePuzzle, difficulty: "impossible" })).toBe(false);
+    expect(isPuzzle({ ...samplePuzzle, solution: SOLUTION.replaceAll("1", "2") })).toBe(false);
+    expect(isPuzzle({ ...samplePuzzle, givens: "1" + samplePuzzle.givens.slice(1) })).toBe(false);
+    for (const value of [null, undefined, 3, "text", [], {}]) expect(isPuzzle(value)).toBe(false);
+  });
+});

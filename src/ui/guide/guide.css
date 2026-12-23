@@ -1,0 +1,208 @@
+.guide {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: calc(8px + var(--safe-top)) calc(16px + var(--safe-right)) calc(32px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.guide h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+.guide h3 { font-size: 1rem; font-weight: 650; line-height: 1.35; }
+.guide p { text-wrap: pretty; }
+
+.guide-title { font-size: 1.875rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+/* It takes focus only so that screen readers start here. */
+.guide-title:focus { outline: none; }
+
+.guide-chevron {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Ways out */
+
+.guide-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.guide-back, .guide-to-game {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  text-decoration: none;
+}
+.guide-back { margin-left: -8px; padding-right: 12px; }
+.guide-to-game { padding: 0 16px; border-radius: var(--radius); color: var(--on-pen); background: var(--pen); font-weight: 600; }
+
+/* The guide */
+
+.guide-columns { margin-top: 20px; }
+.guide-section + .guide-section, .guide-columns > * + .guide-section { margin-top: 36px; }
+.guide-section > h2 { margin-bottom: 6px; }
+.guide-section > p + p, .guide-section > ol + p { margin-top: 12px; }
+
+.guide-ways { display: grid; gap: 20px; margin-top: 20px; }
+.guide-ways .has-picture { display: grid; grid-template-columns: 116px 1fr; gap: 16px; align-items: center; }
+
+/* Shows one box of a whole board. The board's thick lines stay just outside the picture. */
+.guide-picture {
+  position: relative;
+  width: 116px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid var(--rule-strong);
+  border-radius: 6px;
+}
+.guide-picture > .board {
+  position: absolute;
+  top: -2px;
+  left: calc(-200% - 6px);
+  width: calc(300% + 10px);
+}
+.guide-before-after { display: flex; align-items: center; gap: 12px; margin-top: 12px; color: var(--print-soft); }
+
+.guide-stages { counter-reset: stage; margin-top: 12px; }
+.guide-stages li {
+  position: relative;
+  padding-left: 28px;
+  counter-increment: stage;
+}
+.guide-stages li + li { margin-top: 8px; }
+.guide-stages li::before {
+  content: counter(stage);
+  position: absolute;
+  left: 4px;
+  font-weight: 650;
+  color: var(--print-soft);
+}
+.guide-stages mark {
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: var(--on-marker);
+  background: var(--marker);
+  font-weight: 600;
+}
+
+.guide-shortcuts { display: none; }
+@media (any-hover: hover) and (any-pointer: fine) {
+  .guide-shortcuts { display: block; }
+}
+.guide-shortcuts dl > div {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.guide-shortcuts kbd {
+  display: inline-block;
+  min-width: 26px;
+  margin-right: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--rule);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+  font: 500 0.875rem/1.5 var(--font);
+  text-align: center;
+}
+
+.guide-group { margin: 20px 0 8px; color: var(--print-soft); }
+.guide-list { overflow: hidden; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.guide-list li + li { border-top: 1px solid var(--rule); }
+.guide-technique {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 12px 10px 16px;
+  color: var(--print);
+  text-decoration: none;
+}
+.guide-technique strong { display: block; font-weight: 600; }
+.guide-technique span > span { display: block; font-size: 0.9375rem; line-height: 1.35; color: var(--print-soft); }
+.guide-technique .guide-chevron { color: var(--print-soft); }
+.guide-technique:focus-visible { outline-offset: -3px; border-radius: var(--radius); }
+.guide-technique:active { background: var(--surface-sunken); }
+
+/* A technique */
+
+.technique { display: grid; gap: 20px; }
+.technique-text h2 { margin: 20px 0 4px; }
+.technique-difficulty { margin-top: 2px; color: var(--print-soft); }
+.technique-board { width: 100%; max-width: 560px; margin: 0 auto; }
+
+.technique-try {
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.technique-try h2 { margin-bottom: 4px; }
+.technique-toggle {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 0 20px;
+  border-radius: var(--radius);
+  color: var(--on-marker);
+  background: var(--marker-target);
+  font-weight: 650;
+}
+.technique-toggle:active { background: var(--marker); }
+.technique-toggle.is-shown { color: var(--print); background: var(--surface-sunken); font-weight: 600; }
+
+.technique-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: 0.9375rem; }
+.technique-legend li { display: flex; align-items: center; gap: 8px; }
+.technique-legend .note { flex: none; width: 24px; height: 24px; }
+
+.technique-neighbors { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; }
+.technique-neighbors a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 56px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.technique-neighbors .is-previous { margin-left: -8px; }
+.technique-neighbors .is-next { margin-left: auto; margin-right: -8px; text-align: right; }
+.technique-neighbors small { display: block; font-size: 0.875rem; font-weight: 400; color: var(--print-soft); }
+
+/* Side by side from a phone on its side upward */
+
+@media (min-width: 700px) {
+  .guide-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(28px, 5vw, 64px);
+  }
+  .guide-columns > .guide-section { margin-top: 0; }
+
+  .technique {
+    grid-template: "text board" auto "try board" 1fr / minmax(0, 1fr) minmax(0, 1.15fr);
+    column-gap: clamp(20px, 4vw, 48px);
+  }
+  .technique-text { grid-area: text; }
+  .technique-board {
+    grid-area: board;
+    position: sticky;
+    top: calc(var(--safe-top) + 12px);
+    align-self: start;
+    max-width: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px);
+    margin: 0 0 0 auto;
+  }
+  .technique-try { grid-area: try; align-self: start; }
+}

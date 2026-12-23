@@ -1,8 +1,8 @@
 import { DIFFICULTIES } from "../engine/difficulty";
 import type { Difficulty } from "../engine/difficulty";
 import type { Puzzle } from "../engine/generate";
-import { isSolved, newGame } from "./game";
-import type { Game } from "./game";
+import { fromSaved, isCount, isPuzzle, isRecord, isSolved, newGame, toSaved } from "./game";
+import type { Game, SavedGame } from "./game";
 import { DEFAULT_SETTINGS, elapsedAt, newSession, reduceSession } from "./session";
 import type { Session, SessionAction, Settings } from "./session";
 
@@ -33,7 +33,7 @@ export interface AppState {
 /** What survives closing the app. */
 interface Saved {
   version: 1;
-  game: Game | null;
+  game: SavedGame | null;
   settings: Settings;
   records: AppState["records"];
   /** Puzzles made ahead of time so that new games start at once. */
@@ -51,7 +51,7 @@ export interface StoreOptions {
 /** The app's state and everything that changes it. Works with React's `useSyncExternalStore`. */
 export class Store {
   private state: AppState;
-  private stock: Saved["stock"];
+  private readonly stock: Saved["stock"];
   private readonly listeners = new Set<() => void>();
   private readonly now: () => number;
   private making: AbortController | null = null;
@@ -60,11 +60,12 @@ export class Store {
   constructor(private readonly options: StoreOptions) {
     this.now = options.now ?? Date.now;
     const saved = this.load();
-    this.stock = saved?.stock ?? {};
+    const game = fromSaved(saved.game);
+    this.stock = readLevels(saved.stock, (puzzle) => (isPuzzle(puzzle) ? puzzle : null));
     this.state = {
-      session: saved?.game && !isSolved(saved.game) ? newSession(saved.game) : null,
-      settings: { ...DEFAULT_SETTINGS, ...saved?.settings },
-      records: saved?.records ?? {},
+      session: game && !isSolved(game) ? newSession(game) : null,
+      settings: readSettings(saved.settings),
+      records: readLevels(saved.records, readTally),
       making: null,
       result: null,
     };
@@ -84,17 +85,19 @@ export class Store {
     const next = reduceSession(session, action, settings, this.now());
     if (next === session) return;
     const justSolved = isSolved(next.game) && !isSolved(session.game);
-    this.set({ session: next, ...(justSolved ? this.recordResult(next.game) : {}) });
+    const outcome = justSolved ? this.recordResult(next.game) : action.type === "restart" ? { result: null } : {};
+    this.set({ session: next, ...outcome });
     if (next.game !== session.game) this.save();
   };
 
   /** Starts a new game, replacing the current one. Resolves to false when cancelled or when making a puzzle failed. */
   readonly startGame = async (difficulty: Difficulty): Promise<boolean> => {
-    this.making?.abort();
+    this.cancelStart();
     const ready = this.stock[difficulty];
     if (ready) {
       delete this.stock[difficulty];
       this.begin(ready);
+      void this.stockUp();
       return true;
     }
     const controller = new AbortController();
@@ -104,21 +107,25 @@ export class Store {
       const puzzle = await this.options.makePuzzle(difficulty, controller.signal);
       if (controller.signal.aborted) return false;
       this.begin(puzzle);
+      void this.stockUp();
       return true;
     } catch (error) {
-      if (!controller.signal.aborted) console.error("Could not make a puzzle", error);
+      if (controller.signal.aborted) return false;
+      console.error("Could not make a puzzle", error);
+      this.cancelStart();
       return false;
-    } finally {
-      if (this.making === controller) {
-        this.making = null;
-        this.set({ making: null });
-      }
     }
   };
 
-  readonly cancelStart = () => this.making?.abort();
+  readonly cancelStart = () => {
+    if (!this.making) return;
+    this.making.abort();
+    this.making = null;
+    this.set({ making: null });
+  };
 
   readonly begin = (puzzle: Puzzle) => {
+    this.cancelStart();
     this.set({ session: newSession(newGame(puzzle)), result: null });
     this.save();
   };
@@ -128,9 +135,9 @@ export class Store {
     if (this.isStocking) return;
     this.isStocking = true;
     try {
-      for (const difficulty of DIFFICULTIES) {
-        if (this.stock[difficulty]) continue;
-        this.stock[difficulty] = await this.options.makePuzzle(difficulty, new AbortController().signal);
+      // Looks again after each puzzle, because a new game may have used one in the meantime.
+      for (let next = this.missing(); next; next = this.missing()) {
+        this.stock[next] = await this.options.makePuzzle(next, new AbortController().signal);
         this.save();
       }
     } catch (error) {
@@ -139,6 +146,10 @@ export class Store {
       this.isStocking = false;
     }
   };
+
+  private missing() {
+    return DIFFICULTIES.find((difficulty) => !this.stock[difficulty]);
+  }
 
   readonly changeSettings = (changes: Partial<Settings>) => {
     this.set({ settings: { ...this.state.settings, ...changes } });
@@ -168,7 +179,8 @@ export class Store {
   /** Runs after every move, and should also run when the app goes to the background to keep the time. */
   readonly save = () => {
     const { session, settings, records } = this.state;
-    const game = session && !isSolved(session.game) ? { ...session.game, elapsed: elapsedAt(session, this.now()) } : null;
+    const game =
+      session && !isSolved(session.game) ? { ...toSaved(session.game), elapsed: elapsedAt(session, this.now()) } : null;
     const saved: Saved = { version: 1, game, settings, records, stock: this.stock };
     try {
       this.options.storage?.setItem(KEY, JSON.stringify(saved));
@@ -177,12 +189,38 @@ export class Store {
     }
   };
 
-  private load(): Saved | null {
+  /** Other pages on the same address share the storage, so what is in there can be anything. */
+  private load(): Partial<Record<keyof Saved, unknown>> {
     try {
-      const saved = JSON.parse(this.options.storage?.getItem(KEY) ?? "null") as Saved | null;
-      return saved?.version === 1 ? saved : null;
+      const saved: unknown = JSON.parse(this.options.storage?.getItem(KEY) ?? "null");
+      return isRecord(saved) && saved.version === 1 ? saved : {};
     } catch {
-      return null;
+      return {};
     }
   }
+}
+
+function readLevels<T>(saved: unknown, read: (value: unknown) => T | null): Partial<Record<Difficulty, T>> {
+  const levels: Partial<Record<Difficulty, T>> = {};
+  for (const difficulty of DIFFICULTIES) {
+    const value = isRecord(saved) ? read(saved[difficulty]) : null;
+    if (value) levels[difficulty] = value;
+  }
+  return levels;
+}
+
+const readTally = (saved: unknown): Tally | null =>
+  isRecord(saved) && isCount(saved.solved) && (saved.best === null || isCount(saved.best))
+    ? { solved: saved.solved, best: saved.best }
+    : null;
+
+function readSettings(saved: unknown): Settings {
+  const { mistakes, cleanNotes, highlightPeers, showTimer } = isRecord(saved) ? saved : {};
+  const isOn = (value: unknown, usual: boolean) => (typeof value === "boolean" ? value : usual);
+  return {
+    mistakes: mistakes === "instant" || mistakes === "conflicts" || mistakes === "never" ? mistakes : DEFAULT_SETTINGS.mistakes,
+    cleanNotes: isOn(cleanNotes, DEFAULT_SETTINGS.cleanNotes),
+    highlightPeers: isOn(highlightPeers, DEFAULT_SETTINGS.highlightPeers),
+    showTimer: isOn(showTimer, DEFAULT_SETTINGS.showTimer),
+  };
 }

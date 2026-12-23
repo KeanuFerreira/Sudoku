@@ -17,6 +17,7 @@
   height: 100%;
 }
 .board-row { display: contents; }
+.cell:focus-visible { outline-offset: -3px; }
 
 .cell {
   position: relative;
@@ -45,6 +46,8 @@
 .cell[data-background="blocker"] { background: var(--cell-blocker); }
 .cell[data-background="tip-area"] { background: var(--marker-area); }
 .cell[data-background="tip-pattern"] { background: var(--marker-area); box-shadow: inset 0 0 0 2px var(--marker); }
+/* Tips speak of yellow and green cells, so the frame matches the notes inside. */
+.cell[data-background="tip-pattern"]:has(.is-other):not(:has(.is-key)) { box-shadow: inset 0 0 0 2px var(--marker-other); }
 .cell[data-background="tip-target"] { background: var(--marker-target); color: var(--on-marker); }
 
 .notes {
@@ -54,12 +57,18 @@
   height: 100%;
   padding: 3%;
   color: var(--pencil);
-  font-size: 2.95cqw;
+  font-size: 3.2cqw;
   font-weight: 500;
 }
+.cell[data-background="selected"] > .notes { color: var(--print); }
 .note { display: grid; place-items: center; border-radius: 3px; }
 .note.is-focus { color: var(--on-pen); background: var(--pen); font-weight: 700; }
+.note.is-removed {
+  color: var(--red);
+  background: var(--cell-blocker);
+  font-weight: 700;
+  text-decoration: line-through;
+  text-decoration-thickness: max(1px, 0.25cqw);
+}
 .note.is-key { color: var(--on-marker); background: var(--marker); font-weight: 700; }
 .note.is-other { color: var(--on-marker); background: var(--marker-other); font-weight: 700; }
-.note.is-removed { color: var(--red); font-weight: 700; text-decoration: line-through; text-decoration-thickness: 2px; }
-.note.is-removed.is-key, .note.is-removed.is-other { color: var(--on-marker); }

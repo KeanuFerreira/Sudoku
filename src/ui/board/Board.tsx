@@ -1,5 +1,5 @@
 import { memo } from "react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import { cellAt, cellName, digitsIn, DIGITS, has } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
 import type { CellLook } from "../../game/session";
@@ -65,13 +65,15 @@ const CellSquare = memo(
         aria-label={describeCell(cell, look)}
         aria-selected={isSelected}
         tabIndex={tabIndex}
+        style={{ "--wave": row + column } as CSSProperties}
       >
         {digit ? (
           <span className="cell-digit" aria-hidden="true">{digit}</span>
         ) : look.notes ? (
           <span className="notes" aria-hidden="true">
+            {/* The space keeps 2 and 7 from being taken for 27 by software that reads the text. */}
             {DIGITS.map((d) => (
-              <span key={d} className={noteClass(look, d)}>{has(look.notes, d) ? d : ""}</span>
+              <span key={d} className={noteClass(look, d)}>{has(look.notes, d) ? `${d} ` : ""}</span>
             ))}
           </span>
         ) : null}
