@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { newGame } from "../src/game/game";
+import { DEFAULT_SETTINGS, newSession, reduceSession } from "../src/game/session";
+import type { Session, SessionAction } from "../src/game/session";
+import { statusOf as statusWith } from "../src/ui/play/status";
+import { puzzleFrom, samplePuzzle, SOLUTION } from "./helpers";
+
+const start = newSession(newGame(samplePuzzle));
+const play = (...actions: SessionAction[]) => playFrom(start, ...actions);
+const playFrom = (session: Session, ...actions: SessionAction[]) =>
+  actions.reduce((now, action) => reduceSession(now, action, DEFAULT_SETTINGS, 0), session);
+
+const statusOf = (session: Session) => statusWith(session, DEFAULT_SETTINGS);
+
+const notes: SessionAction = { type: "set-notes-mode", on: true };
+const tap = (cell: number): SessionAction => ({ type: "tap", cell });
+const press = (digit: number): SessionAction => ({ type: "press", digit });
+
+describe("statusOf", () => {
+  it("gives a different hint after each move while nothing is going on", () => {
+    const later = play(tap(2), press(4), { type: "deselect" });
+    expect(statusOf(start)).toBe("Tap a cell, or pick a digit first.");
+    expect(statusOf(later)).toBe("Drag across cells to note them together.");
+  });
+
+  it("says what the digit in hand will do", () => {
+    expect(statusOf(play(press(5)))).toBe("5 in hand. Tap cells to place it.");
+    expect(statusOf(play(notes, press(5)))).toBe("Tap or drag over cells to note 5.");
+  });
+
+  it("says when every copy of the digit in hand is placed", () => {
+    const [row, rest] = [SOLUTION.slice(0, 9), SOLUTION.slice(9)];
+    const almostSolved = newSession(newGame(puzzleFrom(row.replace("4", ".") + rest)));
+    expect(statusOf(playFrom(almostSolved, press(5)))).toBe("Every 5 is on the board.");
+    expect(statusOf(playFrom(almostSolved, press(4)))).toBe("4 in hand. Tap cells to place it.");
+    expect(statusOf(playFrom(almostSolved, tap(2), press(4)))).toBe("Solved.");
+  });
+
+  it("does not count a digit that is marked wrong as placed", () => {
+    const missingTwo = newSession(newGame(puzzleFrom(SOLUTION.replace("53467", "5.467").replace("672195", "672.95"))));
+    const wrong = playFrom(missingTwo, tap(12), press(3), { type: "deselect" }, press(3));
+    expect(statusOf(wrong)).toBe("3 in hand. Tap cells to place it.");
+    expect(statusWith(wrong, { ...DEFAULT_SETTINGS, mistakes: "never" })).toBe("Every 3 is on the board.");
+  });
+
+  it("says how digits go into the selected cell", () => {
+    expect(statusOf(play(tap(2)))).toBe("Press a digit to place it. Hold it for a note.");
+    expect(statusOf(play(notes, tap(2)))).toBe("Press digits to note them. Hold one to place it.");
+    expect(statusOf(play(tap(0)))).toBe("This 5 is printed, so it stays.");
+  });
+
+  it("says how to change a digit the player wrote", () => {
+    expect(statusOf(play(tap(2), press(4)))).toBe("Press 4 again to take it off.");
+    expect(statusOf(play(tap(2), press(4), notes))).toBe("Erase this digit to write notes here.");
+  });
+
+  it("says that several cells take notes in either mode", () => {
+    const drag: SessionAction[] = [{ type: "touch-start", cell: 2 }, { type: "touch-move", cell: 3 }, { type: "touch-end" }];
+    expect(statusOf(play(...drag))).toBe("2 cells selected. Digits go in as notes.");
+    expect(statusOf(play(notes, ...drag))).toBe("2 cells selected. Digits go in as notes.");
+  });
+
+  it("names the digit that is in the way of a note until the next move", () => {
+    const blocked = play(notes, tap(2), press(5));
+    expect(statusOf(blocked)).toBe("There is already a 5 in line with this cell.");
+    expect(statusOf(playFrom(blocked, tap(3)))).toBe("Press digits to note them. Hold one to place it.");
+    expect(statusOf(play(notes, press(5), tap(2)))).toBe("There is already a 5 in line with this cell.");
+  });
+
+  it("speaks of several cells when the note fits none of them", () => {
+    const blocked = play({ type: "touch-start", cell: 2 }, { type: "touch-move", cell: 3 }, { type: "touch-end" }, press(5));
+    expect(statusOf(blocked)).toBe("There is already a 5 in line with these cells.");
+  });
+});

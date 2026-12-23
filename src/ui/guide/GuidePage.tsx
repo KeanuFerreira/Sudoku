@@ -1,3 +1,160 @@
+import { useEffect } from "react";
+import { DIFFICULTIES, DIFFICULTY_INFO, TECHNIQUE_IDS, TECHNIQUES } from "../../engine/difficulty";
+import type { Difficulty } from "../../engine/difficulty";
+import { hrefFor, previousRoute } from "../router";
+import { TECHNIQUE_TEXTS } from "./content";
+import { Chevron, GuideBar } from "./GuideBar";
+import { DragPicture, PaintPicture, PlacingPicture } from "./NotesPictures";
+import "./guide.css";
+
 export function GuidePage() {
-  return <main>Guide</main>;
+  useEffect(returnToLastTechnique, []);
+  return (
+    <main className="guide">
+      <GuideBar backTo="home" />
+      <h1 className="guide-title">Guide</h1>
+      <div className="guide-columns">
+        <div>
+          <HowToPlay />
+          <WritingNotes />
+          <AskingForTips />
+          <Shortcuts />
+        </div>
+        <Techniques />
+      </div>
+    </main>
+  );
 }
+
+/** Keeps the player's place in the list after reading about a technique. */
+function returnToLastTechnique() {
+  const last = previousRoute();
+  if (last?.page !== "technique") return;
+  // The app scrolls each new page to the top in an effect that runs after this one.
+  queueMicrotask(() => {
+    const row = document.querySelector<HTMLElement>(`.guide-technique[href="${hrefFor(last)}"]`);
+    row?.scrollIntoView({ block: "center" });
+    row?.focus({ preventScroll: true });
+  });
+}
+
+const HowToPlay = () => (
+  <section className="guide-section">
+    <h2>How to play</h2>
+    <p>
+      Fill the board so that every row, every column and every 3 by 3 box has the digits 1 to 9, once each.
+      The printed digits are your start and never change. You never have to guess: there is only one solution,
+      and you can reason your way to it.
+    </p>
+  </section>
+);
+
+const WritingNotes = () => (
+  <section className="guide-section">
+    <h2>Writing notes</h2>
+    <p>
+      Notes are small digits that remind you what could go in a cell. Turn on Notes, pick a cell and press digits
+      to add them or take them out. There are quicker ways too.
+    </p>
+    <ul className="guide-ways">
+      <li className="has-picture">
+        <DragPicture />
+        <div>
+          <h3>Note several cells at once</h3>
+          <p>Drag across the cells, then press digits. Each one is noted in every cell where it can go.</p>
+        </div>
+      </li>
+      <li className="has-picture">
+        <PaintPicture />
+        <div>
+          <h3>Take a digit in hand</h3>
+          <p>With no cell selected, press a digit. Then tap cells to write it, or turn on Notes and drag to note it as you go.</p>
+        </div>
+      </li>
+      <li>
+        <h3>Hold a digit</h3>
+        <p>It is noted in the selected cell, without turning on Notes.</p>
+      </li>
+      <li>
+        <h3>Fill notes</h3>
+        <p>Writes every possible digit in every empty cell, ready for you to cross off.</p>
+      </li>
+      <li>
+        <h3>Let notes tidy themselves</h3>
+        <p>Place a digit and it goes from the notes in its row, column and box. Erase it and the cell's own notes come back.</p>
+        <PlacingPicture />
+      </li>
+      <li>
+        <h3>Undo anything</h3>
+        <p>Undo takes back any of this, one step at a time.</p>
+      </li>
+    </ul>
+  </section>
+);
+
+const AskingForTips = () => (
+  <section className="guide-section">
+    <h2>Asking for a tip</h2>
+    <p>A tip finds the easiest next step and gives away only as much as you want.</p>
+    <ol className="guide-stages">
+      <li><mark>A nudge</mark> names the technique and where to look.</li>
+      <li><mark>Show me</mark> marks the pattern on the board and explains why it works.</li>
+      <li><mark>The last button</mark> makes the move for you: it places the digit or removes the notes.</li>
+    </ol>
+    <p>If a digit on the board is wrong, the tip says so first.</p>
+  </section>
+);
+
+const SHORTCUTS: [keys: string[], action: string][] = [
+  [["1", "to", "9"], "Write a digit"],
+  [["Shift", "1", "to", "9"], "Note a digit"],
+  [["N"], "Turn Notes on or off"],
+  [["Arrows"], "Move to another cell"],
+  [["Shift", "Arrows"], "Select more cells"],
+  [["Backspace"], "Erase"],
+  [[/Mac|iP/.test(navigator.platform) ? "Cmd" : "Ctrl", "Z"], "Undo"],
+  [["H"], "Ask for a tip"],
+];
+
+const Shortcuts = () => (
+  <section className="guide-section guide-shortcuts">
+    <h2>Keyboard shortcuts</h2>
+    <dl>
+      {SHORTCUTS.map(([keys, action]) => (
+        <div key={action}>
+          <dt>{keys.map((key) => (key === "to" ? " to " : <kbd key={key}>{key}</kbd>))}</dt>
+          <dd>{action}</dd>
+        </div>
+      ))}
+    </dl>
+  </section>
+);
+
+const Techniques = () => (
+  <section className="guide-section">
+    <h2>Techniques</h2>
+    <p>
+      Each one comes with an example to try. Two cells <em>see</em> each other when they share a row, column or box.
+    </p>
+    {DIFFICULTIES.map((difficulty) => <TechniqueGroup key={difficulty} difficulty={difficulty} />)}
+  </section>
+);
+
+const TechniqueGroup = ({ difficulty }: { difficulty: Difficulty }) => (
+  <>
+    <h3 className="guide-group">{DIFFICULTY_INFO[difficulty].name}</h3>
+    <ul className="guide-list">
+      {TECHNIQUE_IDS.filter((id) => TECHNIQUES[id].difficulty === difficulty).map((id) => (
+        <li key={id}>
+          <a className="guide-technique" href={hrefFor({ page: "technique", technique: id })}>
+            <span>
+              <strong>{TECHNIQUES[id].name}</strong>
+              <span>{TECHNIQUE_TEXTS[id].summary}</span>
+            </span>
+            <Chevron direction="right" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  </>
+);

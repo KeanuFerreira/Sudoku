@@ -19,6 +19,10 @@ export const TECHNIQUES = {
   "naked-single": { name: "Naked Single", difficulty: "medium" },
   pointing: { name: "Pointing Digits", difficulty: "medium" },
   claiming: { name: "Claiming Digits", difficulty: "medium" },
+  "shared-view": { name: "Shared View", difficulty: "medium" },
+  thermometer: { name: "Thermometer", difficulty: "medium" },
+  dot: { name: "Dot", difficulty: "medium" },
+  cage: { name: "Cage Sum", difficulty: "medium" },
   "naked-pair": { name: "Naked Pair", difficulty: "hard" },
   "hidden-pair": { name: "Hidden Pair", difficulty: "hard" },
   "naked-triple": { name: "Naked Triple", difficulty: "hard" },
@@ -41,4 +45,7 @@ export const TECHNIQUES = {
 
 export type Technique = keyof typeof TECHNIQUES;
 export const TECHNIQUE_IDS = Object.keys(TECHNIQUES) as Technique[];
+/** These need the extra rule of a game mode. */
+export const TWIST_TECHNIQUES: readonly Technique[] = ["shared-view", "thermometer", "dot", "cage"];
+export const CLASSIC_TECHNIQUES = TECHNIQUE_IDS.filter((id) => !TWIST_TECHNIQUES.includes(id));
 export const isHarder = (a: Difficulty, b: Difficulty) => DIFFICULTIES.indexOf(a) > DIFFICULTIES.indexOf(b);

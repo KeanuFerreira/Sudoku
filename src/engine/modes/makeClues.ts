@@ -19,7 +19,7 @@ export function placeDots(solution: Values, random: Random, count: number): Clue
   return shuffled(pairs, random).slice(0, count).map((cells) => ({ kind: "dot", cells }));
 }
 
-/** Draws cages of 2 to 4 cells that don't touch corners to form a bigger block than needed. */
+/** Draws cages of two to four cells in one piece, all with different digits. */
 export function drawCages(solution: Values, random: Random, count: number): Clue[] {
   const taken = new Set<Cell>();
   const clues: Clue[] = [];

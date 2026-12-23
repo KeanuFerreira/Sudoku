@@ -2,8 +2,7 @@ import type { Technique } from "./difficulty";
 import { ALL_DIGITS, bit, CELLS, has } from "./grid";
 import type { Cell, Digit, House, Mask, Values } from "./grid";
 import { ruledOutByClue } from "./modes/clues";
-import type { TwistTechnique } from "./modes/twists";
-import { CLASSIC, digitsSeenBy } from "./rules";
+import { boxes, CLASSIC, cluesAt, digitsSeenBy, sight } from "./rules";
 import type { Rules } from "./rules";
 
 /** A digit in a particular cell: a placement, a note or a candidate. */
@@ -14,7 +13,7 @@ export interface CellDigit {
 
 /** One logical move, with everything needed to show and explain it. */
 export interface Step {
-  technique: Technique | TwistTechnique;
+  technique: Technique;
   /** Digits this step proves. Empty for steps that only rule candidates out. */
   placements: CellDigit[];
   /** Candidates this step rules out. Lists only candidates that are actually on the board. */
@@ -25,8 +24,8 @@ export interface Step {
   other: CellDigit[];
   /** Rows, columns and boxes to shade. */
   houses: House[];
-  /** Other cells to shade, such as a thermometer or the digit that rules a cell out. */
-  area?: readonly Cell[];
+  /** Other cells to shade: the clue the step is about, or what the twist rules a digit out with. */
+  area: Cell[];
   /** Points at the area without giving the move away. */
   nudge: string;
   /** Why the step works, in plain words. */
@@ -35,12 +34,21 @@ export interface Step {
 
 /** Digits on the board plus the digits still possible in each empty cell. Techniques read this and return a `Step`. */
 export class Board {
+  readonly houses: Rules["houses"];
+  readonly peers: Rules["peers"];
+  readonly houseName: Rules["houseName"];
+  readonly inHouse: Rules["inHouse"];
+  private readonly sight: readonly Uint8Array[];
+
   private constructor(
     readonly values: number[],
     /** 81 digit sets; 0 for cells that hold a digit. */
     readonly candidates: Mask[],
     readonly rules: Rules,
-  ) {}
+  ) {
+    ({ houses: this.houses, peers: this.peers, houseName: this.houseName, inHouse: this.inHouse } = rules);
+    this.sight = sight(rules);
+  }
 
   /**
    * Starts with every digit the rules allow in each empty cell.
@@ -56,25 +64,22 @@ export class Board {
     );
   }
 
-  get houses() {
-    return this.rules.houses;
-  }
-  get peers() {
-    return this.rules.peers;
-  }
-  sees(a: Cell, b: Cell) {
-    return this.rules.sees(a, b);
-  }
-  houseName(house: House) {
-    return this.rules.houseName(house);
-  }
-
   clone(): Board {
     return new Board([...this.values], [...this.candidates], this.rules);
   }
 
   get isFull() {
     return !this.values.includes(0);
+  }
+
+  /** True when two cells can't hold the same digit. */
+  sees(a: Cell, b: Cell) {
+    return this.sight[a][b] === 1;
+  }
+
+  /** The box a cell is in. */
+  boxOf(cell: Cell): House {
+    return boxes(this.rules)[cell];
   }
 
   allows(cell: Cell, digit: Digit) {
@@ -92,7 +97,7 @@ export class Board {
     this.candidates[cell] = 0;
     const keep = ~bit(digit);
     for (const peer of this.peers[cell]) this.candidates[peer] &= keep;
-    for (const clue of this.rules.cluesAt[cell]) {
+    for (const clue of cluesAt(this.rules)[cell]) {
       for (const other of clue.cells) this.candidates[other] &= ~ruledOutByClue(clue, other, this.values);
     }
   }
@@ -117,5 +122,6 @@ export const makeStep = (step: Pick<Step, "technique" | "nudge" | "explanation">
   key: [],
   other: [],
   houses: [],
+  area: [],
   ...step,
 });

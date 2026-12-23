@@ -63,17 +63,6 @@ export function parseGrid(text: string): number[] {
 }
 export const formatGrid = (values: Values) => values.map((v) => v || ".").join("");
 
-/** Digits already used in the cell's row, column and box, not counting the cell itself. */
-export function digitsSeenBy(cell: Cell, values: Values): Mask {
-  let mask = 0;
-  for (const peer of PEERS[cell]) if (values[peer]) mask |= bit(values[peer]);
-  return mask;
-}
-
-/** Cells whose digit is repeated in their row, column or box. */
-export const conflictsIn = (values: Values): Cell[] =>
-  CELLS.filter((cell) => values[cell] && has(digitsSeenBy(cell, values), values[cell]));
-
 // Names for people
 
 const BOX_NAMES = [

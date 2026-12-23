@@ -1,11 +1,12 @@
 import { Board } from "../board";
 import { isHarder } from "../difficulty";
 import type { Difficulty } from "../difficulty";
+import { fits } from "../generate";
 import type { Puzzle, Random } from "../generate";
 import { CELLS, formatGrid } from "../grid";
 import type { Cell, Values } from "../grid";
-import { nextStep, solveByLogic } from "../logic";
-import { CLASSIC } from "../rules";
+import { nextStep } from "../logic";
+import { CLASSIC, cluesAt } from "../rules";
 import type { Rules } from "../rules";
 import type { Clue } from "./clues";
 import { bendBoxes } from "./layouts";
@@ -34,7 +35,7 @@ export function attempt(mode: Mode, difficulty: Difficulty, random: Random): Puz
   const rules = rulesFor(twist);
   const givens = thin(solution, rules, random);
   help(givens, solution, rules, difficulty, random);
-  if (solveByLogic(givens, difficulty, rules).difficulty !== difficulty || !needsTwist(givens)) return null;
+  if (!fits(givens, difficulty, rules) || !needsTwist(givens)) return null;
   return {
     id: Math.floor(random() * 2 ** 48).toString(36),
     givens: formatGrid(givens),
@@ -61,8 +62,8 @@ function cluesFor(mode: Mode, solution: Values, isSparse: boolean, random: Rando
   switch (mode) {
     case "even": return shadeEvens(solution, random, 16);
     case "thermo": return layThermometers(solution, random, 6);
-    case "dots": return placeDots(solution, random, isSparse ? 12 : 18);
-    case "cages": return drawCages(solution, random, isSparse ? 9 : 12);
+    case "dots": return placeDots(solution, random, isSparse ? 10 : 18);
+    case "cages": return drawCages(solution, random, isSparse ? 8 : 12);
     default: return null;
   }
 }
@@ -96,12 +97,12 @@ function help(givens: number[], solution: Values, rules: Rules, difficulty: Diff
   }
 }
 
-const isPlain = (cell: Cell, rules: Rules) => !rules.cluesAt[cell].length;
+const isPlain = (cell: Cell, rules: Rules) => !cluesAt(rules)[cell].length;
 
 /** True when a beginner would have to hunt, because fewer than three cells can be filled right now. */
 function isFiddly(board: Board): boolean {
   const ready = new Set<Cell>();
-  for (const house of board.houses) {
+  for (const house of board.rules.houses) {
     let once = 0;
     let twice = 0;
     for (const cell of house) {

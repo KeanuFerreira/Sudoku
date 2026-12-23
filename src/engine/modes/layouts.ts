@@ -1,9 +1,8 @@
 import type { Random } from "../generate";
-import { boxOf, cellAt, CELLS, columnOf, houseName, HOUSES, rowOf } from "../grid";
-import type { Cell, House } from "../grid";
+import { boxOf, cellAt, CELLS, columnOf, HOUSES, rowOf } from "../grid";
+import type { Cell } from "../grid";
 import { makeRules } from "../rules";
 import type { Rules } from "../rules";
-import type { Mode } from "./modes";
 
 const nine = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
@@ -25,15 +24,18 @@ export const KNIGHT_PAIRS: readonly (readonly [Cell, Cell])[] = CELLS.flatMap((c
     .map(([row, column]) => [cell, cellAt(row, column)] as const),
 );
 
-const withExtra = (mode: Mode, houses: readonly (readonly Cell[])[], name: (index: number) => string): Rules =>
-  makeRules({
-    mode,
-    houses: [...HOUSES, ...houses],
-    houseName: (house) => (house < 27 ? houseName(house) : name(house - 27)),
-  });
-
-export const DIAGONAL_RULES = withExtra("diagonal", DIAGONALS, (i) => `the diagonal from the ${["top left", "top right"][i]}`);
-export const WINDOWS_RULES = withExtra("windows", WINDOWS, (i) => `the ${CORNERS[i]} window`);
+export const DIAGONAL_RULES = makeRules({
+  mode: "diagonal",
+  houses: [...HOUSES, ...DIAGONALS],
+  extraKind: "diagonal",
+  extraName: (i) => `the diagonal from the ${["top left", "top right"][i]}`,
+});
+export const WINDOWS_RULES = makeRules({
+  mode: "windows",
+  houses: [...HOUSES, ...WINDOWS],
+  extraKind: "window",
+  extraName: (i) => `the ${CORNERS[i]} window`,
+});
 export const KNIGHT_RULES = makeRules({ mode: "knight", houses: HOUSES, pairs: KNIGHT_PAIRS });
 
 // Jigsaw
@@ -45,7 +47,6 @@ export const jigsawRules = (regions: Regions): Rules =>
   makeRules({
     mode: "jigsaw",
     houses: [...HOUSES.slice(0, 18), ...nine.map((region) => CELLS.filter((cell) => regions[cell] === String(region)))],
-    houseName: (house: House) => (house < 18 ? houseName(house) : "the shaded shape"),
   });
 
 const touching = CELLS.map((a) =>
@@ -57,16 +58,20 @@ const opposite = (cell: Cell): Cell => 80 - cell;
 
 /**
  * Bends the usual boxes out of shape by swapping cells between neighbors. The result looks the same upside down,
- * which makes it look designed rather than accidental.
+ * which makes it look designed rather than accidental. Every box keeps most of its cells, so that it is still
+ * the top-left box, the center box and so on.
  */
 export function bendBoxes(random: Random, swaps = 20): Regions {
-  let regions = CELLS.map(boxOf);
-  for (let done = 0; done < swaps; ) {
-    const next = swapCells(regions, random);
-    if (!next) continue;
-    regions = next;
-    done++;
-  }
+  let regions: readonly number[];
+  do {
+    regions = CELLS.map(boxOf);
+    for (let done = 0; done < swaps; ) {
+      const next = swapCells(regions, random);
+      if (!next) continue;
+      regions = next;
+      done++;
+    }
+  } while (nine.some((box) => CELLS.filter((cell) => boxOf(cell) === box && regions[cell] === box).length < 5));
   return regions.join("");
 }
 

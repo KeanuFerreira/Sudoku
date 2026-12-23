@@ -1,0 +1,84 @@
+.settings {
+  max-width: 600px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(4px + var(--safe-top)) calc(16px + var(--safe-right)) calc(32px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.settings h1 { margin-top: 8px; font-size: 1.875rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+.settings-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  margin-left: -8px;
+  padding-right: 12px;
+  font-weight: 550;
+  text-decoration: none;
+}
+.settings-back svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings-group { min-width: 0; margin: 20px 0 0; padding: 0; border: 0; }
+.settings-group legend { padding: 0 0 8px; font-size: 1.125rem; font-weight: 700; }
+.settings-list { overflow: hidden; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.settings-row + .settings-row { border-top: 1px solid var(--rule); }
+.settings-row:active { background: var(--surface-sunken); }
+.settings-row:has(:focus-visible) { outline: 3px solid var(--pen); outline-offset: -3px; }
+.settings-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.settings-name { font-weight: 600; }
+.settings-summary { color: var(--print-soft); font-size: 0.9375rem; line-height: 1.35; }
+
+.settings-radio, .settings-switch {
+  flex: none;
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  outline: 0;
+  cursor: pointer;
+}
+.settings-radio {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--print-soft);
+  border-radius: 50%;
+}
+.settings-radio:checked { border: 7px solid var(--pen); }
+
+.settings-switch {
+  display: flex;
+  width: 52px;
+  height: 32px;
+  padding: 4px;
+  border: 2px solid var(--print-soft);
+  border-radius: 16px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+.settings-switch::before {
+  content: "";
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--print-soft);
+  transition: transform 0.15s, background-color 0.15s;
+}
+.settings-switch:checked { background: var(--pen); border-color: var(--pen); }
+.settings-switch:checked::before { background: var(--on-pen); transform: translateX(20px); }

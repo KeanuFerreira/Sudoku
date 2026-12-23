@@ -1,5 +1,10 @@
-import { ALL_DIGITS, boxOf, columnOf, digitsIn, rowOf, sizeOf } from "./grid";
+import { ALL_DIGITS, boxOf, CELLS, columnOf, digitsIn, rowOf, sizeOf } from "./grid";
 import type { Values } from "./grid";
+
+// Looked up rather than worked out: making a puzzle asks for these millions of times.
+const ROW = CELLS.map(rowOf);
+const COLUMN = CELLS.map(columnOf);
+const BOX = CELLS.map(boxOf);
 
 /**
  * Finds up to `limit` solutions by search rather than human logic. Used to prove that a puzzle has exactly one.
@@ -7,9 +12,9 @@ import type { Values } from "./grid";
  */
 export function findSolutions(grid: Values, limit = 2): number[][] {
   const values = [...grid];
-  const rows = new Array<number>(9).fill(0);
-  const columns = new Array<number>(9).fill(0);
-  const boxes = new Array<number>(9).fill(0);
+  const rows = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const columns = [...rows];
+  const boxes = [...rows];
   const empty: number[] = [];
   const solutions: number[][] = [];
 
@@ -19,10 +24,10 @@ export function findSolutions(grid: Values, limit = 2): number[][] {
       continue;
     }
     const mask = 1 << (values[cell] - 1);
-    if ((rows[rowOf(cell)] | columns[columnOf(cell)] | boxes[boxOf(cell)]) & mask) return [];
-    rows[rowOf(cell)] |= mask;
-    columns[columnOf(cell)] |= mask;
-    boxes[boxOf(cell)] |= mask;
+    if ((rows[ROW[cell]] | columns[COLUMN[cell]] | boxes[BOX[cell]]) & mask) return [];
+    rows[ROW[cell]] |= mask;
+    columns[COLUMN[cell]] |= mask;
+    boxes[BOX[cell]] |= mask;
   }
 
   // Cells before `depth` in `empty` are filled; the rest are still open.
@@ -36,15 +41,21 @@ export function findSolutions(grid: Values, limit = 2): number[][] {
     let bestCount = 10;
     for (let k = depth; k < empty.length && bestCount > 1; k++) {
       const cell = empty[k];
-      const options = ALL_DIGITS & ~(rows[rowOf(cell)] | columns[columnOf(cell)] | boxes[boxOf(cell)]);
+      const options = ALL_DIGITS & ~(rows[ROW[cell]] | columns[COLUMN[cell]] | boxes[BOX[cell]]);
       const count = sizeOf(options);
-      if (count < bestCount) [best, bestOptions, bestCount] = [k, options, count];
+      if (count >= bestCount) continue;
+      best = k;
+      bestOptions = options;
+      bestCount = count;
     }
     if (bestCount === 0) return;
 
     const cell = empty[best];
-    [empty[best], empty[depth]] = [empty[depth], cell];
-    const [r, c, b] = [rowOf(cell), columnOf(cell), boxOf(cell)];
+    empty[best] = empty[depth];
+    empty[depth] = cell;
+    const r = ROW[cell];
+    const c = COLUMN[cell];
+    const b = BOX[cell];
     for (const digit of digitsIn(bestOptions)) {
       const mask = 1 << (digit - 1);
       values[cell] = digit;
@@ -58,7 +69,8 @@ export function findSolutions(grid: Values, limit = 2): number[][] {
       if (solutions.length >= limit) break;
     }
     values[cell] = 0;
-    [empty[best], empty[depth]] = [empty[depth], empty[best]];
+    empty[depth] = empty[best];
+    empty[best] = cell;
   };
 
   search(0);

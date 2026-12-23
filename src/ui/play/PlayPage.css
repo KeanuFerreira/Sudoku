@@ -1,0 +1,272 @@
+/* The whole screen always fits: the board takes what the controls can spare, and nothing else sets its size. */
+.play {
+  height: 100dvh;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  position: relative;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.play-frame { container: play / size; height: 100%; }
+.play-layout {
+  --edge: 8px;
+  --header: 48px;
+  --panel-min: 184px;
+  --board: min(100cqw - 2 * var(--edge), 100cqh - var(--header) - var(--panel-min));
+  display: grid;
+  grid-template: "header" var(--header) "board" var(--board) "panel" minmax(0, 1fr) / minmax(0, max(var(--board), 100cqw - 2 * var(--edge)));
+  justify-content: center;
+  height: 100%;
+  padding-bottom: var(--edge);
+}
+.play-header { grid-area: header; }
+.play-board { grid-area: board; justify-self: center; width: var(--board); touch-action: none; }
+.play-panel { grid-area: panel; container: panel / size; display: grid; }
+.play-panel > * { grid-area: 1 / 1; min-width: 0; min-height: 0; }
+
+@container play (min-width: 600px) and (max-aspect-ratio: 1/1) {
+  .play-layout {
+    --edge: 20px;
+    --header: 60px;
+    --panel-min: 260px;
+    grid-template-columns: var(--board);
+  }
+}
+@container play (min-aspect-ratio: 1/1) {
+  .play-layout {
+    --panel-min: 270px;
+    --board: min(100cqh - 2 * var(--edge), 100cqw - 3 * var(--edge) - var(--panel-min), 960px);
+    grid-template: "board header" var(--header) "board panel" calc(var(--board) - var(--header)) / var(--board) minmax(0, 26rem);
+    column-gap: var(--edge);
+    place-content: center;
+    padding: 0 var(--edge);
+  }
+}
+@container play (min-aspect-ratio: 1/1) and (min-height: 480px) {
+  .play-layout { --edge: 20px; --header: 56px; }
+}
+
+/* Header */
+
+.play-header { display: grid; grid-template-columns: var(--touch) 1fr var(--touch); align-items: center; }
+.play-header-button {
+  display: grid;
+  place-items: center;
+  height: var(--touch);
+  border-radius: var(--radius-small);
+  color: var(--print);
+}
+.play-heading { display: flex; justify-content: center; align-items: baseline; gap: 10px; }
+.play-heading h1 { font-size: 1.125rem; font-weight: 650; }
+.play-timer { color: var(--print-soft); font-variant-numeric: tabular-nums; }
+.play-icon { width: 24px; height: 24px; }
+
+/* Controls */
+
+.play-controls {
+  display: grid;
+  grid-template:
+    "status status" 26px
+    "actions modes" var(--touch)
+    "keypad keypad" minmax(0, 1fr) / minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.play-controls[inert] { visibility: hidden; }
+.play-status {
+  grid-area: status;
+  align-self: center;
+  overflow: hidden;
+  color: var(--print-soft);
+  font-size: 0.875rem;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.play-actions { grid-area: actions; display: grid; grid-template-columns: repeat(4, auto); }
+.play-action {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  min-width: var(--touch);
+  border-radius: var(--radius-small);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.play-action:disabled { color: color-mix(in srgb, var(--print) 45%, transparent); }
+.play-action:active:enabled, .play-header-button:active { background: var(--surface-sunken); }
+
+.play-modes {
+  grid-area: modes;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--surface-sunken);
+  border-radius: var(--radius);
+}
+/* The clear border keeps the whole height touchable around the smaller white part. */
+.play-modes button {
+  border: 3px solid transparent;
+  border-radius: var(--radius);
+  background-clip: padding-box;
+  color: var(--print-soft);
+  font-weight: 500;
+}
+.play-modes [aria-pressed="true"] { background-color: var(--surface); color: var(--pen); font-weight: 650; }
+.play-modes [aria-pressed="true"]:last-child { color: var(--print); }
+
+.play-keypad {
+  grid-area: keypad;
+  display: grid;
+  grid-template: repeat(2, minmax(0, 6.25rem)) / repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  touch-action: none;
+}
+.play-key {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-width: 0;
+  background: var(--surface);
+  border-radius: var(--radius);
+  color: var(--pen);
+  touch-action: none;
+  transition: background-color 150ms, transform 150ms;
+}
+.play-key-digit { font-size: clamp(1.375rem, 12.5cqh, 2.25rem); font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.play-key-label { color: var(--print-soft); font-size: 0.75rem; line-height: 1.2; }
+.is-notes .play-key { color: var(--pencil); }
+.is-notes .play-key-digit { font-size: clamp(1.125rem, 9cqh, 1.625rem); }
+.play-key.is-done { background: transparent; color: var(--print-soft); }
+.play-key.is-noted { background: var(--cell-same); color: var(--pen); }
+.play-key.is-held { background: var(--pen); color: var(--on-pen); }
+.play-key.is-held .play-key-label { color: inherit; }
+.play-key.is-down, .play-erase:active:enabled { background: var(--cell-selected); transform: scale(0.95); transition: none; }
+.play-key.is-down, .play-key.is-down .play-key-label { color: var(--print); }
+.play-erase { color: var(--print); }
+.play-erase:disabled, .play-erase:disabled > * { color: color-mix(in srgb, var(--print) 45%, transparent); }
+
+@container panel (min-height: 300px) and (max-width: 560px) {
+  .play-controls { grid-template: "status" 28px "actions" 52px "modes" var(--touch) "keypad" minmax(0, 1fr) / minmax(0, 1fr); gap: 8px; }
+  .play-actions { grid-template-columns: repeat(4, 1fr); }
+}
+@container play (min-aspect-ratio: 1/1) {
+  .play-keypad { grid-template: repeat(3, minmax(0, 1fr)) minmax(var(--touch), 0.55fr) / repeat(3, minmax(0, 1fr)); max-height: 34rem; }
+  .play-key-digit { font-size: clamp(1.5rem, 7cqh, 2.75rem); }
+  .is-notes .play-key-digit { font-size: clamp(1.25rem, 5cqh, 1.875rem); }
+  .play-erase { grid-column: 1 / -1; }
+}
+@container play (min-aspect-ratio: 1/1) and (max-height: 480px) {
+  .play-controls {
+    grid-template: "status status" 22px "modes keypad" var(--touch) "actions keypad" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  .play-actions { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .play-action { background: var(--surface); border-radius: var(--radius); }
+}
+/* A narrow split view needs two lines for some of the words. */
+@container play (min-aspect-ratio: 1/1) and (min-height: 480px) {
+  .play-controls { grid-template-rows: 44px 52px var(--touch) minmax(0, 1fr); }
+  .play-status { white-space: normal; text-wrap: balance; }
+}
+@container play (min-width: 600px) and (min-height: 480px) {
+  .play-status { font-size: 1rem; }
+  .play-action, .play-key-label { font-size: 0.875rem; }
+}
+
+/* Tip */
+
+.play-tip {
+  display: grid;
+  grid-template: "title close" var(--touch) "message message" minmax(0, 1fr) "actions actions" auto / minmax(0, 1fr) var(--touch);
+  margin-top: 8px;
+  padding: 4px 4px 12px 16px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  outline: none;
+}
+.play-tip-title { grid-area: title; align-self: center; font-size: 1.0625rem; font-weight: 650; line-height: 1.2; }
+.play mark { padding: 1px 6px; margin-left: -6px; background: var(--marker); border-radius: 4px; color: var(--on-marker); }
+.play-tip-close { grid-area: close; display: grid; place-items: center; color: var(--print-soft); border-radius: var(--radius-small); }
+/* The fade shows that a long explanation goes on; the padding keeps its last line clear of it. */
+.play-tip-message {
+  grid-area: message;
+  padding: 0 12px 10px 0;
+  mask-image: linear-gradient(#000 calc(100% - 12px), transparent);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.play-tip-actions { grid-area: actions; display: flex; justify-content: flex-end; align-items: center; gap: 16px; padding-right: 8px; }
+.play-tip-more { display: grid; align-items: center; min-height: var(--touch); margin-right: auto; }
+.play-tip-action {
+  min-height: var(--touch);
+  padding: 0 20px;
+  background: var(--marker-target);
+  border-radius: var(--radius);
+  color: var(--on-marker);
+  font-weight: 650;
+}
+.play-tip-action:active { background: var(--marker); }
+@container panel (max-height: 260px) and (max-width: 560px) {
+  .play-tip { grid-template-rows: 40px minmax(0, 1fr) auto; margin-top: 6px; padding: 2px 4px 8px 14px; }
+  .play-tip-message { font-size: 0.9375rem; line-height: 1.35; }
+}
+@container panel (min-width: 700px) {
+  .play-tip { padding: 8px 8px 16px 20px; }
+  .play-tip-title, .play-tip-message { font-size: 1.125rem; }
+}
+@container play (min-aspect-ratio: 1/1) and (min-height: 480px) {
+  .play-tip { align-self: start; max-height: 100%; }
+}
+
+/* Dialogs */
+
+.play-dialog { margin: auto; padding: 0; background: var(--surface); border: 0; border-radius: 16px; color: var(--print); }
+.play-dialog::backdrop { background: color-mix(in srgb, var(--on-marker) 45%, transparent); }
+
+.play-menu { position: fixed; left: auto; bottom: auto; margin: 0; min-width: 13rem; border: 1px solid var(--rule); box-shadow: var(--shadow); }
+.play-menu::backdrop { background: transparent; }
+.play-menu ul { padding: 6px 0; }
+.play-menu :is(a, button) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  color: var(--print);
+  text-align: left;
+  text-decoration: none;
+}
+.play-menu :is(a, button):active { background: var(--surface-sunken); }
+.play-menu button:disabled { color: var(--print-soft); opacity: 0.6; }
+
+.play-sheet { width: min(22rem, 100vw - 32px); padding: 24px; }
+.play-sheet h2 { font-size: 1.375rem; font-weight: 650; line-height: 1.25; }
+.play-sheet h2 + p { margin-top: 8px; }
+.play-sheet-actions { display: grid; gap: 8px; margin-top: 24px; }
+.play-button { min-height: 48px; border-radius: var(--radius); background: var(--surface-sunken); font-weight: 600; }
+.play-button.is-main { background: var(--pen); color: var(--on-pen); }
+.play-button:disabled { opacity: 0.6; }
+
+.play-result dl { display: grid; margin-top: 16px; }
+.play-result dl > div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.play-result dt { color: var(--print-soft); }
+.play-result dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.play-result-problem:not(:empty) { margin-top: 12px; color: var(--red); }
+@media (max-height: 480px) {
+  .play-sheet { width: min(26rem, 100vw - 32px); padding: 20px; }
+  .play-sheet-actions { grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 20px; }
+  .play-result dl { grid-template-columns: repeat(3, 1fr); }
+  .play-result dl > div { flex-direction: column; }
+}
+
+/* Solved */
+
+.play-board.is-solved .cell { animation: play-wave 450ms ease-in-out both; animation-delay: calc(var(--wave) * 40ms); }
+@keyframes play-wave { 40% { background: var(--cell-selected); } }
+@media (prefers-reduced-motion: reduce) { .play-board.is-solved .cell { animation: none; } }

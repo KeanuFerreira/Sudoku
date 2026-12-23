@@ -1,0 +1,28 @@
+import { DIFFICULTY_INFO } from "../../engine/difficulty";
+import { CELLS } from "../../engine/grid";
+import { isGiven, notesIn, progress } from "../../game/game";
+import { elapsedAt, plainLook } from "../../game/session";
+import type { Session } from "../../game/session";
+import { Board } from "../board/Board";
+import { hrefFor } from "../router";
+import { useApp } from "../store";
+import { formatTime } from "../formatTime";
+import { percent } from "./percent";
+
+export function ContinueCard({ session }: { session: Session }) {
+  const { game } = session;
+  const showTimer = useApp((state) => state.settings.showTimer);
+  const facts = [`${percent(progress(game))} filled`, showTimer && formatTime(elapsedAt(session, Date.now()))];
+  return (
+    <a className="home-continue" href={hrefFor({ page: "play" })}>
+      <div className="home-picture" aria-hidden="true">
+        <Board looks={CELLS.map((cell) => plainLook(game.values[cell], isGiven(game, cell), notesIn(game, cell)))} />
+      </div>
+      <div className="home-continue-text">
+        <h2>{DIFFICULTY_INFO[game.puzzle.difficulty].name}</h2>
+        <p className="home-quiet">{facts.filter(Boolean).join(", ")}</p>
+        <span className="home-button">Continue</span>
+      </div>
+    </a>
+  );
+}
