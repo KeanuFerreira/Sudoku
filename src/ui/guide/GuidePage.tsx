@@ -68,7 +68,10 @@ const WritingNotes = () => (
         <PaintPicture />
         <div>
           <h3>Take a digit in hand</h3>
-          <p>With no cell selected, press a digit. Then tap cells to write it, or turn on Notes and drag to note it as you go.</p>
+          <p>
+            Tap a selected cell again to let go of it. With no cell selected, press a digit. Then tap cells to write it,
+            or turn on Notes and drag to note it as you go.
+          </p>
         </div>
       </li>
       <li>
@@ -77,7 +80,7 @@ const WritingNotes = () => (
       </li>
       <li>
         <h3>Fill notes</h3>
-        <p>Writes every possible digit in every empty cell, ready for you to cross off.</p>
+        <p>Writes every possible digit in every empty cell, ready for you to cross off. What you have crossed off already stays off.</p>
       </li>
       <li>
         <h3>Let notes tidy themselves</h3>

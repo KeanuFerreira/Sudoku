@@ -3,6 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { cellName } from "../src/engine/grid";
 import { newGame, place } from "../src/game/game";
 import type { Game } from "../src/game/game";
+import type { Settings } from "../src/game/session";
 import { samplePuzzle } from "../tests/helpers";
 
 const start = newGame(samplePuzzle);
@@ -10,8 +11,8 @@ const solvedBut = (...open: number[]): Game =>
   start.values.reduce<Game>((game, value, cell) => (value || open.includes(cell) ? game : place(game, cell, start.solution[cell], true)), start);
 
 /** Opens a saved game. Puts nothing back on a reload. */
-async function open(page: Page, game: Game = start) {
-  const saved = JSON.stringify({ version: 1, game, settings: {}, records: {}, stock: { easy: { ...samplePuzzle, id: "next" } } });
+async function open(page: Page, game: Game = start, settings: Partial<Settings> = {}) {
+  const saved = JSON.stringify({ version: 1, game, settings, records: {}, stock: { easy: { ...samplePuzzle, id: "next" } } });
   await page.addInitScript((value) => {
     if (localStorage.getItem("sudoku") === null) localStorage.setItem("sudoku", value);
   }, saved);
@@ -56,19 +57,128 @@ test("a tap that slips over the edge of a cell still picks just that cell", asyn
   await reads(page, 2, "4");
 });
 
-test("a tap on the board counts while the other thumb still rests on a key", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "Only Chromium can send two touches at once");
+test("a tap that slips over the edge of a key still presses it", async ({ page }) => {
   await open(page);
-  const devtools = await page.context().newCDPSession(page);
-  const touch = (type: "touchStart" | "touchEnd", points: (readonly [number, number])[]) =>
-    devtools.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
   await cell(page, 2).tap();
-  const [thumb, tap] = [await centerOf(key(page, 4)), await centerOf(cell(page, 3))];
-  await touch("touchStart", [thumb]);
-  await touch("touchStart", [thumb, tap]);
-  await touch("touchEnd", [thumb]);
-  await touch("touchEnd", []);
-  await expect(cell(page, 3)).toHaveAttribute("aria-selected", "true");
+  const { x, y, width, height } = (await key(page, 4).boundingBox())!;
+  await page.mouse.move(x + width - 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width + 6, y + height / 2, { steps: 4 });
+  await page.mouse.up();
+  await reads(page, 2, "4");
+});
+
+test.describe("with two thumbs", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Only Chromium can send two touches at once");
+
+  /** Puts down one finger, then another, and lifts them in the same order. */
+  async function overlap(page: Page, first: Locator, second: Locator) {
+    const devtools = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchEnd", points: { x: number; y: number; id: number }[]) =>
+      devtools.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+    const [one, two] = (await Promise.all([centerOf(first), centerOf(second)])).map(([x, y], id) => ({ x, y, id }));
+    await touch("touchStart", [one]);
+    await touch("touchStart", [one, two]);
+    await touch("touchEnd", [two]);
+    await touch("touchEnd", []);
+  }
+
+  test("a key still held when the next cell is tapped writes in the cell before it", async ({ page }) => {
+    await open(page);
+    await cell(page, 2).tap();
+    await overlap(page, key(page, 4), cell(page, 3));
+    await reads(page, 2, "4");
+    await reads(page, 3, "empty");
+    await expect(cell(page, 3)).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("two cells tapped in quick turns both get the digit in hand", async ({ page }) => {
+    await open(page, solvedBut(2, 16));
+    await key(page, 4).tap();
+    await overlap(page, cell(page, 2), cell(page, 16));
+    await reads(page, 2, "4");
+    await reads(page, 16, "4");
+  });
+
+  test("Notes still held when a digit is pressed counts first", async ({ page }) => {
+    await open(page);
+    await cell(page, 2).tap();
+    await overlap(page, button(page, "Notes"), key(page, 1));
+    await reads(page, 2, "notes 1");
+  });
+
+  test("a palm that lands during a drag does not stop it", async ({ page }) => {
+    await open(page);
+    const devtools = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", points: (readonly [number, number])[]) =>
+      devtools.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const [from, over, to, palm] = await Promise.all([2, 3, 5, 72].map((index) => centerOf(cell(page, index))));
+    await touch("touchStart", [from]);
+    await touch("touchMove", [over]);
+    await touch("touchStart", [over, palm]);
+    await touch("touchMove", [to, palm]);
+    await touch("touchEnd", []);
+    await expect(page.getByRole("gridcell", { selected: true })).toHaveCount(3);
+  });
+
+  test("Undo works while a finger rests on the board", async ({ page }) => {
+    await open(page);
+    await cell(page, 2).tap();
+    await key(page, 4).tap();
+    await overlap(page, cell(page, 3), button(page, "Undo"));
+    await reads(page, 2, "empty");
+  });
+});
+
+for (const last of [50, 58, 73, 75]) {
+  test(`the tap that fills ${cellName(last)} last does not press what opens under it`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, solvedBut(last));
+    await key(page, start.solution[last]).tap();
+    await cell(page, last).tap();
+    const result = page.getByRole("dialog", { name: "Solved" });
+    await expect(result).toBeVisible();
+    // Long enough for a click that comes after the touch.
+    await page.waitForTimeout(400);
+    await expect(result).toBeVisible();
+  });
+}
+
+test("the key that fills the board does not press what opens under it", async ({ page }) => {
+  await open(page, { ...solvedBut(2), values: solvedBut(2).values.map((value, at) => (at === 3 ? 2 : value)) }, { mistakes: "never" });
+  await cell(page, 2).tap();
+  await key(page, 9).tap();
+  await page.waitForTimeout(400);
+  await expect(page.getByRole("button", { name: "Show where" })).toBeVisible();
+});
+
+test("a dialog opens without a button looking chosen", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "More" }).tap();
+  await expect(page.getByRole("dialog")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("dialog").locator("button, a").first()).toBeFocused();
+});
+
+test("closing a tip gives back the selected cell", async ({ page }) => {
+  await open(page);
+  await cell(page, 2).tap();
+  await button(page, "Tip").tap();
+  await button(page, "Close tip").tap();
+  await key(page, 4).tap();
+  await reads(page, 2, "4");
+});
+
+test("two tabs keep up with each other", async ({ page, context }) => {
+  await open(page);
+  const other = await context.newPage();
+  await other.goto("./#/play");
+  await cell(other, 2).tap();
+  await key(other, 4).tap();
+  await reads(page, 2, "4");
+  await page.close({ runBeforeUnload: true });
+  await other.reload();
+  await reads(other, 2, "4");
 });
 
 test("goes home when there is no game", async ({ page }) => {
@@ -98,7 +208,7 @@ test("writes notes in notes mode", async ({ page }) => {
   await key(page, 1).click();
   await reads(page, 2, "notes 4");
   await key(page, 5).click();
-  await expect(page.getByText("There is already a 5 in line with this cell.")).toBeVisible();
+  await expect(page.getByText("A 5 is already in its row, column or box.")).toBeVisible();
 });
 
 test("writes one note with a long press and stays in digit mode", async ({ page }) => {

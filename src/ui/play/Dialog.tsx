@@ -10,9 +10,12 @@ interface DialogProps extends Omit<ComponentProps<"dialog">, "ref" | "onClose"> 
 export function Dialog({ className = "", ...rest }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!dialog.current!.open) dialog.current!.showModal();
+    if (dialog.current!.open) return;
+    dialog.current!.showModal();
+    // Otherwise the first button gets the focus, and Safari then rings it as if it had been chosen.
+    dialog.current!.focus();
   }, []);
-  return <dialog ref={dialog} className={`play-dialog ${className}`} {...rest} />;
+  return <dialog ref={dialog} tabIndex={-1} className={`play-dialog ${className}`} {...rest} />;
 }
 
 /** Closes the dialog around the clicked element, which also hands focus back. */

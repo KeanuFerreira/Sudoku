@@ -4,7 +4,9 @@ import { CLASSIC, digitsSeenBy } from "../src/engine/rules";
 import type { Mask } from "../src/engine/grid";
 import { solveByLogic } from "../src/engine/logic";
 import { hasUniqueSolution } from "../src/engine/search";
-import { fillNotes, isSolved, newGame, notesIn, place, replaceNotes, wrongCells } from "../src/game/game";
+import {
+  clearNotes, crossedOut, fillNotes, isSolved, newGame, notesIn, place, replaceNotes, undo, wrongCells,
+} from "../src/game/game";
 import type { Game } from "../src/game/game";
 import { applyTip, describeTip, findTip } from "../src/game/tips";
 import type { Tip } from "../src/game/tips";
@@ -51,7 +53,8 @@ function followTips(start: Game, cleanNotes = true): Tip[] {
       for (const { cell, digit } of tip.step.eliminations) {
         expect(digit).not.toBe(game.solution[cell]);
         expect(has(notesIn(next, cell), digit)).toBe(false);
-        expect(has(notesIn(next, cell), game.solution[cell])).toBe(true);
+        expect(notesIn(next, cell)).not.toBe(0);
+        expect(has(crossedOut(next)[cell], game.solution[cell])).toBe(false);
       }
     }
     game = next;
@@ -90,13 +93,11 @@ describe("finding a tip", () => {
   });
 
   test("a few loose notes are not taken for proof", () => {
-    // Someone who notes only the likeliest digit has not ruled out the others.
+    // Someone who notes only the likeliest digit has not ruled out the others, not even after clearing full notes.
     for (const game of stuck) {
-      const loose = withNotes(game, (cell) => bit(game.solution[cell]));
-      const tip = findTip(loose)!;
-      const expected = solveByLogic(game.values).steps.find((step) => step.placements.length);
-      if (expected) expect(tip).toMatchObject({ kind: "step", step: { placements: expected.placements } });
-      else expect(tip.kind).toBe("reveal");
+      for (const before of [game, clearNotes(fillNotes(game))]) {
+        expect(findTip(withNotes(before, (cell) => bit(game.solution[cell])))).toEqual(findTip(game));
+      }
     }
   });
 
@@ -129,6 +130,16 @@ describe("ruling notes out", () => {
       ));
       const next = applyTip(lean, findTip(lean)!, true);
       for (const { cell } of step.eliminations) expect(notesIn(next, cell)).toBe(bit(game.solution[cell]));
+    }
+  });
+
+  test("leaves unfinished notes as the player wants them, and counts as done", () => {
+    for (const { game } of cases) {
+      const loose = withNotes(game, (cell) => bit(game.solution[cell]));
+      const next = applyTip(loose, findTip(loose)!, true);
+      expect(next.notes).toEqual(loose.notes);
+      expect(findTip(next)).not.toEqual(findTip(loose));
+      expect(undo(next).undoable).toEqual(loose.undoable);
     }
   });
 

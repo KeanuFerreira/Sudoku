@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ALL_DIGITS, bit, CELLS, cellAt, has, maskOf, PEERS } from "../src/engine/grid";
 import {
-  clearNotes, conflictingCells, erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn, place, progress, redo,
+  clearNotes, conflictingCells, crossedOut, erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn, place, progress, redo,
   replaceNotes, setNote, toSaved, undo, wrongCells,
 } from "../src/game/game";
 import type { Game } from "../src/game/game";
@@ -123,11 +123,46 @@ describe("notes", () => {
     expect(notesIn(erase(game, [a, b]), b)).toBe(0);
   });
 
-  test("filling writes what the rules allow into empty cells only", () => {
+  test("cleaned away one after another come back too, though the cell had run out of them", () => {
+    // Row 1, column 3 has 1, 2 and 4. A wrong 4, a right 2 and a right 1 around it leave nothing.
+    let game = fillNotes(start);
+    for (const [cell, digit] of [[at(1, 7), 4], [at(2, 3), 2], [at(3, 1), 1]]) game = place(game, cell, digit, true);
+    expect(notesIn(game, a)).toBe(0);
+    expect(notesIn(erase(game, [at(1, 7)]), a)).toBe(bit(4));
+  });
+
+  test("filling writes what the rules allow into every cell that is not printed", () => {
     const game = fillNotes(start);
     expect(notesIn(game, a)).toBe(maskOf([1, 2, 4]));
     expect(game.notes[at(1, 1)]).toBe(0);
     expect(fillNotes(game)).toBe(game);
+  });
+
+  test("filling leaves out what was crossed off, until the cell's notes are cleared", () => {
+    const noted = fillNotes(start);
+    const lean = setNote(noted, 2, false, [a]);
+    expect(crossedOut(lean)[a]).toBe(bit(2));
+    expect(fillNotes(lean)).toBe(lean);
+    expect(board(fillNotes(clearNotes(lean)))).toEqual(board(noted));
+    expect(board(fillNotes(erase(lean, [a])))).toEqual(board(noted));
+    expect(crossedOut(undo(lean))[a]).toBe(0);
+  });
+
+  test("filling completes notes that were only begun", () => {
+    const begun = setNote(start, 2, true, [a, b]);
+    expect(crossedOut(begun).every((mask) => mask === 0)).toBe(true);
+    expect(board(fillNotes(begun))).toEqual(board(fillNotes(start)));
+  });
+
+  test("filling brings back a digit that a mistake had kept out, once the mistake is gone", () => {
+    const wrong = fillNotes(place(start, a, 1, true));
+    expect(has(notesIn(wrong, at(1, 8)), 1)).toBe(false);
+    expect(board(fillNotes(erase(wrong, [a])))).toEqual(board(fillNotes(start)));
+  });
+
+  test("filling also writes under the player's digits, for when they are erased", () => {
+    const wrong = place(start, a, 1, true);
+    expect(notesIn(erase(fillNotes(wrong, [a]), [a]), a)).toBe(maskOf([1, 2, 4]));
   });
 });
 

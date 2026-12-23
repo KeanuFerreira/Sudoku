@@ -336,7 +336,7 @@ describe("mistakes", () => {
     const wrong = (settings: Settings) => act(almostSolved(a, b), [...tap(a), press(6), ...tap(b), press(4)], settings);
     for (const mistakes of ["conflicts", "never"] as const) {
       const session = wrong({ ...DEFAULT_SETTINGS, mistakes });
-      expect(session.tip).toEqual({ tip: { kind: "mistakes", cells: [a, b] }, stage: "nudge" });
+      expect(session.tip).toMatchObject({ tip: { kind: "mistakes", cells: [a, b] }, stage: "nudge" });
       const cleared = act(session, [{ type: "advance-tip" }, { type: "advance-tip" }]);
       expect(wrongCells(cleared.game)).toEqual([]);
     }
@@ -409,6 +409,20 @@ describe("tips on screen", () => {
     expect(act(nudge, tap(a)).tip).toBeNull();
     expect(act(nudge, [{ type: "dismiss-tip" }]).tip).toBeNull();
     expect(act(nudge, [{ type: "pause" }, { type: "resume" }]).tip).toEqual(nudge.tip);
+  });
+
+  test("closing one gives back the selected cell or the digit in hand", () => {
+    const look: SessionAction[] = [{ type: "ask-tip" }, { type: "dismiss-tip" }];
+    expect(act(fresh, [...drag(a, b), ...look])).toMatchObject({ selection: [a, b], cursor: b, held: null });
+    expect(act(fresh, [press(4), ...look])).toMatchObject({ selection: [], held: 4 });
+    // While it is open, a key must not write into a cell that doesn't look selected.
+    expect(act(fresh, [...tap(a), { type: "ask-tip" }, press(4)]).game.values).toEqual(fresh.game.values);
+  });
+
+  test("looking at the same one again is free, but not after a move", () => {
+    const look: SessionAction[] = [{ type: "ask-tip" }, { type: "advance-tip" }, { type: "dismiss-tip" }];
+    expect(act(fresh, [...look, ...look]).game.tips).toBe(1);
+    expect(act(fresh, [...look, ...tap(a), press(4), ...look]).game.tips).toBe(2);
   });
 
   test("are drawn on the board", () => {

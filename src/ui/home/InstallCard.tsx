@@ -7,7 +7,11 @@ export function InstallCard() {
   return (
     <section className="home-install" aria-labelledby="home-install-title">
       <h2 id="home-install-title">{way.kind === "button" ? "Install Sudoku" : "Add Sudoku to your Home Screen"}</h2>
-      <p>It opens full screen, works offline and keeps your games safe.</p>
+      <p>
+        {way.kind === "button"
+          ? "It opens full screen, works offline and keeps your games safe."
+          : "It opens full screen and works offline. It starts fresh: games and best times from the browser stay here."}
+      </p>
       {way.kind === "button" ? (
         <button className="home-button" onClick={way.install}>Install</button>
       ) : (

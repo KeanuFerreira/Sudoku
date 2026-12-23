@@ -24,8 +24,8 @@ export function Controls({ session, isCovered }: { session: Session; isCovered: 
         <Action label="Tip" icon={<TipIcon />} type="ask-tip" />
       </div>
       <div className="play-modes" role="group" aria-label="Write">
-        <button type="button" aria-pressed={!isNotes} onClick={() => switchMode(session, false)}>Digits</button>
-        <button type="button" aria-pressed={isNotes} onClick={() => switchMode(session, true)}>Notes</button>
+        <Mode label="Digits" toNotes={false} isOn={!isNotes} />
+        <Mode label="Notes" toNotes isOn={isNotes} />
       </div>
       <Keypad session={session} settings={settings} isNotes={isNotes} />
     </div>
@@ -39,12 +39,20 @@ interface ActionProps {
   disabled?: boolean;
 }
 
-const Action = ({ label, icon, type, disabled }: ActionProps) => (
-  <button type="button" className="play-action" disabled={disabled} onClick={() => store.play({ type })}>
-    {icon}
-    {label}
-  </button>
-);
+function Action({ label, icon, type, disabled }: ActionProps) {
+  const { handlers } = usePress(() => store.play({ type }));
+  return (
+    <button type="button" className="play-action" disabled={disabled} {...handlers}>
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+function Mode({ label, toNotes, isOn }: { label: string; toNotes: boolean; isOn: boolean }) {
+  const { handlers } = usePress(() => switchMode(toNotes));
+  return <button type="button" aria-pressed={isOn} {...handlers}>{label}</button>;
+}
 
 interface KeypadProps {
   session: Session;
@@ -65,16 +73,18 @@ function Keypad({ session, settings, isNotes }: KeypadProps) {
           isNoted={has(noted, digit)}
         />
       ))}
-      <button
-        type="button"
-        className="play-key play-erase"
-        disabled={!canErase(session)}
-        onClick={() => store.play({ type: "erase" })}
-      >
-        <EraseIcon />
-        <span className="play-key-label">Erase</span>
-      </button>
+      <EraseKey disabled={!canErase(session)} />
     </div>
+  );
+}
+
+function EraseKey({ disabled }: { disabled: boolean }) {
+  const { isDown, handlers } = usePress(() => store.play({ type: "erase" }));
+  return (
+    <button type="button" className={`play-key play-erase${isDown ? " is-down" : ""}`} disabled={disabled} {...handlers}>
+      <EraseIcon />
+      <span className="play-key-label">Erase</span>
+    </button>
   );
 }
 
@@ -86,7 +96,7 @@ interface DigitKeyProps {
 }
 
 function DigitKey({ digit, left, isHeld, isNoted }: DigitKeyProps) {
-  const { isDown, handlers } = usePress((isLong) => store.play({ type: "press", digit, flip: isLong }));
+  const { isDown, handlers } = usePress((isLong) => store.play({ type: "press", digit, flip: isLong }), true);
   const state = `${isHeld ? " is-held" : ""}${isNoted ? " is-noted" : ""}${isDown ? " is-down" : ""}${left ? "" : " is-done"}`;
   return (
     <button

@@ -53,7 +53,10 @@ export interface Session {
   /** The digit in hand. Only set while nothing is selected. */
   readonly held: Digit | null;
   readonly notesMode: boolean;
-  readonly tip: ShownTip | null;
+  /** The open tip, and what was in use when it was asked for. */
+  readonly tip: (ShownTip & { readonly before: InUse }) | null;
+  /** The position last explained in full. Looking at the same tip again doesn't count. */
+  readonly explained: Pick<Game, "values" | "notes"> | null;
   /** Cells that ruled out the note just tried. Cleared by the next action. */
   readonly blockers: readonly Cell[];
   readonly event: GameEvent | null;
@@ -61,6 +64,8 @@ export interface Session {
   readonly runningSince: number | null;
   readonly touch: Touch | null;
 }
+
+type InUse = Pick<Session, "selection" | "cursor" | "held">;
 
 export type SessionAction =
   | { type: "touch-start" | "touch-move"; cell: Cell }
@@ -83,6 +88,7 @@ export const newSession = (game: Game): Session => ({
   held: null,
   notesMode: false,
   tip: null,
+  explained: null,
   blockers: [],
   event: null,
   runningSince: null,
@@ -156,7 +162,7 @@ export function reduceSession(session: Session, action: SessionAction, settings:
     case "ask-tip":
       return session.tip ? session : askTip(session);
     case "dismiss-tip":
-      return { ...session, tip: null };
+      return session.tip ? { ...session, ...session.tip.before, tip: null } : session;
     case "advance-tip":
       return advanceTip(session, settings, finish);
   }
@@ -323,20 +329,24 @@ function finishMove(
 function askTip(session: Session): Session {
   const tip = findTip(session.game);
   if (!tip) return session;
+  const { selection, cursor, held } = session;
+  // Keys pressed while the tip is open must not end up in a cell that no longer looks selected.
   const next: Session = { ...session, selection: [], cursor: null, held: null, blockers: [], touch: null };
-  return report({ ...next, tip: { tip, stage: "nudge" } }, "tip");
+  return report({ ...next, tip: { tip, stage: "nudge", before: { selection, cursor, held } } }, "tip");
 }
 
 function advanceTip(session: Session, settings: Settings, finish: Finish): Session {
   const shown = session.tip;
   if (!shown) return session;
   if (shown.stage === "nudge") {
-    const game = { ...session.game, tips: session.game.tips + 1 };
-    return report({ ...session, game, tip: { ...shown, stage: "full" } }, "tip");
+    const { values, notes, tips } = session.game;
+    const isNew = session.explained?.values !== values || session.explained.notes !== notes;
+    const game = isNew ? { ...session.game, tips: tips + 1 } : session.game;
+    return report({ ...session, game, explained: { values, notes }, tip: { ...shown, stage: "full" } }, "tip");
   }
   const { tip } = shown;
   const placed = tip.kind === "step" ? tip.step.placements[0]?.cell : tip.kind === "reveal" ? tip.answer.cell : undefined;
-  const cleared: Session = { ...session, tip: null };
+  const cleared: Session = { ...session, ...shown.before, tip: null };
   const next = placed === undefined ? cleared : select(cleared, [placed], placed);
   const kind = placed !== undefined ? "placed" : tip.kind === "mistakes" ? "erased" : "noted";
   return finish(next, applyTip(session.game, tip, settings.cleanNotes), kind);

@@ -124,6 +124,72 @@ describe("remembering", () => {
   });
 });
 
+describe("two tabs", () => {
+  const digits = (store: Store) => store.getState().session?.game.values.filter(Boolean).length;
+  const write = (store: Store, cell: number) => {
+    store.play({ type: "deselect" });
+    store.play({ type: "tap", cell });
+    store.play({ type: "press", digit: Number(SOLUTION[cell]) });
+  };
+
+  test("an old tab does not write over what a newer one has done", () => {
+    const { store: old, open } = setUp();
+    old.begin(samplePuzzle);
+    const newer = open();
+    write(newer, 2);
+    write(newer, 3);
+    newer.changeSettings({ showTimer: false });
+    old.play({ type: "pause" });
+    old.save();
+    expect(digits(open())).toBe(32);
+    expect(digits(old)).toBe(32);
+    expect(old.getState().settings.showTimer).toBe(false);
+  });
+
+  test("a game solved in one is over in the other, and its record stays", () => {
+    const { store: old, open } = setUp();
+    old.begin(samplePuzzle);
+    const newer = open();
+    solve(newer);
+    newer.save();
+    old.refresh();
+    old.save();
+    expect(old.getState()).toMatchObject({ session: null, records: { easy: { solved: 1 } } });
+    expect(newer.getState().result).not.toBeNull();
+    // The one that shows the result keeps showing it.
+    old.changeSettings({ showTimer: false });
+    newer.refresh();
+    expect(newer.getState()).toMatchObject({ result: { difficulty: "easy" }, settings: { showTimer: false } });
+    expect(newer.getState().session).not.toBeNull();
+  });
+
+  test("news that is not about the position leaves the selection and the clock alone", () => {
+    const { store, open } = setUp();
+    store.begin(samplePuzzle);
+    const other = open();
+    store.play({ type: "resume" });
+    store.play({ type: "tap", cell: 2 });
+    const { session } = store.getState();
+    other.changeSettings({ highlightPeers: false });
+    store.refresh();
+    expect(store.getState().session).toBe(session);
+    write(other, 3);
+    store.refresh();
+    expect(store.getState().session).toMatchObject({ runningSince: 1000, game: { puzzle: session!.game.puzzle } });
+    expect(digits(store)).toBe(31);
+  });
+
+  test("a new game started in an old tab is the one that counts", async () => {
+    const { store: old, open, workshop } = setUp();
+    old.begin(samplePuzzle);
+    write(open(), 2);
+    const started = old.startGame("hard");
+    await workshop.finish();
+    expect(await started).toBe(true);
+    expect(open().getState().session!.game.puzzle.id).toBe("hard-1");
+  });
+});
+
 describe("storage that cannot be trusted", () => {
   test.each<[string, unknown]>([
     ["not JSON", "<html>"],

@@ -10,7 +10,11 @@ export default defineConfig({
     VitePWA({
       registerType: "prompt",
       includeAssets: ["favicon.svg", "apple-touch-icon.png"],
-      workbox: { globPatterns: ["**/*.{js,css,html,svg,png,woff2}"] },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+        // Without this, an update replaces the files of a first visit while that page is still using them.
+        clientsClaim: true,
+      },
       manifest: {
         name: "Sudoku",
         short_name: "Sudoku",

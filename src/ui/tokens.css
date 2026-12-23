@@ -73,6 +73,7 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   background: var(--page);
+  overscroll-behavior: none; /* Safari ignores this on the body. */
 }
 body {
   margin: 0;
@@ -81,7 +82,6 @@ body {
   color: var(--print);
   font: 400 1rem/1.45 var(--font);
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior: none;
 }
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
@@ -97,6 +97,8 @@ button {
 }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
+/* These take the focus when they open, so that reading starts there. They are not something to press. */
+dialog:focus-visible, .play-tip:focus-visible { outline: none; }
 
 .visually-hidden {
   position: absolute;
