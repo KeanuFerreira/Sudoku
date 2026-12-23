@@ -359,6 +359,18 @@ test("shows the result after the last digit and starts the next game", async ({ 
   await expect(page.getByRole("timer")).toHaveText("0:01");
 });
 
+test("counts a tip that was only opened and closed", async ({ page }) => {
+  await open(page, solvedBut(40));
+  await button(page, "Tip").click();
+  await button(page, "Close tip").click();
+  await cell(page, 40).click();
+  await key(page, 5).click();
+  const result = page.getByRole("dialog", { name: "Solved" });
+  await expect(result).toContainText("Tips used1");
+  await expect(result.getByText("Best time", { exact: true })).toBeHidden();
+  await expect(result.getByText("Best times count only without tips.")).toBeVisible();
+});
+
 test("keeps the game through a reload", async ({ page }) => {
   await open(page, { ...start, elapsed: 65_000 });
   await cell(page, 2).click();

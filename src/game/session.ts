@@ -59,8 +59,8 @@ export interface Session {
   readonly notesMode: boolean;
   /** The open tip, and what was in use when it was asked for. */
   readonly tip: (ShownTip & { readonly before: InUse }) | null;
-  /** The position last explained in full. Looking at the same tip again doesn't count. */
-  readonly explained: Pick<Game, "values" | "notes"> | null;
+  /** The position of the tip counted last. Looking at the same tip again doesn't count. */
+  readonly counted: Pick<Game, "values" | "notes"> | null;
   /** The digit pointed out on the whole board by holding it. Changes nothing else, and ends with the next action. */
   readonly shown: Digit | null;
   /** Cells that ruled out the note just tried. Cleared by the next action. */
@@ -98,7 +98,7 @@ export const newSession = (game: Game): Session => ({
   held: null,
   notesMode: false,
   tip: null,
-  explained: null,
+  counted: null,
   shown: null,
   blockers: [],
   event: null,
@@ -177,7 +177,7 @@ export function reduceSession(session: Session, action: SessionAction, settings:
     case "clear-notes":
       return finish(idle, games.clearNotes(session.game), "erased");
     case "ask-tip":
-      return session.tip ? session : askTip(session);
+      return session.tip ? session : askTip(countTip(session));
     case "dismiss-tip":
       return session.tip ? { ...session, ...session.tip.before, tip: null } : session;
     case "advance-tip":
@@ -361,6 +361,14 @@ function finishMove(
 
 // Tips
 
+/** A tip counts as soon as the player asks for it, because the first hint is help too. */
+function countTip(session: Session): Session {
+  const { game, counted } = session;
+  const { values, notes, tips } = game;
+  if (counted?.values === values && counted.notes === notes) return session;
+  return { ...session, game: { ...game, tips: tips + 1 }, counted: { values, notes } };
+}
+
 function askTip(session: Session): Session {
   const tip = findTip(session.game);
   if (!tip) return session;
@@ -374,10 +382,8 @@ function advanceTip(session: Session, settings: Settings, finish: Finish): Sessi
   const shown = session.tip;
   if (!shown) return session;
   if (shown.stage === "nudge") {
-    const { values, notes, tips } = session.game;
-    const isNew = session.explained?.values !== values || session.explained.notes !== notes;
-    const game = isNew ? { ...session.game, tips: tips + 1 } : session.game;
-    return report({ ...session, game, explained: { values, notes }, tip: { ...shown, stage: "full" } }, "tip");
+    // Counts a tip that opened by itself, now that the player wants to know more.
+    return report({ ...countTip(session), tip: { ...shown, stage: "full" } }, "tip");
   }
   const { tip } = shown;
   const placed = tip.kind === "step" ? tip.step.placements[0]?.cell : tip.kind === "reveal" ? tip.answer.cell : undefined;

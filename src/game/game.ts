@@ -26,7 +26,7 @@ export interface Game {
   readonly elapsed: number;
   /** Wrong digits entered so far. Undo does not take these back. */
   readonly mistakes: number;
-  /** Tips shown in full. */
+  /** Tips the player has asked for. */
   readonly tips: number;
 }
 

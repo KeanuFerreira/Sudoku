@@ -337,7 +337,11 @@ describe("mistakes", () => {
     for (const mistakes of ["conflicts", "never"] as const) {
       const session = wrong({ ...DEFAULT_SETTINGS, mistakes });
       expect(session.tip).toMatchObject({ tip: { kind: "mistakes", cells: [a, b] }, stage: "nudge" });
+      // Nobody asked for this one, so it only counts when the player wants to see where.
+      expect(session.game.tips).toBe(0);
+      expect(act(session, [{ type: "dismiss-tip" }, { type: "ask-tip" }]).game.tips).toBe(1);
       const cleared = act(session, [{ type: "advance-tip" }, { type: "advance-tip" }]);
+      expect(cleared.game.tips).toBe(1);
       expect(wrongCells(cleared.game)).toEqual([]);
     }
     expect(wrong(DEFAULT_SETTINGS).tip).toBeNull();
@@ -389,17 +393,18 @@ describe("the clock", () => {
 });
 
 describe("tips on screen", () => {
-  test("open as a nudge, count once shown in full, and then do their work", () => {
+  test("open as a nudge, show themselves in full, and then do their work, and count once", () => {
     const nudge = act(fresh, [...tap(b), { type: "ask-tip" }]);
     expect(nudge.tip?.stage).toBe("nudge");
     expect(nudge.selection).toEqual([]);
     expect(act(nudge, [{ type: "ask-tip" }])).toBe(nudge);
-    expect(nudge.game.tips).toBe(0);
+    expect(nudge.game.tips).toBe(1);
     const full = act(nudge, [{ type: "advance-tip" }]);
     expect(full.tip?.stage).toBe("full");
     expect(full.game.tips).toBe(1);
     const done = act(full, [{ type: "advance-tip" }]);
     expect(done.tip).toBeNull();
+    expect(done.game.tips).toBe(1);
     expect(done.game.values).not.toEqual(fresh.game.values);
     expect(done.game.values[done.selection[0]]).toBe(right(done.selection[0]));
   });
@@ -420,9 +425,12 @@ describe("tips on screen", () => {
   });
 
   test("looking at the same one again is free, but not after a move", () => {
+    const glance: SessionAction[] = [{ type: "ask-tip" }, { type: "dismiss-tip" }];
     const look: SessionAction[] = [{ type: "ask-tip" }, { type: "advance-tip" }, { type: "dismiss-tip" }];
-    expect(act(fresh, [...look, ...look]).game.tips).toBe(1);
-    expect(act(fresh, [...look, ...tap(a), press(4), ...look]).game.tips).toBe(2);
+    for (const [first, second] of [[glance, glance], [glance, look], [look, glance], [look, look]]) {
+      expect(act(fresh, [...first, ...second]).game.tips).toBe(1);
+      expect(act(fresh, [...first, ...tap(a), press(4), ...second]).game.tips).toBe(2);
+    }
   });
 
   test("are drawn on the board", () => {
