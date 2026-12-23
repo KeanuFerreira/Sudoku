@@ -3,17 +3,12 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { TECHNIQUE_IDS, TECHNIQUES } from "../src/engine/difficulty";
 import { newGame } from "../src/game/game";
-import { DEFAULT_SETTINGS } from "../src/game/session";
 import { TECHNIQUE_TEXTS } from "../src/ui/guide/content";
 import { samplePuzzle } from "../tests/helpers";
+import { open } from "./open";
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
 const follow = (page: Page, hash: string) => page.evaluate((to) => void (window.location.hash = to), hash);
-
-async function startWithGame(page: Page) {
-  const saved = { version: 1, game: newGame(samplePuzzle), settings: DEFAULT_SETTINGS, records: {}, stock: {} };
-  await page.addInitScript((text) => window.localStorage.setItem("sudoku", text), JSON.stringify(saved));
-}
 
 for (const id of TECHNIQUE_IDS) {
   const { name } = TECHNIQUES[id];
@@ -22,6 +17,8 @@ for (const id of TECHNIQUE_IDS) {
     const row = page.getByRole("link", { name: `${name} ${TECHNIQUE_TEXTS[id].summary}`, exact: true });
     await row.click();
     await expect(title(page)).toHaveText(name);
+    const { limit } = TECHNIQUE_TEXTS[id];
+    if (limit) await expect(page.getByText(limit)).toBeVisible();
 
     const marks = page.locator('.board :is(.is-key, .is-removed, [data-background="tip-target"])');
     await expect(page.getByRole("grid")).toBeVisible();
@@ -54,8 +51,7 @@ test("unknown addresses show the guide", async ({ page }) => {
 });
 
 test("a player who comes from a game can go straight back", async ({ page }) => {
-  await startWithGame(page);
-  await page.goto("/#/play");
+  await open(page, "#/play", { game: newGame(samplePuzzle) });
   await follow(page, "#/guide/x-wing");
   await page.getByRole("link", { name: "Guide", exact: true }).click();
   await page.getByRole("link", { name: "Back to your game" }).click();
@@ -63,8 +59,7 @@ test("a player who comes from a game can go straight back", async ({ page }) => 
 });
 
 test("a player who comes from the home page is not sent to a game", async ({ page }) => {
-  await startWithGame(page);
-  await page.goto("/#/");
+  await open(page, "#/", { game: newGame(samplePuzzle) });
   await follow(page, "#/guide");
   await expect(title(page)).toHaveText("Guide");
   await expect(page.getByRole("link", { name: "Back to your game" })).toHaveCount(0);

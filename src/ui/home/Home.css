@@ -166,12 +166,12 @@
 .home-install-close { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: var(--touch); height: var(--touch); color: var(--print-soft); }
 .home-install-close svg { width: 22px; height: 22px; }
 
-/* A phone with little height still shows every difficulty. */
-@media (max-width: 639px) and (max-height: 600px) {
-  .home-header { margin-bottom: 4px; }
+/* Most phones still show every difficulty below a game to go on with, also with the bars of a browser around the page. */
+@media (max-width: 639px) and (max-height: 700px) {
+  .has-game .home-header { margin-bottom: 4px; }
   .home-continue { margin-bottom: 14px; }
   .home-picture { width: 112px; }
-  .home-level-start { min-height: 57px; padding-block: 5px; }
+  .has-game .home-level-start { min-height: 52px; padding-block: 4px; }
 }
 
 /* Wide windows: the game to go on with beside the list of new ones */

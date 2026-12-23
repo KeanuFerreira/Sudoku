@@ -44,6 +44,12 @@ test("a game mode is picked, played and remembered", async ({ page }) => {
   await expect(tile(page, "Knight")).toBeChecked();
 });
 
+test("every level is in view, also with a game to go on with", async ({ page }) => {
+  await open(page, "#/", { mode: "knight", game: newGame(knight) });
+  await expect(page.getByRole("link", { name: /Easy Knight.*Continue/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Master/ })).toBeInViewport({ ratio: 1 });
+});
+
 test("the modes can be picked from a keyboard, and each comes into view", async ({ page }) => {
   await open(page, "#/");
   await tile(page, "Classic").focus();
@@ -87,6 +93,49 @@ test("the title brings the rule back", async ({ page }) => {
   await expect(dialog).toContainText(MODE_ADVICE.knight);
   await dialog.getByRole("button", { name: "Keep playing" }).click();
   await expect(dialog).toBeHidden();
+
+  // A tap beside it closes it too, unlike one on its own edge.
+  await page.getByRole("button", { name: "Easy Knight" }).click();
+  const { x, y } = (await dialog.boundingBox())!;
+  await page.mouse.click(x + 20, y + 5);
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(x + 20, y - 5);
+  await expect(dialog).toBeHidden();
+});
+
+test("the longest title and an hour on the clock fit in every header", async ({ page }) => {
+  const puzzle = generateTwist("diagonal", "medium", randomFrom(1));
+  await open(page, "#/play", { game: { ...newGame(puzzle), elapsed: 3_845_000 } });
+  const title = page.getByRole("button", { name: "Medium Diagonal" });
+  await expect(title).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [[320, 568], [360, 780], [375, 667], [1080, 790], [1133, 744]]) {
+    await page.setViewportSize({ width, height });
+    const [name, clock, more] = await Promise.all(
+      [title, page.getByRole("timer"), page.getByRole("button", { name: "More" })].map(async (part) => (await part.boundingBox())!),
+    );
+    expect(name.height, `one line at a width of ${width}`).toBe(44);
+    expect(clock.x + clock.width).toBeLessThanOrEqual(more.x);
+    expect(clock.y + clock.height).toBeLessThanOrEqual(name.y + name.height);
+  }
+});
+
+test("every rule fits in the one line that small phones have for it", async ({ page }) => {
+  await open(page, "#/play", { game: newGame(knight) });
+  const line = page.locator(".play-status");
+  await expect(line).toHaveText(MODE_INFO.knight.rule);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [[320, 568], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    for (const mode of TWIST_MODES) {
+      const { rule } = MODE_INFO[mode];
+      const isCut = await line.evaluate((element, text) => {
+        element.textContent = text;
+        return element.scrollWidth > element.clientWidth;
+      }, rule);
+      expect(isCut, rule).toBe(false);
+    }
+  }
 });
 
 test("a note that the twist rules out points at the reason", async ({ page }) => {

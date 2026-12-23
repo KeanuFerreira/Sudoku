@@ -50,7 +50,7 @@
 
 /* Header */
 
-.play-header { display: grid; grid-template-columns: var(--touch) 1fr var(--touch); align-items: center; }
+.play-header { container: header / inline-size; display: grid; grid-template-columns: var(--touch) 1fr var(--touch); align-items: center; }
 .play-header-button {
   display: grid;
   place-items: center;
@@ -60,10 +60,17 @@
 }
 .play-heading { display: flex; justify-content: center; align-items: baseline; gap: 10px; }
 .play-heading h1 { font-size: 1.125rem; font-weight: 650; }
-.play-title { display: flex; align-items: center; gap: 6px; min-height: var(--touch); padding: 0 8px; border-radius: var(--radius-small); }
+.play-title { display: flex; align-items: center; gap: 6px; min-height: var(--touch); padding: 0 8px; border-radius: var(--radius-small); white-space: nowrap; }
 .play-title:active { background: var(--surface-sunken); }
 .play-title .play-icon { width: 20px; height: 20px; color: var(--print-soft); }
 .play-timer { color: var(--print-soft); font-variant-numeric: tabular-nums; }
+/* "Medium Diagonal" and an hour on the clock don't fit side by side here. */
+@container header (max-width: 22rem) {
+  .play-heading:has(.play-title) { display: grid; justify-items: center; }
+  .play-heading:has(.play-title) > * { grid-area: 1 / 1; }
+  .play-title { padding-bottom: 16px; }
+  .play-heading:has(.play-title) .play-timer { align-self: end; font-size: 0.8125rem; line-height: 1.25; pointer-events: none; }
+}
 .play-icon { width: 24px; height: 24px; }
 
 /* Controls */
