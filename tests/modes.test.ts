@@ -202,12 +202,12 @@ describe.each(TWIST_MODES)("a %s puzzle", (mode) => {
     expect(conflictsIn(parseGrid(puzzle.solution), rulesFor(JSON.parse(JSON.stringify(puzzle))))).toEqual([]);
   });
 
-  it("has at least three cells ready to be filled at any time on easy", () => {
+  it("always has five cells ready to be filled on easy, for a player who goes the way of the solver", () => {
     const board = Board.from(parseGrid(puzzles[0].givens), undefined, rulesFor(puzzles[0]));
     while (!board.isFull) {
       const only = board.houses.flatMap((_, house) => DIGITS.map((digit) => board.cellsFor(digit, house)).filter((spots) => spots.length === 1));
       const open = board.values.filter((value) => !value).length;
-      expect(new Set(only.flat()).size).toBeGreaterThanOrEqual(Math.min(3, open));
+      expect(new Set(only.flat()).size).toBeGreaterThanOrEqual(Math.min(5, open));
       board.apply(nextStep(board, "easy")!);
     }
   });

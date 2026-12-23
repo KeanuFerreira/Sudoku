@@ -121,13 +121,16 @@ function help(givens: number[], solution: Values, rules: Rules, difficulty: Diff
 const isPlain = (cell: Cell, rules: Rules) => !cluesAt(rules)[cell].length;
 
 /**
- * True when the next digit is too hard to get to for the level. In classic sudoku that never happens, but clues and
- * extra ways to see leave far fewer givens and far more to rule out. From hard on, that is what notes are for.
+ * True when the next digit is too hard to get to for the level. Clues and extra ways to see leave far fewer givens and
+ * far more to rule out than classic sudoku has. From hard on, that is what notes are for.
  */
 const isSlow = (board: Board, difficulty: Difficulty, idle: number) =>
   difficulty === "easy" ? isFiddly(board) : difficulty === "medium" && idle > 3;
 
-/** True when a beginner would have to hunt, because fewer than three cells can be filled right now. */
+/**
+ * True when a beginner would have to hunt, because few cells can be filled right now. This only sees the order in which
+ * the solver fills them. With five ready cells there, nearly any other order leaves three or more too.
+ */
 function isFiddly(board: Board): boolean {
   const ready = new Set<Cell>();
   for (const house of board.rules.houses) {
@@ -139,7 +142,7 @@ function isFiddly(board: Board): boolean {
     }
     for (const cell of house) if (board.candidates[cell] & once & ~twice) ready.add(cell);
   }
-  return ready.size < Math.min(3, board.values.filter((value) => !value).length);
+  return ready.size < Math.min(5, board.values.filter((value) => !value).length);
 }
 
 /** True when the digits by themselves, played by classic rules, have several solutions or, in a jigsaw, maybe none. */
