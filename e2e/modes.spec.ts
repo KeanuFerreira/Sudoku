@@ -48,8 +48,13 @@ test("a game mode is picked, played and remembered", async ({ page }) => {
 test("the modes can be picked from a keyboard, and each comes into view", async ({ page }) => {
   await open(page, "#/");
   await tile(page, "Classic").focus();
-  for (const mode of [...MODES.slice(1), "classic"] as const) {
-    await page.keyboard.press("ArrowRight");
+  // To the end and back, as Safari doesn't go on from one end to the other.
+  const steps = [
+    ...MODES.slice(1).map((mode) => ["ArrowRight", mode] as const),
+    ...MODES.slice(0, -1).reverse().map((mode) => ["ArrowLeft", mode] as const),
+  ];
+  for (const [key, mode] of steps) {
+    await page.keyboard.press(key);
     await expect(tile(page, MODE_INFO[mode].name)).toBeChecked();
     await expect(page.locator(".mode-tile.is-chosen")).toBeInViewport({ ratio: 1 });
     await expect(page.getByText(MODE_INFO[mode].rule)).toBeVisible();
