@@ -1,8 +1,13 @@
 import { Board } from "./board";
 import type { Finder, Step } from "./board";
-import { DIFFICULTIES, isHarder, TECHNIQUE_IDS, TECHNIQUES } from "./difficulty";
+import { DIFFICULTIES, isHarder, TECHNIQUE_IDS } from "./difficulty";
 import type { Difficulty, Technique } from "./difficulty";
 import type { Values } from "./grid";
+import { TWIST_FINDERS } from "./modes/techniques";
+import { techniqueInfo, TWIST_TECHNIQUES } from "./modes/twists";
+import type { TwistTechnique } from "./modes/twists";
+import { CLASSIC } from "./rules";
+import type { Rules } from "./rules";
 import { xyChain } from "./techniques/chains";
 import { jellyfish, swordfish, xWing } from "./techniques/fish";
 import { claiming, pointing } from "./techniques/locked";
@@ -38,11 +43,28 @@ export const FINDERS: Record<Technique, Finder> = {
   "xy-chain": xyChain,
 };
 
+interface Method {
+  difficulty: Difficulty;
+  find: Finder;
+}
+const CLASSIC_METHODS: readonly Method[] = TECHNIQUE_IDS.map((id) => ({
+  difficulty: techniqueInfo(id).difficulty, find: FINDERS[id],
+}));
+/** With a twist, a puzzle's one solution can hinge on the extra rule, so arguments from uniqueness don't hold. */
+const TWIST_METHODS: readonly Method[] = [
+  ...TECHNIQUE_IDS.filter((id) => id !== "unique-rectangle" && id !== "bug-plus-one")
+    .map((id) => ({ difficulty: techniqueInfo(id).difficulty, find: FINDERS[id] })),
+  ...(Object.keys(TWIST_TECHNIQUES) as TwistTechnique[])
+    .map((id) => ({ difficulty: techniqueInfo(id).difficulty, find: TWIST_FINDERS[id] })),
+].sort((a, b) => DIFFICULTIES.indexOf(a.difficulty) - DIFFICULTIES.indexOf(b.difficulty));
+
+const methodsFor = (rules: Rules) => (rules === CLASSIC ? CLASSIC_METHODS : TWIST_METHODS);
+
 /** The easiest step available, or null when no known technique (up to `limit`) applies. */
 export function nextStep(board: Board, limit: Difficulty = "master"): Step | null {
-  for (const technique of TECHNIQUE_IDS) {
-    if (isHarder(TECHNIQUES[technique].difficulty, limit)) return null;
-    const step = FINDERS[technique](board);
+  for (const { difficulty, find } of methodsFor(board.rules)) {
+    if (isHarder(difficulty, limit)) return null;
+    const step = find(board);
     if (step) return step;
   }
   return null;
@@ -56,8 +78,8 @@ export interface Path {
 }
 
 /** Solves the way a person does, as far as the techniques up to `limit` allow. */
-export function solveByLogic(values: Values, limit: Difficulty = "master"): Path {
-  const board = Board.from(values);
+export function solveByLogic(values: Values, limit: Difficulty = "master", rules: Rules = CLASSIC): Path {
+  const board = Board.from(values, undefined, rules);
   const steps: Step[] = [];
   let hardest = 0;
   while (!board.isFull) {
@@ -65,7 +87,7 @@ export function solveByLogic(values: Values, limit: Difficulty = "master"): Path
     if (!step) return { steps, board, difficulty: null };
     board.apply(step);
     steps.push(step);
-    hardest = Math.max(hardest, DIFFICULTIES.indexOf(TECHNIQUES[step.technique].difficulty));
+    hardest = Math.max(hardest, DIFFICULTIES.indexOf(techniqueInfo(step.technique).difficulty));
   }
   return { steps, board, difficulty: DIFFICULTIES[hardest] };
 }

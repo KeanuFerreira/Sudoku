@@ -1,9 +1,9 @@
 import { Board } from "../engine/board";
 import type { CellDigit, Step } from "../engine/board";
-import { TECHNIQUES } from "../engine/difficulty";
 import { ALL_DIGITS, bit, cellName, CELLS, has, sizeOf } from "../engine/grid";
 import type { Cell, Mask } from "../engine/grid";
 import { FINDERS, nextStep } from "../engine/logic";
+import { techniqueInfo } from "../engine/modes/twists";
 import { erase, isSolved, notesIn, place, replaceNotes, wrongCells } from "./game";
 import type { Game } from "./game";
 
@@ -97,7 +97,7 @@ export function describeTip({ tip, stage }: ShownTip): { title: string; message:
       const { step } = tip;
       const count = step.eliminations.length;
       return {
-        title: TECHNIQUES[step.technique].name,
+        title: techniqueInfo(step.technique).name,
         message: isNudge ? step.nudge : step.explanation,
         action: isNudge
           ? "Show me"
