@@ -18,7 +18,7 @@ function onKeyDown(event: KeyboardEvent) {
   if (!session || document.querySelector("dialog[open]") || isWithin(event, "input, textarea, select")) return;
 
   const isShortcut = event.metaKey || event.ctrlKey || event.altKey;
-  if (!isShortcut && !event.repeat && event.key.toLowerCase() === "n") return switchMode(session, !writesNotes(session));
+  if (!isShortcut && !event.repeat && event.key.toLowerCase() === "n") return switchMode(!writesNotes(session));
 
   const action = isShortcut ? shortcutFor(event) : actionFor(event, session.tip !== null);
   if (!action) return;

@@ -54,6 +54,14 @@ describe("statusOf", () => {
     expect(statusOf(play(tap(2), press(4), notes))).toBe("Erase this digit to write notes here.");
   });
 
+  it("says when that digit is marked, for those who can't see the red", () => {
+    const wrong = play(tap(2), press(8));
+    expect(statusOf(wrong)).toBe("This 8 is wrong. Press it again to take it off.");
+    expect(statusOf(playFrom(wrong, notes))).toBe("This 8 is wrong. Erase it to write notes here.");
+    expect(statusWith(wrong, { ...DEFAULT_SETTINGS, mistakes: "conflicts" })).toBe("This 8 repeats. Press it again to take it off.");
+    expect(statusWith(wrong, { ...DEFAULT_SETTINGS, mistakes: "never" })).toBe("Press 8 again to take it off.");
+  });
+
   it("says that several cells take notes in either mode", () => {
     const drag: SessionAction[] = [{ type: "touch-start", cell: 2 }, { type: "touch-move", cell: 3 }, { type: "touch-end" }];
     expect(statusOf(play(...drag))).toBe("2 cells selected. Digits go in as notes.");
@@ -62,13 +70,14 @@ describe("statusOf", () => {
 
   it("names the digit that is in the way of a note until the next move", () => {
     const blocked = play(notes, tap(2), press(5));
-    expect(statusOf(blocked)).toBe("There is already a 5 in line with this cell.");
+    expect(statusOf(blocked)).toBe("A 5 is already in its row, column or box.");
     expect(statusOf(playFrom(blocked, tap(3)))).toBe("Press digits to note them. Hold one to place it.");
-    expect(statusOf(play(notes, press(5), tap(2)))).toBe("There is already a 5 in line with this cell.");
+    expect(statusOf(play(notes, press(5), tap(2)))).toBe("A 5 is already in its row, column or box.");
+    expect(statusOf(play(notes, press(8), tap(2)))).toBe("An 8 is already in its row, column or box.");
   });
 
   it("speaks of several cells when the note fits none of them", () => {
     const blocked = play({ type: "touch-start", cell: 2 }, { type: "touch-move", cell: 3 }, { type: "touch-end" }, press(5));
-    expect(statusOf(blocked)).toBe("There is already a 5 in line with these cells.");
+    expect(statusOf(blocked)).toBe("A 5 is already in their row, column or box.");
   });
 });

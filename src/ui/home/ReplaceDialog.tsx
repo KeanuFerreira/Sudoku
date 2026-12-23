@@ -18,10 +18,15 @@ interface ReplaceDialogProps {
 /** Asks before a new game takes the place of the unfinished one. */
 export function ReplaceDialog({ level, unfinished, onAnswer }: ReplaceDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => dialog.current!.showModal(), []);
+  useEffect(() => {
+    dialog.current!.showModal();
+    // Otherwise the first button gets the focus, and Safari then rings it as if it had been chosen.
+    dialog.current!.focus();
+  }, []);
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       className="home-dialog"
       aria-labelledby="home-dialog-title"
       onClose={() => onAnswer(dialog.current!.returnValue === "replace")}

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { DIFFICULTIES } from "../src/engine/difficulty";
 import type { Puzzle } from "../src/engine/generate";
 import { CELLS } from "../src/engine/grid";
-import { parseLevel } from "../src/engine/level";
+import { levelsOf, parseLevel } from "../src/engine/level";
 import type { Level } from "../src/engine/level";
 import { isSolved } from "../src/game/game";
 import { makePuzzle } from "../src/game/makePuzzle";
@@ -75,7 +75,7 @@ afterEach(() => void vi.unstubAllGlobals());
 describe("remembering", () => {
   test("a new visitor starts with nothing but the usual settings", () => {
     expect(setUp().store.getState()).toEqual({
-      session: null, settings: DEFAULT_SETTINGS, records: {}, making: null, result: null,
+      session: null, settings: DEFAULT_SETTINGS, mode: "classic", records: {}, making: null, result: null,
     });
   });
 
@@ -125,6 +125,72 @@ describe("remembering", () => {
   });
 });
 
+describe("two tabs", () => {
+  const digits = (store: Store) => store.getState().session?.game.values.filter(Boolean).length;
+  const write = (store: Store, cell: number) => {
+    store.play({ type: "deselect" });
+    store.play({ type: "tap", cell });
+    store.play({ type: "press", digit: Number(SOLUTION[cell]) });
+  };
+
+  test("an old tab does not write over what a newer one has done", () => {
+    const { store: old, open } = setUp();
+    old.begin(samplePuzzle);
+    const newer = open();
+    write(newer, 2);
+    write(newer, 3);
+    newer.changeSettings({ showTimer: false });
+    old.play({ type: "pause" });
+    old.save();
+    expect(digits(open())).toBe(32);
+    expect(digits(old)).toBe(32);
+    expect(old.getState().settings.showTimer).toBe(false);
+  });
+
+  test("a game solved in one is over in the other, and its record stays", () => {
+    const { store: old, open } = setUp();
+    old.begin(samplePuzzle);
+    const newer = open();
+    solve(newer);
+    newer.save();
+    old.refresh();
+    old.save();
+    expect(old.getState()).toMatchObject({ session: null, records: { easy: { solved: 1 } } });
+    expect(newer.getState().result).not.toBeNull();
+    // The one that shows the result keeps showing it.
+    old.changeSettings({ showTimer: false });
+    newer.refresh();
+    expect(newer.getState()).toMatchObject({ result: { level: "easy" }, settings: { showTimer: false } });
+    expect(newer.getState().session).not.toBeNull();
+  });
+
+  test("news that is not about the position leaves the selection and the clock alone", () => {
+    const { store, open } = setUp();
+    store.begin(samplePuzzle);
+    const other = open();
+    store.play({ type: "resume" });
+    store.play({ type: "tap", cell: 2 });
+    const { session } = store.getState();
+    other.changeSettings({ highlightPeers: false });
+    store.refresh();
+    expect(store.getState().session).toBe(session);
+    write(other, 3);
+    store.refresh();
+    expect(store.getState().session).toMatchObject({ runningSince: 1000, game: { puzzle: session!.game.puzzle } });
+    expect(digits(store)).toBe(31);
+  });
+
+  test("a new game started in an old tab is the one that counts", async () => {
+    const { store: old, open, workshop } = setUp();
+    old.begin(samplePuzzle);
+    write(open(), 2);
+    const started = old.startGame("hard");
+    await workshop.finish();
+    expect(await started).toBe(true);
+    expect(open().getState().session!.game.puzzle.id).toBe("hard-1");
+  });
+});
+
 describe("storage that cannot be trusted", () => {
   test.each<[string, unknown]>([
     ["not JSON", "<html>"],
@@ -142,7 +208,7 @@ describe("storage that cannot be trusted", () => {
     }],
   ])("%s: the app starts afresh and works", async (_, saved) => {
     const { store, workshop, open } = setUp(saved);
-    expect(store.getState()).toEqual({ session: null, settings: DEFAULT_SETTINGS, records: {}, making: null, result: null });
+    expect(store.getState()).toEqual({ session: null, settings: DEFAULT_SETTINGS, mode: "classic", records: {}, making: null, result: null });
     const started = store.startGame("easy");
     await workshop.finish();
     expect(await started).toBe(true);
@@ -297,6 +363,45 @@ describe("the stock", () => {
     expect(errors).toHaveBeenCalledOnce();
     void store.stockUp();
     expect(workshop.orders).toHaveLength(1);
+  });
+});
+
+describe("game modes", () => {
+  test("the chosen one is remembered", () => {
+    const { store, open } = setUp();
+    expect(store.getState().mode).toBe("classic");
+    store.chooseMode("knight");
+    expect(store.getState().mode).toBe("knight");
+    expect(open().getState().mode).toBe("knight");
+    expect(setUp({ version: 1, mode: "bishop" }).store.getState().mode).toBe("classic");
+  });
+
+  test("the stock is filled for the chosen one, and kept for the others", async () => {
+    const { store, storage, workshop } = setUp();
+    void store.stockUp();
+    await workshop.finish();
+    expect(workshop.orders.map((order) => order.level)).toEqual(["medium"]);
+    // The puzzle being made goes into the stock. Then it is the new mode's turn.
+    store.chooseMode("knight");
+    expect(workshop.orders.map((order) => order.level)).toEqual(["medium"]);
+    await workshop.finish();
+    expect(workshop.orders.map((order) => order.level)).toEqual(["knight-easy"]);
+    await workshop.finishAll();
+    expect(Object.keys(savedIn(storage).stock).sort()).toEqual(["easy", "medium", ...levelsOf("knight")].sort());
+  });
+
+  test("have a stock and a record each", async () => {
+    const { store, open, workshop } = setUp({
+      version: 1, mode: "even", stock: { easy: samplePuzzle }, records: { easy: { solved: 4, best: 1000 } },
+    });
+    const started = store.startGame("even-easy");
+    expect(store.getState().making).toBe("even-easy");
+    await workshop.finishAll();
+    expect(await started).toBe(true);
+    expect(store.getState().session!.game.puzzle).toMatchObject({ mode: "even", difficulty: "easy" });
+    solve(store);
+    expect(store.getState().result!.level).toBe("even-easy");
+    expect(open().getState().records).toEqual({ easy: { solved: 4, best: 1000 }, "even-easy": { solved: 1, best: 0 } });
   });
 });
 

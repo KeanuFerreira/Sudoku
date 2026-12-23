@@ -263,6 +263,7 @@
 .play-result dl > div { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--rule); }
 .play-result dt { color: var(--print-soft); }
 .play-result dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.play-result-hint { margin-top: 12px; color: var(--print-soft); font-size: 0.9375rem; }
 .play-result-problem:not(:empty) { margin-top: 12px; color: var(--red); }
 @media (max-height: 480px) {
   .play-sheet { width: min(26rem, 100vw - 32px); padding: 20px; }

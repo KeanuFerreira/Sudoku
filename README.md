@@ -1,0 +1,30 @@
+# Sudoku
+
+A sudoku app for phone and tablet that runs in the browser: <https://keanuferreira.github.io/Sudoku/>
+
+- Five difficulties, from Easy to Master. Every puzzle is made on the device, has one solution and needs no guessing.
+- Tips that explain the next step instead of just giving a digit away, with a guide to all 23 techniques.
+- Quick notes: drag across cells to note them together, hold a digit to note it, or fill them all in.
+- Works offline. Nothing leaves the device.
+
+To keep it on an iPhone or iPad, open the link in Safari, tap Share and choose Add to Home Screen.
+
+## Working on it
+
+Needs Node 22.
+
+```sh
+npm install
+npm run dev     # the app, reloading as you edit
+npm test        # rules, solver, generator and game logic
+npm run build
+npm run e2e     # the built app in a browser, at phone and tablet size
+```
+
+| Folder | What is in it |
+| --- | --- |
+| `src/engine` | Rules, solving techniques and the puzzle generator |
+| `src/game` | A game in progress: moves, notes, tips, saving |
+| `src/ui` | The screens |
+
+Every push to `main` runs all tests, in Chromium and in Safari's engine, and then publishes the app.

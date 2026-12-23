@@ -1,11 +1,11 @@
 import { Board } from "../engine/board";
 import type { CellDigit, Step } from "../engine/board";
 import { TECHNIQUES } from "../engine/difficulty";
-import { bit, cellName, CELLS, has, sizeOf } from "../engine/grid";
-import type { Cell, Digit, Mask } from "../engine/grid";
+import { cellName, CELLS, has, maskOf, sizeOf } from "../engine/grid";
+import type { Cell, Mask } from "../engine/grid";
 import { nextStep } from "../engine/logic";
 import { explainTwist } from "../engine/modes/explain";
-import { erase, isSolved, notesIn, place, replaceNotes, rulesOf, wrongCells } from "./game";
+import { crossedOut, erase, isSolved, notesIn, place, replaceNotes, rulesOf, wrongCells } from "./game";
 import type { Game } from "./game";
 
 /** Help for the position on the board right now. */
@@ -36,8 +36,9 @@ export function findTip(game: Game): Tip | null {
   if (wrong.length) return { kind: "mistakes", cells: wrong };
 
   const board = Board.from(game.values, undefined, rulesOf(game));
+  const known = ruledOut(game);
   for (let step = nextStep(board); step; step = nextStep(board)) {
-    const eliminations = step.eliminations.filter(({ cell, digit }) => !hasRuledOut(game, cell, digit));
+    const eliminations = step.eliminations.filter(({ cell, digit }) => !has(known[cell], digit));
     if (step.placements.length || eliminations.length) {
       return { kind: "step", step: explainTwist({ ...step, eliminations }, board), candidates: board.candidates };
     }
@@ -48,10 +49,9 @@ export function findTip(game: Game): Tip | null {
   return { kind: "reveal", answer: { cell, digit: game.solution[cell] } };
 }
 
-/** Notes without the right digit are unfinished or a slip, so what they leave out means nothing. */
-const areTrusted = (game: Game, cell: Cell) => has(notesIn(game, cell), game.solution[cell]);
-const hasRuledOut = (game: Game, cell: Cell, digit: Digit) =>
-  areTrusted(game, cell) && !has(notesIn(game, cell), digit);
+/** What the player has crossed out in each cell. Ignored where that includes the right digit, as it was a slip. */
+const ruledOut = (game: Game): Mask[] =>
+  crossedOut(game).map((mask, cell) => (has(mask, game.solution[cell]) ? 0 : mask));
 
 /** Performs the tip on the game. */
 export function applyTip(game: Game, tip: Tip, cleanNotes: boolean): Game {
@@ -63,14 +63,26 @@ export function applyTip(game: Game, tip: Tip, cleanNotes: boolean): Game {
     case "step": {
       const [placement] = tip.step.placements;
       if (placement) return place(game, placement.cell, placement.digit, cleanNotes);
-      const notes = new Map<Cell, Mask>();
-      for (const { cell, digit } of tip.step.eliminations) {
-        const before = areTrusted(game, cell) ? notesIn(game, cell) : tip.candidates[cell];
-        notes.set(cell, (notes.get(cell) ?? before) & ~bit(digit));
-      }
-      return replaceNotes(game, notes);
+      return crossOut(game, tip.step.eliminations, tip.candidates);
     }
   }
+}
+
+/** Crosses out notes. Digits that weren't noted yet are first written down, so that they count as crossed out too. */
+function crossOut(game: Game, targets: readonly CellDigit[], candidates: readonly Mask[]): Game {
+  const slips = crossedOut(game);
+  const before = new Map<Cell, Mask>();
+  const after = new Map<Cell, Mask>();
+  for (const cell of new Set(targets.map((target) => target.cell))) {
+    const out = maskOf(targets.filter((target) => target.cell === cell).map(({ digit }) => digit));
+    // Unfinished notes stay as the player wants them. Empty and wrong ones are replaced by all that is possible.
+    const isUsable = (notesIn(game, cell) & ~out) !== 0 && !has(slips[cell], game.solution[cell]);
+    const notes = isUsable ? notesIn(game, cell) : candidates[cell];
+    before.set(cell, notes | out);
+    after.set(cell, notes & ~out);
+  }
+  const noted = replaceNotes(game, before);
+  return replaceNotes(noted, after, noted !== game);
 }
 
 /** The words for a tip at its current stage. `action` labels the button that moves it on. */

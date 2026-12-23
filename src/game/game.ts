@@ -73,6 +73,18 @@ export function progress(game: Game) {
 export const notableCells = (game: Game, digit: Digit, cells: readonly Cell[]) =>
   cells.filter((cell) => !game.values[cell] && !has(digitsSeenBy(cell, game.values, rulesOf(game)), digit));
 
+/**
+ * For each cell, the digits its notes have shown since they were last empty but don't show now. Those were taken
+ * out for a reason, while a digit that was never noted may just not have been looked at yet.
+ */
+export function crossedOut(game: Game): Mask[] {
+  const shown = CELLS.map(() => 0);
+  for (const [cell, , oldNotes, , newNotes] of game.undoable.flat()) {
+    shown[cell] = newNotes && shown[cell] | oldNotes | newNotes;
+  }
+  return shown.map((mask, cell) => mask & ~game.notes[cell]);
+}
+
 // Changing
 
 /** Writes a digit. `cleanNotes` also removes the notes that it rules out in other cells. */
@@ -108,11 +120,15 @@ export function setNote(game: Game, digit: Digit, on: boolean, cells: readonly C
   );
 }
 
-/** Replaces the notes of some empty cells. */
-export function replaceNotes(game: Game, replacements: ReadonlyMap<Cell, Mask>): Game {
-  return change(game, (values, notes) => {
-    for (const [cell, mask] of replacements) if (!values[cell]) notes[cell] = mask;
-  });
+/** Replaces the notes of some empty cells. `joinLast` makes it part of the latest undo step. */
+export function replaceNotes(game: Game, replacements: ReadonlyMap<Cell, Mask>, joinLast = false): Game {
+  return change(
+    game,
+    (values, notes) => {
+      for (const [cell, mask] of replacements) if (!values[cell]) notes[cell] = mask;
+    },
+    joinLast,
+  );
 }
 
 /**
@@ -136,22 +152,35 @@ export function erase(game: Game, cells: readonly Cell[], ignored: readonly Cell
 /** Puts back the notes that were cleaned away when the digit now leaving `cell` was placed there. */
 function returnNotes(game: Game, cell: Cell, values: Values, notes: number[]) {
   const digit = game.values[cell];
-  const placing = game.undoable.findLast((move) =>
+  const placedAt = game.undoable.findLastIndex((move) =>
     move.some(([at, oldValue, , newValue]) => at === cell && oldValue !== digit && newValue === digit),
   );
-  for (const [peer, , oldNotes, , newNotes] of placing ?? []) {
+  if (placedAt < 0) return;
+  const later = game.undoable.slice(placedAt + 1);
+  /** Notes can also run out because digits placed since then have cleaned away the rest. Those do come back. */
+  const isClearedByHand = (peer: Cell) => {
+    const emptying = later.findLast((move) => move.some(([at, , before, , after]) => at === peer && before && !after));
+    return !notes[peer] && !!emptying && emptying.every(([, oldValue, , newValue]) => oldValue === newValue);
+  };
+  for (const [peer, , oldNotes, , newNotes] of game.undoable[placedAt]) {
     const cleaned = oldNotes & ~newNotes;
-    // Notes that have been cleared by hand since then stay cleared.
-    const isCleared = newNotes !== 0 && notes[peer] === 0;
-    if (!isCleared) notes[peer] |= cleaned & ~digitsSeenBy(peer, values, rulesOf(game));
+    if (!isClearedByHand(peer)) notes[peer] |= cleaned & ~digitsSeenBy(peer, values, rulesOf(game));
   }
 }
 
-/** Writes every possible digit into the notes of every empty cell. The digits in `ignored` rule nothing out. */
+/**
+ * Writes every possible digit into the notes of every cell, except for those already crossed out there. Also under
+ * the player's digits, where the notes show once a digit is erased. The digits in `ignored` rule nothing out.
+ */
 export const fillNotes = (game: Game, ignored: readonly Cell[] = []) =>
   change(game, (values, notes) => {
     const counted = without(values, ignored);
-    for (const cell of CELLS) if (!values[cell]) notes[cell] = ALL_DIGITS & ~digitsSeenBy(cell, counted, rulesOf(game));
+    const crossed = crossedOut(game);
+    for (const cell of CELLS) {
+      if (isGiven(game, cell)) continue;
+      const possible = ALL_DIGITS & ~digitsSeenBy(cell, counted, rulesOf(game));
+      notes[cell] = possible & ~crossed[cell] || possible;
+    }
   });
 
 const without = (values: Values, cells: readonly Cell[]): Values =>

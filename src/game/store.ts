@@ -56,7 +56,9 @@ export interface StoreOptions {
 /** The app's state and everything that changes it. Works with React's `useSyncExternalStore`. */
 export class Store {
   private state: AppState;
-  private readonly stock: Saved["stock"];
+  private stock: Saved["stock"];
+  /** What the storage held when this page last read or wrote it. */
+  private known: string | null = null;
   private readonly listeners = new Set<() => void>();
   private readonly now: () => number;
   private making: AbortController | null = null;
@@ -64,17 +66,9 @@ export class Store {
 
   constructor(private readonly options: StoreOptions) {
     this.now = options.now ?? Date.now;
-    const saved = this.load();
-    const game = fromSaved(saved.game);
-    this.stock = readLevels(saved.stock, (puzzle) => (isPuzzle(puzzle) ? puzzle : null));
-    this.state = {
-      session: game && !isSolved(game) ? newSession(game) : null,
-      settings: readSettings(saved.settings),
-      mode: isMode(saved.mode) ? saved.mode : "classic",
-      records: readLevels(saved.records, readTally),
-      making: null,
-      result: null,
-    };
+    const { game, stock, ...rest } = this.load();
+    this.stock = stock;
+    this.state = { session: game && newSession(game), ...rest, making: null, result: null };
   }
 
   readonly getState = () => this.state;
@@ -86,6 +80,7 @@ export class Store {
   // Playing
 
   readonly play = (action: SessionAction) => {
+    this.refresh();
     const { session, settings } = this.state;
     if (!session) return;
     const next = reduceSession(session, action, settings, this.now());
@@ -99,6 +94,7 @@ export class Store {
   /** Starts a new game, replacing the current one. Resolves to false when cancelled or when making a puzzle failed. */
   readonly startGame = async (level: Level): Promise<boolean> => {
     this.cancelStart();
+    this.refresh();
     const ready = this.stock[level];
     if (ready) {
       delete this.stock[level];
@@ -132,6 +128,7 @@ export class Store {
 
   readonly begin = (puzzle: Puzzle) => {
     this.cancelStart();
+    this.refresh();
     this.set({ session: newSession(newGame(puzzle)), result: null });
     this.save();
   };
@@ -143,7 +140,9 @@ export class Store {
     try {
       // Looks again after each puzzle, because by then a game may have used one or the mode may have changed.
       for (let next = this.missing(); next; next = this.missing()) {
-        this.stock[next] = await this.options.makePuzzle(next, new AbortController().signal);
+        const puzzle = await this.options.makePuzzle(next, new AbortController().signal);
+        this.refresh();
+        this.stock[next] ??= puzzle;
         this.save();
       }
     } catch (error) {
@@ -158,12 +157,14 @@ export class Store {
   }
 
   readonly chooseMode = (mode: Mode) => {
+    this.refresh();
     this.set({ mode });
     this.save();
     void this.stockUp();
   };
 
   readonly changeSettings = (changes: Partial<Settings>) => {
+    this.refresh();
     this.set({ settings: { ...this.state.settings, ...changes } });
     this.save();
   };
@@ -194,23 +195,74 @@ export class Store {
     const game =
       session && !isSolved(session.game) ? { ...toSaved(session.game), elapsed: elapsedAt(session, this.now()) } : null;
     const saved: Saved = { version: 1, game, settings, mode, records, stock: this.stock };
+    const text = JSON.stringify(saved);
+    if (text === this.known) return;
     try {
-      this.options.storage?.setItem(KEY, JSON.stringify(saved));
+      this.options.storage?.setItem(KEY, text);
+      this.known = text;
     } catch {
       // Storage is full or blocked. The game goes on; it just won't be there next time.
     }
   };
 
-  /** Other pages on the same address share the storage, so what is in there can be anything. */
-  private load(): Partial<Record<keyof Saved, unknown>> {
+  /**
+   * Takes over what the app has saved from another tab. Runs before every change, so that an old tab never writes
+   * over newer progress, and should also run whenever this page comes back into view.
+   */
+  readonly refresh = () => {
+    const text = this.read();
+    if (text === null || text === this.known) return;
+    const { game, stock, ...rest } = this.load();
+    this.stock = stock;
+    const { session, result } = this.state;
+    if (session && (game ? isSamePosition(game, session.game) : isSolved(session.game))) {
+      this.set(rest);
+    } else {
+      this.set({ session: game && this.continueWith(game), result: game ? null : result, ...rest });
+    }
+  };
+
+  /** Goes on with a game from another tab, in the same way as the one on screen. */
+  private continueWith(game: Game): Session {
+    const { session } = this.state;
+    const next = newSession(session?.game.puzzle.id === game.puzzle.id ? { ...game, puzzle: session.game.puzzle } : game);
+    return session ? { ...next, notesMode: session.notesMode, runningSince: session.runningSince && this.now() } : next;
+  }
+
+  private read() {
     try {
-      const saved: unknown = JSON.parse(this.options.storage?.getItem(KEY) ?? "null");
-      return isRecord(saved) && saved.version === 1 ? saved : {};
+      return this.options.storage?.getItem(KEY) ?? null;
     } catch {
-      return {};
+      return null;
     }
   }
+
+  /** Other pages on the same address share the storage, so what is in there can be anything. */
+  private load() {
+    this.known = this.read();
+    const saved = parse(this.known);
+    const game = fromSaved(saved.game);
+    return {
+      game: game && !isSolved(game) ? game : null,
+      settings: readSettings(saved.settings),
+      mode: isMode(saved.mode) ? saved.mode : "classic",
+      records: readLevels(saved.records, readTally),
+      stock: readLevels(saved.stock, (puzzle) => (isPuzzle(puzzle) ? puzzle : null)),
+    };
+  }
 }
+
+function parse(text: string | null): Partial<Record<keyof Saved, unknown>> {
+  try {
+    const saved: unknown = JSON.parse(text ?? "null");
+    return isRecord(saved) && saved.version === 1 ? saved : {};
+  } catch {
+    return {};
+  }
+}
+
+const isSamePosition = (a: Game, b: Game) =>
+  a.puzzle.id === b.puzzle.id && String(a.values) === String(b.values) && String(a.notes) === String(b.notes);
 
 function readLevels<T>(saved: unknown, read: (value: unknown) => T | null): Partial<Record<Level, T>> {
   const levels: Partial<Record<Level, T>> = {};

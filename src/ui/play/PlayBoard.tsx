@@ -7,7 +7,7 @@ import { lookOf } from "../../game/session";
 import type { Session } from "../../game/session";
 import { Board } from "../board/Board";
 import { store, useApp } from "../store";
-import { useLoneClick } from "./usePress";
+import { settlePress, useLoneClick } from "./usePress";
 
 const CENTER = 40;
 /** How far from the middle of its cell, in cells, a finger must be to leave it. More than half, so a tap near an edge may slip. */
@@ -18,10 +18,11 @@ export function PlayBoard({ session }: { session: Session }) {
   const settings = useApp((state) => state.settings);
   const looks = useMemo(() => lookOf(session, settings), [session, settings]);
   const board = useRef<HTMLDivElement>(null);
-  const { noteTouch, isLoneClick } = useLoneClick();
+  const { noteTouch, stopClick, isLoneClick } = useLoneClick();
   const { cursor, selection } = session;
-  // The finger on the board. Not always the first one down: the other thumb may still rest on a key.
+  // The finger that counts is the latest on the board, unless the one before it is in the middle of a drag.
   const finger = useRef<number | null>(null);
+  const isDragging = useRef(false);
 
   useEffect(() => {
     if (cursor === null || !board.current!.contains(document.activeElement)) return;
@@ -43,7 +44,9 @@ export function PlayBoard({ session }: { session: Session }) {
       selection={selection}
       focusCell={cursor ?? CENTER}
       onPointerDown={(event) => {
-        if (finger.current !== null || event.button !== 0) return;
+        if (event.button !== 0 || (finger.current !== null && isDragging.current)) return;
+        settlePress();
+        isDragging.current = false;
         finger.current = event.pointerId;
         event.currentTarget.setPointerCapture(event.pointerId);
         store.play({ type: "touch-start", cell: cellUnder(event) });
@@ -51,10 +54,14 @@ export function PlayBoard({ session }: { session: Session }) {
       onPointerMove={(event) => {
         if (event.pointerId !== finger.current) return;
         const { touch } = store.getState().session!;
-        if (touch) store.play({ type: "touch-move", cell: cellUnder(event, touch.last) });
+        if (!touch) return;
+        const cell = cellUnder(event, touch.last);
+        if (cell !== touch.last) isDragging.current = true;
+        store.play({ type: "touch-move", cell });
       }}
       onPointerUp={endTouch}
       onPointerCancel={endTouch}
+      onTouchEnd={stopClick}
       onClick={(event: MouseEvent) => {
         const cell = (event.target as Element).closest<HTMLElement>("[data-cell]")?.dataset.cell;
         if (cell && isLoneClick(event)) store.play({ type: "tap", cell: Number(cell) });
