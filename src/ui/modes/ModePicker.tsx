@@ -13,6 +13,7 @@ interface ModePickerProps {
 export function ModePicker({ value, onChange }: ModePickerProps) {
   const id = useId();
   const row = useRef<HTMLDivElement>(null);
+  const timer = useRef(0);
 
   useLayoutEffect(() => {
     // Also calls back once at the start, before anything is painted.
@@ -23,13 +24,20 @@ export function ModePicker({ value, onChange }: ModePickerProps) {
   useEffect(() => {
     // Some people tap twice. If the row moved at once, the second tap would choose another tile. Keys need no wait.
     const wait = row.current!.querySelector(":focus-visible") ? 0 : 350;
-    const timer = setTimeout(() => showChosen(row.current!), wait);
-    return () => clearTimeout(timer);
+    timer.current = window.setTimeout(() => showChosen(row.current!), wait);
+    return () => clearTimeout(timer.current);
   }, [value]);
 
   return (
     <div className="mode-picker">
-      <div ref={row} className="mode-tiles" role="radiogroup" aria-label="Game mode">
+      <div
+        ref={row}
+        className="mode-tiles"
+        role="radiogroup"
+        aria-label="Game mode"
+        // The player has begun to swipe the row, so it shouldn't move by itself anymore.
+        onPointerCancel={() => clearTimeout(timer.current)}
+      >
         {MODES.map((mode) => (
           <label key={mode} className={`mode-tile${mode === value ? " is-chosen" : ""}`}>
             <input

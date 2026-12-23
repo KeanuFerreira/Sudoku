@@ -79,6 +79,8 @@
 /* A jigsaw has other shapes instead of the usual boxes. */
 .board[data-mode="jigsaw"] .cell:is([data-column="2"], [data-column="5"]) { border-right: 1px solid var(--rule); }
 .board[data-mode="jigsaw"] .cell:is([data-row="2"], [data-row="5"]) { border-bottom: 1px solid var(--rule); }
+/* High contrast themes draw every cell as strong as the text. They leave drawings alone, so the shapes have to stand out. */
+@media (forced-colors: active) { .mark-shape { stroke: CanvasText; stroke-width: 3px; } }
 
 /* Leaves room for dots, cage lines and sums. The line height lets a row be lower than its digits. */
 .board:is([data-mode="dots"], [data-mode="cages"]) .notes { padding: 9%; line-height: 0.7; }

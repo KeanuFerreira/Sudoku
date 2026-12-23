@@ -7,7 +7,7 @@ import { generateTwist } from "../src/engine/modes/generate";
 import { MODE_INFO, MODES, TWIST_MODES } from "../src/engine/modes/modes";
 import { fillNotes, newGame } from "../src/game/game";
 import { MODE_ADVICE } from "../src/ui/modes/content";
-import { randomFrom } from "../tests/helpers";
+import { randomFrom, samplePuzzle } from "../tests/helpers";
 import { open, savedIn } from "./open";
 
 const knight = generateTwist("knight", "easy", randomFrom(1));
@@ -122,6 +122,38 @@ test("the longest title and an hour on the clock fit in every header", async ({ 
     expect(clock.y + clock.height).toBeLessThanOrEqual(name.y + name.height);
   }
 });
+
+for (const mode of ["classic", "diagonal"] as const) {
+  test(`large text and page zoom leave the buttons in the header free (${mode})`, async ({ page }) => {
+    const puzzle = mode === "classic" ? samplePuzzle : generateTwist(mode, "medium", randomFrom(1));
+    await open(page, "#/play", { game: { ...newGame({ ...puzzle, difficulty: "medium" }), elapsed: 3_845_000 } });
+    const [home, more] = [page.getByRole("link", { name: "Home" }), page.getByRole("button", { name: "More" })];
+    const parts = [home, title(page), page.getByRole("timer"), more, page.getByRole("grid")];
+    const views = [[100, 240, 427], [150, 320, 568], [150, 390, 844], [200, 320, 568], [200, 390, 844]];
+    // Some browsers round the width of every letter, which can add up to a few pixels.
+    const slack = 4;
+    await page.evaluate(() => document.fonts.ready);
+    for (const [text, width, height] of views) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate((size) => void (document.documentElement.style.fontSize = `${size}%`), text);
+      await expect(more).toBeInViewport(WHOLE);
+      const [left, name, clock, right, board] = await Promise.all(parts.map(async (part) => (await part.boundingBox())!));
+      for (const { x, width: size } of [name, clock]) {
+        expect(x, `${text}% on ${width}`).toBeGreaterThanOrEqual(left.x + left.width - slack);
+        expect(x + size, `${text}% on ${width}`).toBeLessThanOrEqual(right.x + slack);
+      }
+      // Below the title of a twist, the clock comes close to the board.
+      if (mode !== "classic") expect(clock.y + clock.height, `${text}% on ${width}`).toBeLessThanOrEqual(board.y);
+    }
+    // Safari can also enlarge all text whatever the styles say. Then the buttons at least stay on top.
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "";
+      document.body.style.setProperty("-webkit-text-size-adjust", "200%");
+    });
+    await expect(more).toBeInViewport(WHOLE);
+    for (const button of [home, more]) await button.click({ trial: true });
+  });
+}
 
 test("every rule fits in the one line that small phones have for it", async ({ page }) => {
   await open(page, "#/play", { game: newGame(knight) });

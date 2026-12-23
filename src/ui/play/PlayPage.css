@@ -50,16 +50,29 @@
 
 /* Header */
 
-.play-header { container: header / inline-size; display: grid; grid-template-columns: var(--touch) 1fr var(--touch); align-items: center; }
+.play-header {
+  container: header / inline-size;
+  display: grid;
+  grid-template-columns: var(--touch) minmax(0, 1fr) var(--touch);
+  align-items: center;
+}
 .play-header-button {
+  position: relative; /* On top, however far large text makes the title and the clock reach. */
   display: grid;
   place-items: center;
   height: var(--touch);
   border-radius: var(--radius-small);
   color: var(--print);
 }
-.play-heading { display: flex; justify-content: center; align-items: baseline; gap: 10px; }
-.play-heading h1 { font-size: 1.125rem; font-weight: 650; }
+.play-heading {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 10px;
+  /* However large the text, "Medium" and ten hours on the clock fit between the two buttons of 44px each. They take 8.5em. */
+  font-size: min(1rem, (100cqi - 98px) / 8.5);
+}
+.play-heading h1 { font-size: 1.125em; font-weight: 650; }
 .play-title { display: flex; align-items: center; gap: 6px; min-height: var(--touch); padding: 0 8px; border-radius: var(--radius-small); white-space: nowrap; }
 .play-title:active { background: var(--surface-sunken); }
 .play-title .play-icon { width: 20px; height: 20px; color: var(--print-soft); }
@@ -68,8 +81,15 @@
 @container header (max-width: 22rem) {
   .play-heading:has(.play-title) { display: grid; justify-items: center; }
   .play-heading:has(.play-title) > * { grid-area: 1 / 1; }
-  .play-title { padding-bottom: 16px; }
-  .play-heading:has(.play-title) .play-timer { align-self: end; font-size: 0.8125rem; line-height: 1.25; pointer-events: none; }
+  /* The same for the longest title, which takes 8.2em, and 42px for its icon and space. The clock stays above the board. */
+  .play-heading:has(.play-title) h1 { font-size: min(1.125rem, 24px, (100cqi - 130px) / 8.2); }
+  .play-title { height: var(--touch); padding-bottom: 16px; }
+  .play-heading:has(.play-title) .play-timer {
+    align-self: end;
+    font-size: min(0.8125rem, 14px);
+    line-height: 1.25;
+    pointer-events: none;
+  }
 }
 .play-icon { width: 24px; height: 24px; }
 
@@ -276,6 +296,7 @@
 @media (max-height: 480px) {
   .play-sheet { width: min(26rem, 100vw - 32px); padding: 20px; }
   .play-sheet-actions { grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 20px; }
+  .play-rule .mode-picture { float: right; margin: 0 0 8px 16px; }
   .play-result dl { grid-template-columns: repeat(3, 1fr); }
   .play-result dl > div { flex-direction: column; }
 }
