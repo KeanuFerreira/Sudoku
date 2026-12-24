@@ -6,6 +6,8 @@ import type { Clue } from "../src/engine/modes/clues";
 import { makeRules } from "../src/engine/rules";
 import { findSolutions } from "../src/engine/search";
 
+export { randomFrom } from "../src/engine/learn/redraw";
+
 /** A well-known easy puzzle with one solution. */
 export const GIVENS = "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
 export const SOLUTION = "534678912672195348198342567859761423426853791713924856961537284287419635345286179";
@@ -34,14 +36,6 @@ export function isConnected(cells: readonly Cell[]) {
   for (const cell of reached) for (const next of cells) if (isBeside(cell, next)) reached.add(next);
   return reached.size === cells.length;
 }
-
-/** The same numbers for the same seed every time (mulberry32). */
-export const randomFrom = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-};
 
 /** Whether all of these can be right at once, as far as one look tells: every other cell keeps a note, every digit a place. */
 export function canAllBeRight(notes: readonly CellDigit[], board: Board) {

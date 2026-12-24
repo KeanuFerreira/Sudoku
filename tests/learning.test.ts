@@ -309,13 +309,18 @@ describe("remembering", () => {
     expect(progressOf(setUp({ "x-wing": { seen: 9, found: 9 } }).learning, "x-wing").found).toBe(GOAL);
   });
 
-  it("works without storage, and when it is full", () => {
-    const full = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("full"); } };
-    for (const storage of [null, full]) {
+  it("works without storage, when it is blocked and when it is full", () => {
+    const setItem = () => { throw new Error("full"); };
+    const blocked = { getItem: () => { throw new Error("blocked"); }, setItem };
+    const full = { getItem: () => JSON.stringify({ version: 1, progress: { "w-wing": { seen: 1, found: 0 } }, last: "w-wing" }), setItem };
+    for (const [storage, seen] of [[null, 0], [blocked, 0], [full, 1]] as const) {
       const learning = new Learning(storage);
-      learning.open("w-wing");
-      solve(learning);
-      expect(progressOf(learning, "w-wing").seen).toBe(1);
+      for (const count of [1, 2]) {
+        learning.openNext("w-wing");
+        solve(learning);
+        learning.refresh();
+        expect(progressOf(learning, "w-wing").seen).toBe(seen + count);
+      }
     }
   });
 });

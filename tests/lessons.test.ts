@@ -138,6 +138,8 @@ describe.each(LESSONS)("the explanation of %s", (lesson) => {
           if (kind === "one") expect(right).toBe(1);
           else expect(right < 2 && from.digit === to.digit && board.sees(from.cell, to.cell)).toBe(true);
         }
+        // The button of a case says what its text supposes.
+        for (const { name, text } of cases) if (name.startsWith("It is ")) expect(text).toMatch(new RegExp(`Say [^.]* is ${name.slice(6)}\\.`));
         // The cases either are all the ways there are, or suppose something that can't be.
         if (!cases.length || cases[0].name === "One solution" || isClash(step)) continue;
         expect(cases.filter(({ right }) => right.every(isRight))).toHaveLength(1);
