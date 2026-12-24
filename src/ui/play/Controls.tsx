@@ -21,8 +21,8 @@ export function Controls({ session, isCovered }: { session: Session; isCovered: 
       <div className="play-actions" role="group" aria-label="Actions">
         <Action label="Undo" icon={<UndoIcon />} type="undo" disabled={!game.undoable.length} />
         <Action label="Redo" icon={<RedoIcon />} type="redo" disabled={!game.redoable.length} />
-        {/* With one right note in every cell there is nothing left to fill in, so the two can share a place. */}
-        {canFinish(game)
+        {/* Finish needs notes in every cell, so there is nothing left to fill in and the two can share a place. */}
+        {settings.offerFinish && canFinish(game)
           ? <Action label="Finish" icon={<FinishIcon />} type="finish" isMain />
           : <Action label="Fill notes" icon={<FillNotesIcon />} type="fill-notes" />}
         <Action label="Tip" icon={<TipIcon />} type="ask-tip" />

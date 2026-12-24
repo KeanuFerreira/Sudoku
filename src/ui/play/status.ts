@@ -43,13 +43,13 @@ export function statusOf(session: Session, settings: Settings): string {
     const isAnywhere = CELLS.some((cell) => game.values[cell] === shown || has(notesIn(game, cell), shown));
     return isAnywhere ? `Showing every ${shown} and every note of ${shown}.` : `No ${shown} on the board or in the notes yet.`;
   }
-  if (canFinish(game)) return "Only single notes left. Finish fills them in.";
   if (held !== null) {
     if (!digitsLeft(game, held, settings)) return `Every ${held} is on the board.`;
     return notesMode ? `Tap or drag over cells to note ${held}.` : `${held} in hand. Tap cells to place it.`;
   }
   if (selection.length > 1) return `${selection.length} cells selected. Digits go in as notes.`;
   if (selection.length === 1) return statusOfCell(session, settings, selection[0]);
+  if (settings.offerFinish && canFinish(game)) return "The notes settle the rest. Finish fills it in.";
   const hints = mode === "classic" ? HINTS : [MODE_INFO[mode].rule, ...HINTS];
   return hints[game.undoable.length % hints.length];
 }

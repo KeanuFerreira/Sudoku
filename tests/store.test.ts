@@ -441,9 +441,33 @@ describe("results", () => {
     return { ...game, round };
   };
 
+  test("a time is no best time when Finish worked out cells with several notes", () => {
+    const { store } = setUp();
+    store.begin(samplePuzzle);
+    store.changeSettings({ offerFinish: true });
+    store.play({ type: "fill-notes" });
+    store.play({ type: "finish" });
+    expect(store.getState()).toMatchObject({
+      records: { easy: { solved: 1, best: null } }, result: { tips: 0, isBest: false, isWorkedOut: true },
+    });
+  });
+
+  test("a time counts when Finish only wrote down single notes", () => {
+    const { store } = setUp();
+    store.begin(samplePuzzle);
+    store.changeSettings({ offerFinish: true });
+    for (const cell of CELLS.filter((cell) => !store.getState().session!.game.values[cell])) {
+      store.play({ type: "deselect" });
+      store.play({ type: "tap", cell });
+      store.play({ type: "press", digit: Number(SOLUTION[cell]), flip: true });
+    }
+    store.play({ type: "finish" });
+    expect(store.getState().result).toMatchObject({ isBest: true, isWorkedOut: false });
+  });
+
   test("are recorded once", () => {
     const { store } = playFor(60_000);
-    expect(store.getState().result).toEqual({ level: "easy", time: 60_000, mistakes: 0, tips: 0, isBest: true });
+    expect(store.getState().result).toEqual({ level: "easy", time: 60_000, mistakes: 0, tips: 0, isBest: true, isWorkedOut: false });
     store.play({ type: "undo" });
     store.play({ type: "tap", cell: 2 });
     store.play({ type: "pause" });

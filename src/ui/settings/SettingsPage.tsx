@@ -10,10 +10,11 @@ const MISTAKES: { value: Settings["mistakes"]; name: string; summary: string }[]
   { value: "never", name: "Do not show", summary: "Nothing turns red while you play." },
 ];
 
-const SWITCHES: { key: "cleanNotes" | "highlightPeers" | "showTimer"; name: string; summary: string }[] = [
+const SWITCHES: { key: "cleanNotes" | "highlightPeers" | "showTimer" | "offerFinish"; name: string; summary: string }[] = [
   { key: "cleanNotes", name: "Clear notes automatically", summary: "Writing a digit removes the notes it rules out." },
   { key: "highlightPeers", name: "Highlight what a cell sees", summary: "Shades its row, column and box, and what a game mode adds." },
   { key: "showTimer", name: "Show timer", summary: "Your best times are kept either way." },
+  { key: "offerFinish", name: "Offer to finish", summary: "Adds a button that writes the rest once your notes settle it." },
 ];
 
 export function SettingsPage() {
