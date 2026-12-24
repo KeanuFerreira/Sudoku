@@ -64,18 +64,18 @@ export const isFull = (game: Game) => !game.values.includes(0);
 export const wrongCells = (game: Game) =>
   CELLS.filter((cell) => game.values[cell] && game.values[cell] !== game.solution[cell]);
 export const conflictingCells = (game: Game) => conflictsIn(game.values, rulesOf(game), game.givens);
-/** True when every empty cell is down to one note, and it is right. */
-export const hasOnlySingles = (game: Game) =>
-  !isFull(game) && game.solution.every((digit, cell) => (game.values[cell] ? game.values[cell] === digit : game.notes[cell] === bit(digit)));
+/** How much of the board has to be filled before Finish comes up. Earlier, it could solve easy puzzles from the start. */
+const FINISH_FROM = 0.8;
 /**
  * True when the notes settle the rest of the board: writing the digit of every cell with one note leaves others with
- * one note, and so on until all are filled. Every digit on the board and every note this comes down to has to be right.
+ * one note, and so on until all are filled.
+ * Every digit on the board and every note this comes down to has to be right.
  */
 export function canFinish(game: Game): boolean {
   const { values, notes, solution } = game;
   // Asked after every move, so this first sorts out nearly all boards the quick way.
   const isOpen = solution.every((digit, cell) => (values[cell] ? values[cell] === digit : has(notes[cell], digit)));
-  if (isFull(game) || !isOpen) return false;
+  if (isFull(game) || progress(game) < FINISH_FROM || !isOpen) return false;
   const board = Board.from(values, notes, rulesOf(game));
   const next = () => CELLS.find((cell) => sizeOf(board.candidates[cell]) === 1);
   // No right note is ever ruled out by right digits, so a single note is always the right one.

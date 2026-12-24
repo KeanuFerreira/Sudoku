@@ -1,13 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { generatePuzzle } from "../src/engine/generate";
 import { bit, CELLS, cellAt, digitsIn, has, maskOf } from "../src/engine/grid";
 import type { Cell, Digit } from "../src/engine/grid";
-import { canFinish, fillNotes, hasOnlySingles, isSolved, newGame, notesIn, wrongCells } from "../src/game/game";
+import { canFinish, fillNotes, isSolved, newGame, notesIn, progress, wrongCells } from "../src/game/game";
 import {
   canErase, DEFAULT_SETTINGS, digitsLeft, elapsedAt, line, lookOf, newSession, notedDigits, reduceSession, writesNotes,
 } from "../src/game/session";
 import type { Session, SessionAction, Settings } from "../src/game/session";
-import { PEERS, randomFrom, samplePuzzle, SOLUTION } from "./helpers";
+import { PEERS, samplePuzzle, SOLUTION } from "./helpers";
 
 // 53. .7. ...             534 678 912
 // 6.. 195 ...             672 195 348
@@ -394,14 +393,22 @@ describe("finishing", () => {
 
   test("follows a cell with one note through to those it settles", () => {
     expect(canFinish(noted({ [a]: [4], [b]: [4, 6], [d]: [5] }))).toBe(true);
-    expect(hasOnlySingles(ready)).toBe(true);
-    expect(hasOnlySingles(noted({ [a]: [4], [b]: [4, 6], [d]: [5] }))).toBe(false);
     // Notes that digits on the board rule out don't count, for players who clear them by hand.
     expect(canFinish(noted({ [a]: [4, 5], [b]: [4, 6], [d]: [5] }))).toBe(true);
   });
 
-  test("waits while no single note settles a cell, or one has no notes", () => {
-    for (const game of [open, noted({ [a]: [4], [b]: [6] }), fillNotes(newGame(generatePuzzle("hard", randomFrom(1))))]) {
+  test("waits until 80% of the player's cells are filled", () => {
+    // The player has 51 cells to fill.
+    const blanks = CELLS.filter((cell) => !fresh.game.givens[cell]);
+    const [early, late] = [11, 10].map((left) => fillNotes(almostSolved(...blanks.slice(0, left)).game));
+    expect(progress(early)).toBeLessThan(0.8);
+    expect(canFinish(early)).toBe(false);
+    expect(progress(late)).toBeGreaterThanOrEqual(0.8);
+    expect(canFinish(late)).toBe(true);
+  });
+
+  test("waits while a cell has no notes", () => {
+    for (const game of [open, noted({ [a]: [4], [b]: [6] })]) {
       expect(canFinish(game)).toBe(false);
       expect(act(newSession(game), [finish], offered).game).toBe(game);
     }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { DIFFICULTIES } from "../src/engine/difficulty";
 import type { Puzzle } from "../src/engine/generate";
-import { CELLS } from "../src/engine/grid";
+import { CELLS, sizeOf } from "../src/engine/grid";
 import { levelsOf, parseLevel } from "../src/engine/level";
 import type { Level } from "../src/engine/level";
 import { isSolved } from "../src/game/game";
@@ -441,33 +441,25 @@ describe("results", () => {
     return { ...game, round };
   };
 
-  test("a time is no best time when Finish worked out cells with several notes", () => {
+  test("a time counts as best when the rest was finished for the player, also with several notes in a cell", () => {
     const { store } = setUp();
     store.begin(samplePuzzle);
     store.changeSettings({ offerFinish: true });
-    store.play({ type: "fill-notes" });
-    store.play({ type: "finish" });
-    expect(store.getState()).toMatchObject({
-      records: { easy: { solved: 1, best: null } }, result: { tips: 0, isBest: false, isWorkedOut: true },
-    });
-  });
-
-  test("a time counts when Finish only wrote down single notes", () => {
-    const { store } = setUp();
-    store.begin(samplePuzzle);
-    store.changeSettings({ offerFinish: true });
-    for (const cell of CELLS.filter((cell) => !store.getState().session!.game.values[cell])) {
+    const { game } = store.getState().session!;
+    for (const cell of CELLS.filter((cell) => !game.values[cell]).slice(10)) {
       store.play({ type: "deselect" });
       store.play({ type: "tap", cell });
-      store.play({ type: "press", digit: Number(SOLUTION[cell]), flip: true });
+      store.play({ type: "press", digit: Number(SOLUTION[cell]) });
     }
+    store.play({ type: "fill-notes" });
+    expect(store.getState().session!.game.notes.slice(0, 27).some((notes) => sizeOf(notes) > 1)).toBe(true);
     store.play({ type: "finish" });
-    expect(store.getState().result).toMatchObject({ isBest: true, isWorkedOut: false });
+    expect(store.getState().result).toMatchObject({ tips: 0, isBest: true });
   });
 
   test("are recorded once", () => {
     const { store } = playFor(60_000);
-    expect(store.getState().result).toEqual({ level: "easy", time: 60_000, mistakes: 0, tips: 0, isBest: true, isWorkedOut: false });
+    expect(store.getState().result).toEqual({ level: "easy", time: 60_000, mistakes: 0, tips: 0, isBest: true });
     store.play({ type: "undo" });
     store.play({ type: "tap", cell: 2 });
     store.play({ type: "pause" });

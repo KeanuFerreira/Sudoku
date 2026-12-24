@@ -14,7 +14,7 @@ const SWITCHES: { key: "cleanNotes" | "highlightPeers" | "showTimer" | "offerFin
   { key: "cleanNotes", name: "Clear notes automatically", summary: "Writing a digit removes the notes it rules out." },
   { key: "highlightPeers", name: "Highlight what a cell sees", summary: "Shades its row, column and box, and what a game mode adds." },
   { key: "showTimer", name: "Show timer", summary: "Your best times are kept either way." },
-  { key: "offerFinish", name: "Offer to finish", summary: "Adds a button that writes the rest once your notes settle it." },
+  { key: "offerFinish", name: "Offer to finish", summary: "From 80% filled, adds a button that writes the rest once your notes settle it." },
 ];
 
 export function SettingsPage() {

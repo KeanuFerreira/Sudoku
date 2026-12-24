@@ -3,7 +3,7 @@ import { levelOf, LEVELS, levelsOf } from "../engine/level";
 import type { Level } from "../engine/level";
 import { isMode } from "../engine/modes/modes";
 import type { Mode } from "../engine/modes/modes";
-import { fromSaved, hasOnlySingles, isCount, isPuzzle, isRecord, isSolved, newGame, toSaved } from "./game";
+import { fromSaved, isCount, isPuzzle, isRecord, isSolved, newGame, toSaved } from "./game";
 import type { Game, SavedGame } from "./game";
 import { DEFAULT_SETTINGS, elapsedAt, newSession, reduceSession } from "./session";
 import type { Session, SessionAction, Settings } from "./session";
@@ -21,8 +21,6 @@ export interface Result {
   mistakes: number;
   tips: number;
   isBest: boolean;
-  /** Finish did more than write down single notes, so the time can't be a best time. */
-  isWorkedOut: boolean;
 }
 
 export interface AppState {
@@ -93,9 +91,7 @@ export class Store {
     const next = reduceSession(session, action, settings, this.now());
     if (next === session) return;
     const justSolved = isSolved(next.game) && !isSolved(session.game);
-    // Filling all notes and finishing solves most easy puzzles in two taps. That must not wipe out a real best time.
-    const isWorkedOut = action.type === "finish" && !hasOnlySingles(session.game);
-    const outcome = justSolved ? this.recordResult(next.game, isWorkedOut) : action.type === "restart" ? { result: null } : {};
+    const outcome = justSolved ? this.recordResult(next.game) : action.type === "restart" ? { result: null } : {};
     this.set({ session: next, ...outcome });
     if (next.game !== session.game) this.save();
   };
@@ -178,16 +174,16 @@ export class Store {
     this.save();
   };
 
-  private recordResult(game: Game, isWorkedOut: boolean): Pick<AppState, "records" | "result"> {
+  private recordResult(game: Game): Pick<AppState, "records" | "result"> {
     const level = levelOf(game.puzzle);
     const old = this.state.records[level] ?? { solved: 0, best: null };
-    const isBest = game.tips === 0 && !isWorkedOut && (old.best === null || game.elapsed < old.best);
+    const isBest = game.tips === 0 && (old.best === null || game.elapsed < old.best);
     return {
       records: {
         ...this.state.records,
         [level]: { solved: old.solved + 1, best: isBest ? game.elapsed : old.best },
       },
-      result: { level, time: game.elapsed, mistakes: game.mistakes, tips: game.tips, isBest, isWorkedOut },
+      result: { level, time: game.elapsed, mistakes: game.mistakes, tips: game.tips, isBest },
     };
   }
 
