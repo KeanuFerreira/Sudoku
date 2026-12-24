@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { fillNotes, newGame, place } from "../src/game/game";
 import type { Game } from "../src/game/game";
 import { samplePuzzle } from "../tests/helpers";
@@ -105,6 +105,104 @@ test.describe("home", () => {
     await page.getByRole("button", { name: "Install", exact: true }).click();
     await expect(page).toHaveTitle("Offered");
     await expect(page.getByRole("region", { name: "Install Sudoku" })).toBeHidden();
+  });
+});
+
+test.describe("between the home page and the game", () => {
+  test.use({ serviceWorkers: "block" });
+
+  // Everything that moves stops as soon as it starts, and is counted.
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      const counted = Object.assign(window, { movements: 0 });
+      const { animate } = Element.prototype;
+      Element.prototype.animate = function (...effect) {
+        counted.movements++;
+        const movement = animate.apply(this, effect);
+        movement.pause();
+        movement.currentTime = 0;
+        return movement;
+      };
+    }));
+  const movements = (page: Page) => page.evaluate(() => (window as unknown as { movements: number }).movements);
+  const goOnTo = (page: Page, time: number) =>
+    page.evaluate((to) => document.getAnimations().forEach((movement) => (movement.currentTime = to)), time);
+  const finish = (page: Page) => page.evaluate(() => document.getAnimations().forEach((movement) => movement.finish()));
+
+  const placeOf = async (board: Locator) => (await board.boundingBox())!;
+  async function expectAt(board: Locator, { x, y, width }: { x: number; y: number; width: number }) {
+    const now = await placeOf(board);
+    expect(Math.max(Math.abs(now.x - x), Math.abs(now.y - y), Math.abs(now.width - width))).toBeLessThan(1);
+  }
+
+  test("the board grows out of its card and shrinks back into it, and can be used on the way", async ({ page }) => {
+    await open(page, "#/", { game: unfinishedGame() });
+    const card = page.getByRole("link", { name: /Hard.*Continue/ });
+    const board = page.locator(".play-board");
+    const small = await placeOf(page.locator(".home-picture .board"));
+    await card.click();
+    await expect(board).toBeVisible();
+    await expectAt(board, small);
+
+    await goOnTo(page, 80);
+    const between = await placeOf(board);
+    expect(between.width).toBeGreaterThan(small.width + 20);
+    for (const name of [/^row 9, column 8:/i, /^row 2, column 1:/i]) {
+      await page.getByRole("gridcell", { name }).click();
+      await expect(page.getByRole("gridcell", { name })).toHaveAttribute("aria-selected", "true");
+    }
+    // A finger that rests means one cell, although others pass by under it.
+    const cell = page.getByRole("gridcell", { name: /^row 9, column 8:/i });
+    const { x, y, width, height } = await placeOf(cell);
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await goOnTo(page, 160);
+    await page.mouse.move(x + width / 2 + 1, y + height / 2);
+    await page.mouse.up();
+    await expect(cell).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("[aria-selected=true]")).toHaveCount(1);
+    await finish(page);
+    const large = await placeOf(board);
+    expect(large.width).toBeGreaterThan(between.width + 20);
+
+    // It hasn't left its place yet when the player already goes back to it.
+    const home = page.getByRole("link", { name: "Home" });
+    await home.click();
+    await expect(card).toBeInViewport();
+    await expectAt(board, large);
+    await card.click();
+    await expect(home).toBeVisible();
+    await expect(board).toHaveCount(1);
+    await expectAt(board, small);
+    await finish(page);
+
+    await home.click();
+    await expect(card).toBeInViewport();
+    await goOnTo(page, 319);
+    await expectAt(board, small);
+    await finish(page);
+    await expect(board).toHaveCount(0);
+  });
+
+  test("nothing moves on any other way there, or for a player who wants less motion", async ({ page }) => {
+    await open(page, "#/", { game: unfinishedGame(), stock: { easy: samplePuzzle } });
+    const home = page.getByRole("link", { name: "Home" });
+    const card = page.getByRole("link", { name: /Continue/ });
+    // Opened in another tab, or it would be if the test let it.
+    await page.evaluate(() => addEventListener("click", (event) => event.preventDefault(), { once: true }));
+    await card.click({ modifiers: ["ControlOrMeta"] });
+    await page.getByRole("button", { name: /^Easy/ }).click();
+    await page.getByRole("button", { name: "Start new game" }).click();
+    await expect(home).toBeVisible();
+    await page.goBack();
+    await expect(card).toContainText("Easy");
+    await page.goForward();
+    await expect(home).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await home.click();
+    await card.click();
+    await expect(home).toBeVisible();
+    expect(await movements(page)).toBe(0);
   });
 });
 

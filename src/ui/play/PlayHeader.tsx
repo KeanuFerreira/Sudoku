@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from "react";
 import { elapsedAt } from "../../game/session";
 import type { Session } from "../../game/session";
+import { pickUpBoard } from "../board/carry";
 import { hrefFor } from "../router";
 import { useApp } from "../store";
 import { GameTitle } from "./GameTitle";
@@ -12,7 +13,7 @@ export function PlayHeader({ session }: { session: Session }) {
   const showTimer = useApp((state) => state.settings.showTimer);
   return (
     <header className="play-header">
-      <a className="play-header-button" href={hrefFor({ page: "home" })} aria-label="Home"><BackIcon /></a>
+      <a className="play-header-button" href={hrefFor({ page: "home" })} aria-label="Home" onClick={pickUpBoard}><BackIcon /></a>
       <div className="play-heading">
         <GameTitle puzzle={session.game.puzzle} />
         {showTimer && <Timer session={session} />}

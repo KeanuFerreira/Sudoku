@@ -4,6 +4,7 @@ import { isGiven, notesIn, progress } from "../../game/game";
 import { elapsedAt, plainLook } from "../../game/session";
 import type { Session } from "../../game/session";
 import { Board } from "../board/Board";
+import { pickUpBoard } from "../board/carry";
 import { hrefFor } from "../router";
 import { useApp } from "../store";
 import { formatTime } from "../formatTime";
@@ -14,7 +15,7 @@ export function ContinueCard({ session }: { session: Session }) {
   const showTimer = useApp((state) => state.settings.showTimer);
   const facts = [`${percent(progress(game))} filled`, showTimer && formatTime(elapsedAt(session, Date.now()))];
   return (
-    <a className="home-continue" href={hrefFor({ page: "play" })}>
+    <a className="home-continue" href={hrefFor({ page: "play" })} onClick={pickUpBoard}>
       <div className="home-picture" aria-hidden="true">
         <Board
           looks={CELLS.map((cell) => plainLook(game.values[cell], isGiven(game, cell), notesIn(game, cell), game.colors[cell]))}

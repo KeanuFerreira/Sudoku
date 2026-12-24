@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { putDownBoard } from "./board/carry";
 import { GuidePage } from "./guide/GuidePage";
 import { TechniquePage } from "./guide/TechniquePage";
 import { HomePage } from "./home/HomePage";
@@ -11,6 +12,7 @@ export function App() {
   const address = hrefFor(route);
   useEffect(() => {
     window.scrollTo(0, 0);
+    putDownBoard();
   }, [address]);
   switch (route.page) {
     case "home": return <HomePage />;
