@@ -148,10 +148,10 @@
 .lesson-words .lesson-reply { margin-top: 6px; }
 .lesson-words .lesson-hint { margin-top: 4px; color: var(--print-soft); font-size: 0.9375rem; line-height: 1.35; }
 
-.lesson-actions { grid-area: actions; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.lesson-actions { grid-area: actions; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; touch-action: none; }
 .lesson-button { min-height: 44px; padding: 0 8px; border-radius: var(--radius); background: var(--surface-sunken); font-size: min(1rem, 18px); font-weight: 600; line-height: 1.2; }
 .lesson-button.is-main { background: var(--pen); color: var(--on-pen); }
-.lesson-button:active:enabled { transform: scale(0.98); }
+.lesson-button.is-down { transform: scale(0.98); }
 .lesson-button:disabled:not(.is-main) { color: color-mix(in srgb, var(--print) 45%, transparent); }
 
 /* Nine digits in one row, about as wide as the keys of a phone's own keyboard. */
@@ -187,6 +187,7 @@
   border-radius: var(--radius);
   background: var(--surface-sunken);
   font-size: min(1rem, 18px);
+  touch-action: none;
 }
 /* The clear border keeps the whole height touchable around the smaller white part. */
 .lesson-cases button { border: 3px solid transparent; border-radius: var(--radius); background-clip: padding-box; color: var(--print-soft); font-weight: 550; line-height: 1.15; }

@@ -165,9 +165,10 @@ function openNext(study: Study): Study {
 function openStage(study: Study, stage: number): Study {
   const next: Study = { ...study, stage, case: 0, found: [], verdict: null, counter: null };
   if (inputOf(next) !== "digits") return { ...next, held: null, selected: null };
-  // The digit that the text speaks of comes to hand, ready to cross out. Any other would fade the notes that it is about.
+  // The digit that the text speaks of comes to hand, ready to cross out. One that has to stay only shows its notes.
   const answer = digitsOf(next.exercise.answer);
-  const digit = stageOf(next)?.focus ?? (isTurn(next) && sizeOf(answer) === 1 ? digitsIn(answer)[0] : null);
+  const focus = stageOf(next)?.focus ?? null;
+  const digit = focus && has(answer, focus) ? focus : isTurn(next) && sizeOf(answer) === 1 ? digitsIn(answer)[0] : null;
   return { ...next, held: digit, selected: null };
 }
 
@@ -177,7 +178,6 @@ function look(study: Study, cell: Cell): Study {
   const { targets, objection: objectionTo } = searchOf(study)!;
   if (targets[0].length === 1 && board.values[cell] !== 0) return study;
   const index = targets.findIndex((cells, i) => !found.includes(i) && cells.includes(cell));
-  // Many tap twice. What was right the first time still is.
   const isKnown = index < 0 && found.some((i) => targets[i].includes(cell));
   const objection = isKnown ? null : objectionTo(cell, found);
   if (objection) return { ...study, verdict: { kind: "not-it", objection } };
@@ -220,8 +220,8 @@ function judge(study: Study, note: CellDigit): Study {
 
 function crossOut(study: Study, notes: readonly CellDigit[]): Study {
   const fresh = notes.filter((note) => !includes(study.crossed, note));
-  if (!fresh.length) return study;
-  const next: Study = { ...study, crossed: [...study.crossed, ...fresh], answers: study.answers + 1 };
+  // Many tap twice. What was right the first time still is, but counts once.
+  const next: Study = { ...study, crossed: [...study.crossed, ...fresh], answers: study.answers + Number(fresh.length > 0) };
   const left = missing(next).length;
   return !left || next.answers >= ENOUGH ? finish(next, false) : { ...next, verdict: { kind: "right", left } };
 }

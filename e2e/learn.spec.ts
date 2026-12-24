@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { cellName, CELLS, columnOf, digitsIn, has, rowOf } from "../src/engine/grid";
+import { cellName, CELLS, columnOf, DIGITS, digitsIn, has, rowOf } from "../src/engine/grid";
 import type { Cell } from "../src/engine/grid";
 import { LESSONS } from "../src/engine/learn/chapters";
 import type { Lesson } from "../src/engine/learn/chapters";
@@ -200,6 +200,21 @@ test("a double tap on the last tip doesn't give the answer away", async ({ page 
   await expect(button(page, "Show me")).toBeVisible();
 });
 
+test("a double tap on the last cell that a question asks for doesn't answer the next one", async ({ page }) => {
+  await openAs(page, "#/learn/w-wing");
+  const exercise = exerciseFor("w-wing", 0);
+  const [, { search }, next] = exercise.explanation.stages;
+  const last = cellFor(search!, exercise, [0]);
+  await pressAfterRest(page, "Next");
+  await cell(page, cellFor(search!, exercise, [])).tap();
+  await doubleTap(page, cell(page, last));
+  await expect(words(page)).toContainText(next.search!.ask(0));
+  await expect(words(page).locator(".lesson-reply")).toHaveCount(0);
+  await page.waitForTimeout(420);
+  await cell(page, last).tap();
+  await expect(words(page).locator(".lesson-reply")).toHaveText(next.search!.objection(last, [])!.text);
+});
+
 test("a finger that slides off its cell changes nothing", async ({ page }) => {
   const learned = { progress: { "x-wing": { seen: 1, found: 0 } } };
   await openAs(page, "#/learn/x-wing", learned);
@@ -263,8 +278,43 @@ test.describe("with fingers", () => {
       // Three are enough, so both have to count.
       await overlap(cell(page, second.cell), cell(page, third.cell));
       await expect(words(page)).toContainText("That's it");
+
+      // Another digit is for the next cell, not for the one that the first finger is still on.
+      await pressAfterRest(page, "Next one");
+      const { board, answer: [note] } = exerciseFor("jellyfish", 2);
+      const other = DIGITS.find((digit) => digit !== note.digit && board.candidates.some((notes) => has(notes, digit)))!;
+      await key(page, note.digit).tap();
+      await overlap(cell(page, note.cell), key(page, other));
+      await expect(cell(page, note.cell)).toHaveAccessibleName(new RegExp(`${note.digit} crossed out$`));
+      await expect(key(page, other)).toHaveAttribute("aria-pressed", "true");
     });
   }
+
+  test("everything works while another finger rests on the screen", async ({ page }) => {
+    await openAs(page, "#/learn/x-wing");
+    const exercise = exerciseFor("x-wing", 0);
+    const { stages: [, { search }, , { cases }] } = exercise.explanation;
+    const touch = await fingersOn(page);
+    const tap = async (target: Locator) => {
+      const [x, y] = await centerOf(target);
+      await touch("touchStart", { x, y, id: 1 });
+      await touch("touchEnd", { x, y, id: 1 });
+    };
+    const press = async (name: string) => {
+      await page.waitForTimeout(420);
+      await tap(button(page, name));
+    };
+    const [x, y] = await centerOf(title(page));
+    await touch("touchStart", { x, y, id: 0 });
+    await press("Next");
+    for (const found of [[], [0]]) await tap(cell(page, cellFor(search!, exercise, found)));
+    await press("Next");
+    await tap(button(page, cases[1].name));
+    await expect(words(page)).toContainText(cases[1].text);
+    await press("Next");
+    for (const note of exercise.answer) await tap(cell(page, note.cell));
+    await expect(words(page)).toContainText("That's it");
+  });
 
   test("a key takes its press when the finger rolls on it", async ({ page }) => {
     await openAs(page, "#/learn/x-wing", { progress: { "x-wing": { seen: 1, found: 0 } } });
@@ -554,6 +604,22 @@ test.describe("on a small screen", () => {
       await page.evaluate((key) => localStorage.removeItem(key), LEARNING_KEY);
       await page.goto("about:blank");
     }
+  });
+
+  test("a reply that is too long for its place in large text shows its start", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await openAs(page, "#/learn/naked-triple");
+    await page.evaluate(() => void (document.documentElement.style.fontSize = "200%"));
+    const { board, explanation: { stages } } = exerciseFor("naked-triple", 0);
+    const replyTo = (index: Cell) => stages[1].search!.objection(index, [])?.text ?? "";
+    const longest = CELLS.filter((index) => !board.values[index]).sort((a, b) => replyTo(b).length - replyTo(a).length)[0];
+    await pressAfterRest(page, "Next");
+    await cell(page, longest).tap();
+    await expect(words(page).locator(".lesson-reply")).toHaveText(replyTo(longest));
+    const [reply, place] = await words(page).evaluate((element) =>
+      [element.querySelector(".lesson-reply")!, element].map((part) => part.getBoundingClientRect().toJSON() as DOMRect));
+    expect(reply.height).toBeGreaterThan(place.height);
+    expect(Math.abs(reply.top - place.top)).toBeLessThan(1);
   });
 
   for (const colorScheme of ["light", "dark"] as const) {

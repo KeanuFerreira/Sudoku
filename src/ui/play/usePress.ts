@@ -10,6 +10,8 @@ const SLIP = 12;
 let pressNow: (() => void) | null = null;
 /** Fast thumbs overlap. Calling this before the next finger does something keeps their taps in order. */
 export const settlePress = () => pressNow?.();
+/** For something else than a key that waits for its finger to lift: the next finger settles it, too. */
+export const awaitLift = (tap: () => void) => void (pressNow = tap);
 
 /** Screen readers and keyboards click without touching first. This tells their clicks from the one after a touch. */
 export function useLoneClick() {

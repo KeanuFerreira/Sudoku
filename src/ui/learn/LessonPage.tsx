@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import type { ComponentProps } from "react";
 import { TECHNIQUES } from "../../engine/difficulty";
 import { DIGITS } from "../../engine/grid";
-import type { Digit } from "../../engine/grid";
 import type { Case } from "../../engine/learn/explain/stage";
 import { isSolved } from "../../game/game";
 import { hasMix, nextCourse, progressIn } from "../../game/learning";
@@ -14,7 +14,7 @@ import { cameFromGame, hrefFor, navigate } from "../router";
 import { useApp } from "../store";
 import "./learn.css";
 import { learning, useLearning } from "./learning";
-import { LessonBoard } from "./LessonBoard";
+import { DOUBLE_TAP, LessonBoard } from "./LessonBoard";
 import { pictureOf } from "./picture";
 import { ProgressBoxes } from "./ProgressBoxes";
 import { useLessonKeys } from "./useLessonKeys";
@@ -44,8 +44,11 @@ function LessonScreen({ study, state, course }: LessonProps) {
   const hint = isDone(study) ? progressText(study, state) : hintOf(study, state);
   const cases = isDone(study) || study.counter ? [] : stageOf(study)?.cases ?? [];
   const words = useRef<HTMLDivElement>(null);
-  // Large text can take more room than there is. What is new comes into view then.
-  useLayoutEffect(() => void (words.current!.scrollTop = reply ? words.current!.scrollHeight : 0), [text, reply?.text]);
+  const replyText = useRef<HTMLParagraphElement>(null);
+  // Large text can take more room than there is. What is new comes into view then, from its start.
+  useLayoutEffect(() => {
+    words.current!.scrollTop = reply ? replyText.current!.offsetTop - words.current!.offsetTop : 0;
+  }, [text, reply?.text]);
   return (
     <main className="lesson">
       <div className="lesson-frame">
@@ -58,7 +61,7 @@ function LessonScreen({ study, state, course }: LessonProps) {
               <div aria-live="polite">
                 <p key={verdict?.kind === "wrong" ? verdict.note.cell : "text"}>{mark && <><mark>{mark}</mark>{" "}</>}{text}</p>
                 {reply && (
-                  <p key={verdict?.kind === "not-it" ? verdict.objection.cells.join() : "reply"} className="lesson-reply">
+                  <p key={verdict?.kind === "not-it" ? verdict.objection.cells.join() : "reply"} ref={replyText} className="lesson-reply">
                     {reply.mark && <><mark>{reply.mark}</mark>{" "}</>}{reply.text}
                   </p>
                 )}
@@ -98,6 +101,15 @@ function LessonHeader({ study, found, course }: { study: Study; found: number; c
   );
 }
 
+/** A button that also works while another finger is down, as the keys of a game do. */
+function Button({ className = "", onPress, ...rest }: ComponentProps<"button"> & { onPress: () => void }) {
+  // Unlike clicks, touches also reach a button that is disabled.
+  const { isDown, handlers } = usePress(() => {
+    if (!rest.disabled) onPress();
+  });
+  return <button type="button" className={`${className}${isDown && !rest.disabled ? " is-down" : ""}`} {...rest} {...handlers} />;
+}
+
 const flipTo = (index: number) => learning.act({ type: "choose-case", index });
 
 /** Switches between the cases on the board. Pressing the same one again flips to the next, so that a thumb can stay in place. */
@@ -105,15 +117,15 @@ function Cases({ cases, index }: { cases: readonly Case[]; index: number }) {
   const next = (index + 1) % cases.length;
   if (cases.length > 3) {
     return (
-      <button type="button" className="lesson-cases is-many" onClick={() => flipTo(next)}>
+      <Button className="lesson-cases is-many" onPress={() => flipTo(next)}>
         Another way <span>{index + 1} of {cases.length}</span>
-      </button>
+      </Button>
     );
   }
   return (
     <div className="lesson-cases" role="group" aria-label="Cases">
       {cases.map(({ name }, i) => (
-        <button key={name} type="button" aria-pressed={i === index} onClick={() => flipTo(i === index ? next : i)}>{name}</button>
+        <Button key={name} aria-pressed={i === index} onPress={() => flipTo(i === index ? next : i)}>{name}</Button>
       ))}
     </div>
   );
@@ -122,24 +134,20 @@ function Cases({ cases, index }: { cases: readonly Case[]; index: number }) {
 /** Like the keys of a game, with how many of each digit are left. Those with many are the place to start looking. */
 const Keys = ({ study: { held, exercise: { board } } }: { study: Study }) => (
   <div className="lesson-keys" role="group" aria-label="Digits">
-    {DIGITS.map((digit) => (
-      <DigitKey key={digit} digit={digit} left={9 - board.values.filter((value) => value === digit).length} isHeld={held === digit} />
-    ))}
+    {DIGITS.map((digit) => {
+      const left = 9 - board.values.filter((value) => value === digit).length;
+      return (
+        <Button
+          key={digit} className="lesson-key" disabled={!left} aria-label={`${digit}, ${left ? `${left} left` : "done"}`}
+          aria-pressed={held === digit} onPress={() => learning.act({ type: "press", digit })}
+        >
+          <span className="lesson-key-digit">{digit}</span>
+          <span className="lesson-key-label">{left || "done"}</span>
+        </Button>
+      );
+    })}
   </div>
 );
-
-function DigitKey({ digit, left, isHeld }: { digit: Digit; left: number; isHeld: boolean }) {
-  const { isDown, handlers } = usePress(() => learning.act({ type: "press", digit }));
-  return (
-    <button
-      type="button" className={`lesson-key${isDown ? " is-down" : ""}`} disabled={!left}
-      aria-label={`${digit}, ${left ? `${left} left` : "done"}`} aria-pressed={isHeld} {...handlers}
-    >
-      <span className="lesson-key-digit">{digit}</span>
-      <span className="lesson-key-label">{left || "done"}</span>
-    </button>
-  );
-}
 
 interface Action {
   label: string;
@@ -176,8 +184,7 @@ function actionsFor({ study, state, course }: LessonProps): Action[] {
   return canAsk ? [tip, act("See why", "ask-why")] : [tip];
 }
 
-/** How long the buttons rest after a press, an answer or a new page. Otherwise a double tap would also press what comes in its place. */
-const REST = 400;
+/** The buttons rest after a press, an answer or a new page. Otherwise a double tap would also press what comes in its place. */
 let restsUntil = 0;
 
 function Actions(props: LessonProps) {
@@ -187,12 +194,12 @@ function Actions(props: LessonProps) {
     ...action,
     run: () => {
       if (Date.now() < restsUntil) return;
-      restsUntil = Date.now() + REST;
+      restsUntil = Date.now() + DOUBLE_TAP;
       action.run();
     },
   }));
   useLessonKeys(actions.find(({ isMain }) => isMain)?.run);
-  useLayoutEffect(() => void (restsUntil = Date.now() + REST), [isOpen]);
+  useLayoutEffect(() => void (restsUntil = Date.now() + DOUBLE_TAP), [isOpen]);
   // What goes away or can't be used any more takes the keyboard focus with it, so this looks at it before that happens.
   const focused = document.activeElement;
   useLayoutEffect(() => {
@@ -203,16 +210,15 @@ function Actions(props: LessonProps) {
     <div className="lesson-actions">
       {actions.map(({ label, isMain, isOff, run }, i) => (
         // Counted from the end, the button that leads on stays the same one, and so keeps the focus.
-        <button
+        <Button
           key={actions.length - i}
           ref={i === actions.length - 1 ? last : undefined}
-          type="button"
           className={`lesson-button${isMain ? " is-main" : ""}`}
           disabled={isOff}
-          onClick={run}
+          onPress={run}
         >
           {label}
-        </button>
+        </Button>
       ))}
     </div>
   );

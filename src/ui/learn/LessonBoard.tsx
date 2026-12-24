@@ -5,7 +5,7 @@ import type { Cell } from "../../engine/grid";
 import { inputOf, searchOf, stageOf } from "../../game/study";
 import type { Study } from "../../game/study";
 import { Board } from "../board/Board";
-import { settlePress, useLoneClick } from "../play/usePress";
+import { awaitLift, settlePress, useLoneClick } from "../play/usePress";
 import { Drawing } from "./Drawing";
 import { learning } from "./learning";
 import { pictureOf } from "./picture";
@@ -16,20 +16,35 @@ const CENTER = 40;
 const SLACK = 1 / 3;
 /** How far a finger may roll, in cells, and still tap where it has landed. */
 const ROLL = 1 / 2;
+/** So long, in milliseconds, a second tap may still belong to the first. What that has brought up shouldn't get it. */
+export const DOUBLE_TAP = 400;
 
 /** The board of a lesson. It takes taps and keyboard focus while there is something to cross out. Otherwise it is a picture. */
 export function LessonBoard({ study, picture }: { study: Study; picture: Picture }) {
   const board = useRef<HTMLDivElement>(null);
   const { noteTouch, stopClick, isLoneClick } = useLoneClick();
-  /** Where each finger has landed. Fast ones overlap. */
-  const down = useRef(new Map<number, { cell: Cell; x: number; y: number }>());
-  /** The cell that is lit up, so that a player can see where a finger is. */
+  /** Where a finger is down. It taps once it lifts, or before the next one does something. */
+  const landing = useRef<{ pointerId: number; cell: Cell; x: number; y: number } | null>(null);
+  /** The cell that is lit up, so that a player can see where the finger is. */
   const [touched, setTouched] = useState<Cell | null>(null);
-  const letGo = ({ pointerId }: PointerEvent) => {
-    if (down.current.delete(pointerId)) setTouched([...down.current.values()].at(-1)?.cell ?? null);
-  };
-  const { selected } = study;
+  /** The last tap that has led on to another question. */
+  const opener = useRef({ cell: -1, time: 0 });
+  const { selected, stage } = study;
   const isOpen = inputOf(study) !== null;
+  const isDown = ({ pointerId }: PointerEvent) => landing.current?.pointerId === pointerId;
+  const letGo = () => {
+    landing.current = null;
+    setTouched(null);
+  };
+  const tap = () => {
+    if (!landing.current) return;
+    const { cell } = landing.current;
+    letGo();
+    if (cell === opener.current.cell && Date.now() - opener.current.time < DOUBLE_TAP) return;
+    learning.act({ type: "tap", cell });
+    if (learning.getState().study!.stage !== stage) opener.current = { cell, time: Date.now() };
+  };
+  useEffect(() => () => void (landing.current = null), []);
 
   useEffect(() => {
     if (selected === null || !board.current!.contains(document.activeElement)) return;
@@ -46,25 +61,26 @@ export function LessonBoard({ study, picture }: { study: Study; picture: Picture
       onPointerDown={(event) => {
         if (event.button !== 0 || !isOpen) return;
         settlePress();
-        // A key that was still down may just have brought another digit to hand.
-        const cell = cellUnder(event, learning.getState().study!);
+        // What was still down may just have brought another digit to hand, or found the last note.
+        const now = learning.getState().study!;
+        if (inputOf(now) === null) return;
+        const cell = cellUnder(event, now);
         event.currentTarget.setPointerCapture(event.pointerId);
-        down.current.set(event.pointerId, { cell, x: event.clientX, y: event.clientY });
+        landing.current = { pointerId: event.pointerId, cell, x: event.clientX, y: event.clientY };
+        awaitLift(tap);
         setTouched(cell);
       }}
       // As every note is judged at once, a finger that has landed in the wrong place can still slide off.
       onPointerMove={(event) => {
-        const landing = down.current.get(event.pointerId);
-        const reach = (ROLL * event.currentTarget.clientWidth) / 9;
-        if (landing && Math.hypot(event.clientX - landing.x, event.clientY - landing.y) > reach) letGo(event);
+        if (!isDown(event)) return;
+        const { x, y } = landing.current!;
+        if (Math.hypot(event.clientX - x, event.clientY - y) > (ROLL * event.currentTarget.clientWidth) / 9) letGo();
       }}
       onPointerUp={(event) => {
         noteTouch(event);
-        const landing = down.current.get(event.pointerId);
-        letGo(event);
-        if (isOpen && landing) learning.act({ type: "tap", cell: landing.cell });
+        if (isDown(event)) tap();
       }}
-      onPointerCancel={letGo}
+      onPointerCancel={(event) => isDown(event) && letGo()}
       onTouchEnd={stopClick}
       onClick={(event: MouseEvent) => {
         const cell = (event.target as Element).closest<HTMLElement>("[data-cell]")?.dataset.cell;

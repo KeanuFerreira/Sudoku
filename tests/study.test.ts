@@ -95,6 +95,7 @@ describe("searching for the pattern", () => {
       // A second tap in the same row is still right, and finds nothing more.
       expect(run(half, { type: "tap", cell: targets[first][5] })).toEqual(half);
       expect(run(half, { type: "tap", cell: wrong }, { type: "tap", cell: targets[first][5] })).toEqual(half);
+      expect(run(half, { type: "tap", cell: wrong }).verdict?.kind).toBe("not-it");
       const study = run(half, { type: "tap", cell: targets[second][0] });
       expect(study).toMatchObject({ stage: start.stage + 1, found: [], verdict: { kind: "found", left: 0 } });
       expect(inputOf(study)).toBeNull();
@@ -158,7 +159,8 @@ describe("crossing out", () => {
     const study = run(start, { type: "press", digit: first.digit }, { type: "tap", cell: first.cell });
     expect(study).toMatchObject({ held: first.digit, crossed: [first], verdict: { kind: "right", left: start.exercise.answer.length - 1 } });
     expect(run(study, { type: "tap", cell: second.cell }).crossed).toEqual([first, second]);
-    expect(run(study, { type: "tap", cell: first.cell })).toMatchObject({ crossed: [first], answers: 1, verdict: null });
+    // Many tap twice. The second time, it is still right, and doesn't count again.
+    expect(run(study, { type: "tap", cell: first.cell })).toEqual(study);
   });
 
   it("never judges a key, or a cell without a digit in hand", () => {
@@ -318,6 +320,16 @@ describe("tips", () => {
     const study = run(alone("x-wing"), { type: "next" }, { type: "next" });
     expect(study.held).toBe(study.exercise.answer[0].digit);
     expect(untilTurn(study).held).toBeNull();
+  });
+
+  it.each(LESSONS)("for %s never bring a digit to hand that has to stay", (lesson) => {
+    for (let index = 1; index < 16; index++) {
+      let study = alone(lesson, index);
+      while (!isLastStage(study)) {
+        study = run(study, { type: "next" });
+        if (study.held) expect(study.exercise.answer.map(({ digit }) => digit)).toContain(study.held);
+      }
+    }
   });
 
   it("put down any other digit, as it would fade the notes that they are about", () => {
