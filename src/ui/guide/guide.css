@@ -145,7 +145,7 @@
 .technique-text h2 { margin: 20px 0 4px; }
 .technique-text p + p { margin-top: 12px; }
 .technique-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
-.technique-difficulty { margin-top: 2px; color: var(--print-soft); }
+.technique-difficulty { grid-column: 1; margin-top: 2px; color: var(--print-soft); }
 .technique-practice {
   grid-area: 1 / 2 / 3;
   display: grid;

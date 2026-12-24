@@ -40,7 +40,8 @@
 
 .learn-chapters { columns: 2 320px; column-gap: 32px; margin-top: 4px; }
 .learn-chapter { padding-top: 20px; break-inside: avoid; }
-.learn-chapter > h2 { margin-bottom: 8px; }
+.learn-chapter > p { color: var(--print-soft); font-size: 0.9375rem; line-height: 1.35; text-wrap: balance; }
+.learn-chapter > .guide-list { margin-top: 8px; }
 .guide :is(.learn-chapter, .learn-basics) h2 { color: var(--print-soft); font-size: 1rem; font-weight: 650; }
 .learn-row {
   display: flex;
@@ -138,7 +139,7 @@
   gap: 8px;
   padding-top: 10px;
 }
-.lesson-words { grid-area: words; overflow-y: auto; padding: 0 8px; line-height: 1.4; }
+.lesson-words { grid-area: words; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px; line-height: 1.4; touch-action: pan-y; }
 .lesson-words p { text-wrap: pretty; }
 .lesson-words mark { padding: 1px 6px; margin-left: -6px; border-radius: 4px; color: var(--on-marker); background: var(--marker); font-weight: 650; }
 .lesson-words .lesson-reply { margin-top: 6px; }
@@ -167,6 +168,8 @@
 .lesson-key[aria-pressed="true"] { background: var(--pen); color: var(--on-pen); }
 .lesson-key[aria-pressed="true"] .lesson-key-label { color: inherit; }
 .lesson-key:disabled { background: transparent; color: var(--print-soft); }
+.lesson-key.is-down { background: var(--cell-selected); transform: scale(0.95); }
+.lesson-key.is-down, .lesson-key.is-down .lesson-key-label { color: var(--print); }
 
 .lesson-cases {
   grid-area: tools;
@@ -180,7 +183,7 @@
 /* The clear border keeps the whole height touchable around the smaller white part. */
 .lesson-cases button { border: 3px solid transparent; border-radius: var(--radius); background-clip: padding-box; color: var(--print-soft); font-weight: 550; line-height: 1.15; }
 .lesson-cases [aria-pressed="true"] { background-color: var(--surface); color: var(--pen); font-weight: 650; }
-.lesson-cases.is-many { place-content: center; gap: 0.5em; background: var(--surface); color: var(--pen); font-weight: 650; }
+.lesson-cases.is-many { grid-auto-columns: auto; place-content: center; gap: 0.5em; background: var(--surface); color: var(--pen); font-weight: 650; }
 .lesson-cases.is-many span { color: var(--print-soft); font-weight: 450; font-variant-numeric: tabular-nums; }
 
 @container lesson (max-height: 600px) and (max-aspect-ratio: 1/1) {
@@ -250,6 +253,13 @@
   .lesson-lines .lesson-sight { stroke-dasharray: 0.1 8; }
 }
 
+@media (prefers-contrast: more) {
+  .has-lens .note:not(.is-focus, .is-key, .is-other, .is-removed) { opacity: 0.75; }
+  .lesson-board .note.is-removed { color: var(--red); }
+}
+@media (forced-colors: active) {
+  .lesson-board .note:is(.is-key, .is-other) { forced-color-adjust: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .lesson-link, .lesson-share, .lesson-sight { animation: lesson-appear 200ms ease-out both; }
   .lesson-supposed, .lesson-so { animation: lesson-appear 200ms ease-out both; animation-delay: calc(var(--step) * 280ms); }

@@ -1,10 +1,11 @@
 import type { CellDigit } from "../engine/board";
-import { cellAt, columnOf, digitsIn, has, maskOf, rowOf, sizeOf } from "../engine/grid";
+import { cellAt, columnOf, digitsIn, has, rowOf, sizeOf } from "../engine/grid";
 import type { Cell, Digit } from "../engine/grid";
 import { canGo, counterTo } from "../engine/learn/exercise";
 import type { Exercise } from "../engine/learn/exercise";
+import { digitsOf } from "../engine/learn/explain/stage";
 import type { Objection, Search, Stage } from "../engine/learn/explain/stage";
-import { isRuledOutBy } from "../engine/learn/ways";
+import { includes, worksWith } from "../engine/learn/ways";
 import type { Way } from "../engine/learn/ways";
 
 /** What the app says to the last touch. */
@@ -47,8 +48,9 @@ export interface Study {
   readonly verdict: Verdict | null;
   /** The way in which a note from a wrong answer stays possible, while the player looks at it. */
   readonly counter: Way | null;
-  readonly wrongAnswers: number;
-  /** Whether the player has asked for a tip, or for the answer. */
+  /** The wrong answers. A second tap on the same note is no second mistake. */
+  readonly refused: readonly CellDigit[];
+  /** Whether the player has asked for a tip, for the answer, or why a note stays. Each of them shows the pattern. */
   readonly hadTip: boolean;
 }
 
@@ -59,7 +61,8 @@ export type StudyAction =
   | { type: "choose-case"; index: number }
   | { type: "tap"; cell: Cell }
   | { type: "press"; digit: Digit }
-  | { type: "move"; direction: Direction }
+  /** From the cell with the keyboard focus, or else the selected one. */
+  | { type: "move"; direction: Direction; from?: Cell }
   | { type: "let-go" }
   /** Asks why a note stays, and goes back to the board. */
   | { type: "ask-why" | "resume" }
@@ -75,16 +78,18 @@ const ENOUGH_FOUND = 4;
 export function newStudy(exercise: Exercise, { mode = "alone", isNamed = true }: Partial<Pick<Study, "mode" | "isNamed">> = {}): Study {
   const study: Study = {
     exercise, mode, isNamed,
-    stage: 0, case: 0, found: [], held: null, selected: null, crossed: [], answers: 0, verdict: null, counter: null, wrongAnswers: 0, hadTip: false,
+    stage: 0, case: 0, found: [], held: null, selected: null, crossed: [], answers: 0, verdict: null, counter: null, refused: [], hadTip: false,
   };
   return mode === "led" ? openStage(study, 1) : study;
 }
 
 export const isDone = ({ verdict }: Study) => verdict?.kind === "done";
+/** Whether the explanation has come to where the pattern is. */
+export const isPatternShown = ({ exercise: { explanation: { stages } }, stage }: Study) => stage > stages.findIndex(({ beat }) => beat === "pattern");
 /** Whether the player has the answer, and is at most looking at the reasons for it. */
 export const isOver = (study: Study) => isDone(study) || study.mode === "review";
 /** Whether the player has found it alone. One slip doesn't matter. */
-export const isOwnFind = (study: Study) => isDone(study) && study.mode === "alone" && !study.hadTip && study.wrongAnswers < 2;
+export const isOwnFind = (study: Study) => isDone(study) && study.mode === "alone" && !study.hadTip && study.refused.length < 2;
 /** Whether all of the explanation is open and only the answer is left. */
 export const isTurn = ({ exercise, stage }: Study) => stage > exercise.explanation.stages.length;
 
@@ -136,13 +141,15 @@ export function reduceStudy(study: Study, action: StudyAction): Study {
       return input === "search" ? look(idle, action.cell) : input === "cells" ? tapCase(idle, action.cell) : tap(idle, action.cell);
     case "press":
       return input === "digits" ? hold(idle, action.digit) : study;
-    case "move":
-      return { ...idle, selected: study.selected === null ? 40 : neighbor(study.selected, action.direction) };
+    case "move": {
+      const from = action.from ?? study.selected;
+      return { ...idle, selected: from === null ? 40 : neighbor(from, action.direction) };
+    }
     case "let-go":
       return { ...idle, held: null, selected: null };
     case "ask-why":
       return input === "digits" && study.verdict?.kind === "wrong"
-        ? { ...study, counter: counterTo(study.exercise, study.verdict.note) }
+        ? { ...study, counter: counterTo(study.exercise, study.verdict.note), hadTip: true }
         : study;
     case "show":
       return finish({ ...study, hadTip: true }, true);
@@ -158,10 +165,10 @@ function openNext(study: Study): Study {
 function openStage(study: Study, stage: number): Study {
   const next: Study = { ...study, stage, case: 0, found: [], verdict: null, counter: null };
   if (inputOf(next) !== "digits") return { ...next, held: null, selected: null };
-  // The digit that the text speaks of comes to hand, ready to cross out.
-  const answer = maskOf(next.exercise.answer.map(({ digit }) => digit));
+  // The digit that the text speaks of comes to hand, ready to cross out. Any other would fade the notes that it is about.
+  const answer = digitsOf(next.exercise.answer);
   const digit = stageOf(next)?.focus ?? (isTurn(next) && sizeOf(answer) === 1 ? digitsIn(answer)[0] : null);
-  return digit ? { ...next, held: digit, selected: null } : next;
+  return { ...next, held: digit, selected: null };
 }
 
 /** Checks whether a cell is a part of what the player is looking for. With the last part, the next stage opens. */
@@ -197,7 +204,7 @@ function hold(study: Study, digit: Digit): Study {
 /** With cases on the board, a tap on a cell means every note in it that is out. */
 function tapCase(study: Study, cell: Cell): Study {
   const { exercise } = study;
-  const digits = exercise.board.candidates[cell] & maskOf(exercise.answer.map(({ digit }) => digit));
+  const digits = exercise.board.candidates[cell] & digitsOf(exercise.answer);
   const notes = digitsIn(digits).map((digit) => ({ cell, digit }));
   const found = notes.filter((note) => canGo(exercise, note));
   if (found.length) return crossOut(study, found);
@@ -221,10 +228,12 @@ function crossOut(study: Study, notes: readonly CellDigit[]): Study {
 /** With cases on the board, the best answer to a wrong note is a case in which it can stay. */
 function refuse(study: Study, note: CellDigit): Study {
   const { board } = study.exercise;
-  const refused: Study = { ...study, wrongAnswers: study.wrongAnswers + 1, verdict: { kind: "wrong", note } };
+  const refused = includes(study.refused, note) ? study.refused : [...study.refused, note];
+  const next: Study = { ...study, refused, verdict: { kind: "wrong", note } };
   const cases = stageOf(study)?.cases ?? [];
-  if (!cases.length || !isRuledOutBy(cases[study.case].right, note, board)) return refused;
-  return { ...refused, case: cases.findIndex(({ right }) => !isRuledOutBy(right, note, board)) };
+  if (!cases.length || worksWith(cases[study.case].right, note, board)) return next;
+  const counter = counterTo({ ways: cases.map(({ right }) => right), board }, note);
+  return { ...next, case: cases.findIndex(({ right }) => right === counter) };
 }
 
 const finish = (study: Study, isShown: boolean): Study => ({
@@ -234,8 +243,6 @@ const finish = (study: Study, isShown: boolean): Study => ({
 });
 
 const missing = ({ exercise, crossed }: Study) => exercise.answer.filter((note) => !includes(crossed, note));
-const includes = (notes: readonly CellDigit[], { cell, digit }: CellDigit) =>
-  notes.some((note) => note.cell === cell && note.digit === digit);
 
 function neighbor(cell: Cell, direction: Direction): Cell {
   const [row, column] = [rowOf(cell), columnOf(cell)];

@@ -2,7 +2,7 @@ import { columnHouse, rowHouse } from "../../grid";
 import type { House } from "../../grid";
 import { capitalize, listOf } from "../../techniques/words";
 import { waysOf } from "../ways";
-import { all, inTurn, placesIn, searchFor, stage, why, word } from "./stage";
+import { all, inTurn, ONE_DIGIT, placesIn, searchFor, stage, why, word } from "./stage";
 import type { Explainer } from "./stage";
 
 /** X-Wing, Swordfish and Jellyfish. */
@@ -28,7 +28,7 @@ export const fish: Explainer = (step, board) => {
       stage(
         "look",
         size === 2
-          ? "Follow one digit at a time. Look for two rows, or two columns, where it has only two places."
+          ? `${ONE_DIGIT} Look for two rows, or two columns, where it has only two places.`
           : `Follow one digit at a time. Look for rows, or columns, where it has no more than ${few} places.`,
       ),
       stage("look", clue, {

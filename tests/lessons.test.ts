@@ -83,7 +83,7 @@ describe.each(LESSONS)("the boards for %s", (lesson) => {
   // Where only one cell has a third note left, there always is a chain, too.
   it.skipIf(lesson === "bug-plus-one")("leave nothing else to find in practice", () => {
     for (const board of boardsFor(lesson, ["practice"])) {
-      const answer = new Set(nextStep(board)!.eliminations.map(idOf));
+      const answer = new Set(outBy(nextStep(board)!, board).map(idOf));
       const steps = LESSONS.map((technique) => FINDERS[technique](board)).filter((step) => step !== null);
       expect(steps.flatMap((step) => outBy(step, board)).filter((note) => !answer.has(idOf(note)))).toEqual([]);
     }
@@ -97,6 +97,13 @@ describe.each(LESSONS)("the boards for %s", (lesson) => {
       expect(new Set(sizes).size).toBe(1);
     }
   });
+});
+
+it("Simple Coloring practices each of its two rules right after the walkthrough", () => {
+  const { led, practice } = POSITIONS["simple-coloring"];
+  const isClashOn = (position: string) => isClash(nextStep(Board.from(parseGrid(position)))!);
+  expect(led.map(isClashOn)).toEqual([false, true]);
+  expect(practice.slice(0, 2).map(isClashOn)).toEqual([false, true]);
 });
 
 /** The step of a lesson on many boards, with everything the lesson makes of it. */

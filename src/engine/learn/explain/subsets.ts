@@ -2,7 +2,7 @@ import type { Cell } from "../../grid";
 import { digitsIn, sizeOf } from "../../grid";
 import { capitalize, listDigits } from "../../techniques/words";
 import { waysOf } from "../ways";
-import { cellsIn, digitsOf, inTurn, searchFor, stage, theDigits, why, word } from "./stage";
+import { cellsIn, digitsOf, inTurn, searchCells, stage, theDigits, why, word } from "./stage";
 import type { Explainer } from "./stage";
 
 export const nakedSubset: Explainer = (step, board) => {
@@ -37,7 +37,7 @@ export const nakedSubset: Explainer = (step, board) => {
       ),
       stage("look", clue, {
         houses,
-        search: searchFor(`${clue} Which ones? Tap them.`, cells.map((cell) => [cell]), (cell) => ({ text: objection(cell), cells: [cell] })),
+        search: searchCells(`${clue} Which ones? Tap them.`, cells, objection),
       }),
       stage(
         "pattern",
@@ -71,7 +71,7 @@ export const hiddenSubset: Explainer = (step, board) => {
       stage("look", `Look for ${few} digits that only fit in the same ${few} cells of a row, column or box.`),
       stage("look", clue, {
         houses,
-        search: searchFor(`${clue} Which ones? Tap them.`, cells.map((cell) => [cell]), (cell) => ({ text: objection(cell), cells: [cell] })),
+        search: searchCells(`${clue} Which ones? Tap them.`, cells, objection),
       }),
       stage(
         "pattern",

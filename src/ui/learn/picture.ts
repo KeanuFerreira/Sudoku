@@ -1,8 +1,9 @@
 import type { CellDigit } from "../../engine/board";
-import { bit, CELLS, digitsIn, maskOf } from "../../engine/grid";
+import { bit, CELLS, digitsIn } from "../../engine/grid";
 import type { Cell, Mask } from "../../engine/grid";
+import { digitsOf } from "../../engine/learn/explain/stage";
 import type { Line, Stage } from "../../engine/learn/explain/stage";
-import { isRuledOutBy } from "../../engine/learn/ways";
+import { includes, isRuledOutBy } from "../../engine/learn/ways";
 import type { Way } from "../../engine/learn/ways";
 import { plainLook } from "../../game/session";
 import type { CellLook } from "../../game/session";
@@ -43,7 +44,7 @@ export function pictureOf(study: Study): Picture {
   }
   // The digits to look out for in a case. Where it writes over the notes that can go, there is nothing to look out for.
   const digits = shown && answer.some((note) => !isIn(shown.right, note.cell)) ? digitsOf(answer) : 0;
-  if (stage) color(picture, study, stage, digits);
+  if (stage) color(picture, study, stage, digits | stage.digits);
   if (searchOf(study)) reveal(picture, study);
   if (inputOf(study)) pick(picture, study);
   if (shown) suppose(picture, study, shown.right, digits, shown.isChain);
@@ -113,5 +114,3 @@ function suppose(picture: Picture, { crossed, exercise: { board, explanation } }
 }
 
 const isIn = (notes: readonly CellDigit[], cell: Cell) => notes.some((note) => note.cell === cell);
-const digitsOf = (notes: readonly CellDigit[]) => maskOf(notes.map(({ digit }) => digit));
-const includes = (notes: readonly CellDigit[], { cell, digit }: CellDigit) => notes.some((note) => note.cell === cell && note.digit === digit);

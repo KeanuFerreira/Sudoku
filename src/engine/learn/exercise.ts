@@ -7,7 +7,7 @@ import { explain } from "./explain";
 import type { Explanation } from "./explain";
 import { POSITIONS } from "./positions";
 import { randomFrom, redraw } from "./redraw";
-import { isRuledOutBy, waysOf } from "./ways";
+import { includes, isRuledOutBy, waysOf, worksWith } from "./ways";
 import type { Way } from "./ways";
 
 /** A position to find a technique in, with all there is to say about it. */
@@ -21,8 +21,11 @@ export interface Exercise {
   answer: readonly CellDigit[];
 }
 
+/** How many rules a technique has. Each gets a walkthrough of its own. */
+export const rulesOf = (technique: Lesson) => POSITIONS[technique].led.length;
+
 /** Whether an exercise is about a rule of the technique that is new, so that the lesson leads through it. */
-export const isLedAt = (technique: Lesson, index: number) => index % 2 === 0 && index < 2 * POSITIONS[technique].led.length;
+export const isLedAt = (technique: Lesson, index: number) => index % 2 === 0 && index < 2 * rulesOf(technique);
 
 /** Each rule is explained and then practiced. After that come the other positions, over and over. */
 function positionAt(technique: Lesson, index: number) {
@@ -44,14 +47,18 @@ export function exerciseFor(technique: Lesson, index: number): Exercise {
   return { technique, board, explanation, ways: waysOf(step, board), answer: explanation.result.eliminations };
 }
 
-const isSame = (a: CellDigit, b: CellDigit) => a.cell === b.cell && a.digit === b.digit;
-
 /**
  * Whether the pattern rules a note out, whichever way it turns out. Now and then that holds for more notes than the
  * answer lists: a digit that is certain also clears its own row, column and box.
  */
 export const canGo = ({ ways, board }: Exercise, note: CellDigit) => ways.every((way) => isRuledOutBy(way, note, board));
 
-/** A way in which a note stays possible or is even right: the proof that the pattern doesn't rule it out. */
-export const counterTo = ({ ways, board }: Exercise, note: CellDigit): Way | null =>
-  ways.find((way) => way.some((right) => isSame(right, note))) ?? ways.find((way) => !isRuledOutBy(way, note, board)) ?? null;
+/**
+ * A way in which a note stays: the proof that the pattern doesn't rule it out. The best is one in which the note is right,
+ * then one that leaves room for it. Now and then there is only one that goes wrong for another reason.
+ */
+export function counterTo({ ways, board }: Pick<Exercise, "ways" | "board">, note: CellDigit): Way | null {
+  const open = ways.filter((way) => !isRuledOutBy(way, note, board));
+  const good = open.filter((way) => worksWith(way, note, board));
+  return good.find((way) => includes(way, note)) ?? good[0] ?? open[0] ?? null;
+}

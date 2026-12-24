@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { TECHNIQUES } from "../../engine/difficulty";
 import { DIGITS } from "../../engine/grid";
+import type { Digit } from "../../engine/grid";
 import type { Case } from "../../engine/learn/explain/stage";
 import { isSolved } from "../../game/game";
-import { hasMix, isInMix, nextLesson, progressIn } from "../../game/learning";
+import { hasMix, nextCourse, progressIn } from "../../game/learning";
 import type { Course, LearningState } from "../../game/learning";
 import { inputOf, isDone, isLastStage, stageOf } from "../../game/study";
 import type { Study } from "../../game/study";
 import { Chevron } from "../guide/GuideBar";
+import { usePress } from "../play/usePress";
 import { cameFromGame, hrefFor, navigate } from "../router";
 import { useApp } from "../store";
 import "./learn.css";
@@ -20,7 +22,7 @@ import { describePicture, hintOf, progressText, sayingOf } from "./words";
 
 /** One technique, or a mix of those that are learned: first a walkthrough, then one position after the other. */
 export function LessonPage({ course }: { course: Course }) {
-  const state = useLearning((state) => state);
+  const state = useLearning();
   useLayoutEffect(() => {
     if (course === "mix" && !hasMix(learning.getState())) navigate({ page: "learn" }, { replace: true });
     else learning.open(course);
@@ -35,11 +37,11 @@ interface LessonProps {
 }
 
 function LessonScreen({ study, state, course }: LessonProps) {
-  const { technique } = study.exercise;
+  const { verdict, exercise: { technique } } = study;
   const { found } = progressIn(state, technique);
   const { mark, text, reply } = sayingOf(study);
   const picture = useMemo(() => pictureOf(study), [study]);
-  const hint = isDone(study) ? (course === "mix" ? null : progressText(study, found, state.isNews, isInMix(state, technique))) : hintOf(study);
+  const hint = isDone(study) ? progressText(study, state) : hintOf(study, state);
   const cases = isDone(study) || study.counter ? [] : stageOf(study)?.cases ?? [];
   return (
     <main className="lesson">
@@ -49,12 +51,19 @@ function LessonScreen({ study, state, course }: LessonProps) {
           <LessonBoard study={study} picture={picture} />
           <div className="lesson-panel">
             <div className="lesson-words">
+              {/* The keys make the same words count as new for another cell. Otherwise a second wrong tap would be silent. */}
               <div aria-live="polite">
-                <p>{mark && <><mark>{mark}</mark>{" "}</>}{text}</p>
-                {reply && <p className="lesson-reply">{reply.mark && <><mark>{reply.mark}</mark>{" "}</>}{reply.text}</p>}
+                <p key={verdict?.kind === "wrong" ? verdict.note.cell : "text"}>{mark && <><mark>{mark}</mark>{" "}</>}{text}</p>
+                {reply && (
+                  <p key={verdict?.kind === "not-it" ? verdict.objection.cells.join() : "reply"} className="lesson-reply">
+                    {reply.mark && <><mark>{reply.mark}</mark>{" "}</>}{reply.text}
+                  </p>
+                )}
+                {hint && <p className="lesson-hint">{hint}</p>}
               </div>
-              <p className="visually-hidden">{describePicture(picture)}</p>
-              {hint && <p className="lesson-hint">{hint}</p>}
+              <p className="visually-hidden" aria-live="polite">
+                {describePicture(study, picture).map(([name, places]) => <span key={name}>{name}: {places}. </span>)}
+              </p>
             </div>
             {cases.length > 0 && <Cases cases={cases} index={study.case} />}
             {inputOf(study) === "digits" && <Keys study={study} />}
@@ -79,7 +88,7 @@ function LessonHeader({ study, found, course }: { study: Study; found: number; c
         <h1 ref={heading} tabIndex={-1}>{isNamed ? TECHNIQUES[technique].name : "Mixed practice"}</h1>
         {mode === "led" && !isDone(study)
           ? <span className="lesson-place">{stage} of {stages.length + 1}</span>
-          : course !== "mix" && <ProgressBoxes found={found} />}
+          : (course !== "mix" || isDone(study)) && <ProgressBoxes found={found} />}
       </div>
       {hasGame && cameFromGame() && <a className="lesson-to-game" href={hrefFor({ page: "play" })} aria-label="Back to your game">Game</a>}
     </header>
@@ -108,27 +117,24 @@ function Cases({ cases, index }: { cases: readonly Case[]; index: number }) {
 }
 
 /** Like the keys of a game, with how many of each digit are left. Those with many are the place to start looking. */
-function Keys({ study: { held, exercise: { board } } }: { study: Study }) {
+const Keys = ({ study: { held, exercise: { board } } }: { study: Study }) => (
+  <div className="lesson-keys" role="group" aria-label="Digits">
+    {DIGITS.map((digit) => (
+      <DigitKey key={digit} digit={digit} left={9 - board.values.filter((value) => value === digit).length} isHeld={held === digit} />
+    ))}
+  </div>
+);
+
+function DigitKey({ digit, left, isHeld }: { digit: Digit; left: number; isHeld: boolean }) {
+  const { isDown, handlers } = usePress(() => learning.act({ type: "press", digit }));
   return (
-    <div className="lesson-keys" role="group" aria-label="Digits">
-      {DIGITS.map((digit) => {
-        const left = 9 - board.values.filter((value) => value === digit).length;
-        return (
-          <button
-            key={digit}
-            type="button"
-            className="lesson-key"
-            aria-label={`${digit}, ${left ? `${left} left` : "done"}`}
-            aria-pressed={held === digit}
-            disabled={!left}
-            onClick={() => learning.act({ type: "press", digit })}
-          >
-            <span className="lesson-key-digit">{digit}</span>
-            <span className="lesson-key-label">{left || "done"}</span>
-          </button>
-        );
-      })}
-    </div>
+    <button
+      type="button" className={`lesson-key${isDown ? " is-down" : ""}`} disabled={!left}
+      aria-label={`${digit}, ${left ? `${left} left` : "done"}`} aria-pressed={isHeld} {...handlers}
+    >
+      <span className="lesson-key-digit">{digit}</span>
+      <span className="lesson-key-label">{left || "done"}</span>
+    </button>
   );
 }
 
@@ -148,42 +154,46 @@ function actionsFor({ study, state, course }: LessonProps): Action[] {
 
   const another: Action = { label: mode === "led" ? "Practice" : "Next one", isMain: true, run: () => learning.openNext() };
   if (isDone(study)) {
-    const next = state.isNews && course !== "mix" ? nextLesson(state) : null;
-    if (!next) return [act("See why", "review"), another];
+    const next = state.isNews ? nextCourse(state) : null;
+    if (!next || next === course) return [act("See why", "review"), another];
     return [
       { ...another, label: "One more", isMain: false },
-      { label: `Next: ${TECHNIQUES[next].name}`, isMain: true, run: () => navigate({ page: "lesson", course: next }) },
+      { label: next === "mix" ? "Mixed practice" : `Next: ${TECHNIQUES[next].name}`, isMain: true, run: () => navigate({ page: "lesson", course: next }) },
     ];
   }
   const isLast = isLastStage(study);
-  const back = act("Back", "back", { isOff: stage === 1 });
+  const back = state.canSkip ? { label: "I know this one", run: learning.skip } : act("Back", "back", { isOff: stage === 1 });
   if (mode === "review") return [back, isLast ? { ...another, label: "Next one" } : act("Next", "next", { isMain: true })];
   if (inputOf(study) === "search") return [back, act("Show me", "next")];
   if (mode === "led") return [back, isLast ? act("Show me", "show") : act("Next", "next", { isMain: true })];
   const tip = isLast ? act("Show me", "show") : act("Tip", "next");
   const canAsk = verdict?.kind === "wrong" && isNamed && inputOf(study) === "digits";
-  return canAsk ? [tip, act("See why", "ask-why", { isMain: true })] : [tip];
+  return canAsk ? [tip, act("See why", "ask-why")] : [tip];
 }
 
-/** How long the buttons rest after an answer. Otherwise a second tap on "Show me" would skip what it shows. */
-const REST = 500;
+/** How long the buttons rest after a press, an answer or a new page. Otherwise a double tap would also press what comes in its place. */
+const REST = 400;
+let restsUntil = 0;
 
 function Actions(props: LessonProps) {
   const isOpen = inputOf(props.study) !== null;
-  const wasOpen = useRef(isOpen);
-  const restsUntil = useRef(0);
   const last = useRef<HTMLButtonElement>(null);
-  const actions = actionsFor(props).map((action) => ({ ...action, run: () => Date.now() > restsUntil.current && action.run() }));
-  // Asked before the board closes, as a cell that can't be tapped any more loses the keyboard focus at once.
-  const isFocusAbove = !!document.activeElement?.closest(".lesson-board, .lesson-keys, .lesson-cases");
+  const actions = actionsFor(props).map((action) => ({
+    ...action,
+    run: () => {
+      if (Date.now() < restsUntil) return;
+      restsUntil = Date.now() + REST;
+      action.run();
+    },
+  }));
   useLessonKeys(actions.find(({ isMain }) => isMain)?.run);
+  useLayoutEffect(() => void (restsUntil = Date.now() + REST), [isOpen]);
+  // What goes away or can't be used any more takes the keyboard focus with it, so this looks at it before that happens.
+  const focused = document.activeElement;
   useLayoutEffect(() => {
-    const isAnswered = wasOpen.current && !isOpen;
-    wasOpen.current = isOpen;
-    if (!isAnswered) return;
-    restsUntil.current = Date.now() + REST;
-    if (isFocusAbove) last.current!.focus({ preventScroll: true });
-  }, [isOpen]);
+    const isLost = focused && (!focused.isConnected || focused.matches(":disabled, .lesson-board:not(.is-open) *"));
+    if (isLost) last.current!.focus({ preventScroll: true });
+  });
   return (
     <div className="lesson-actions">
       {actions.map(({ label, isMain, isOff, run }, i) => (

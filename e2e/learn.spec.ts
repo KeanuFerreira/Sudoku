@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { cellName, CELLS, columnOf, digitsIn, has, rowOf } from "../src/engine/grid";
 import type { Cell } from "../src/engine/grid";
 import { LESSONS } from "../src/engine/learn/chapters";
@@ -37,10 +37,19 @@ function exerciseIn(course: Course, learned: Partial<Learned>): Exercise {
   return learning.getState().study!.exercise;
 }
 
-/** The buttons rest for a moment after an answer. */
+/** The buttons rest for a moment after a press, an answer or a new page. */
 async function pressAfterRest(page: Page, name: string) {
-  await page.waitForTimeout(520);
+  await page.waitForTimeout(420);
   await button(page, name).tap();
+}
+
+async function centerOf(target: Locator) {
+  const { x, y, width, height } = (await target.boundingBox())!;
+  return [x + width / 2, y + height / 2] as const;
+}
+async function doubleTap(page: Page, target: Locator) {
+  const center = await centerOf(target);
+  for (const _ of [1, 2]) await page.touchscreen.tap(...center);
 }
 
 /** Something to tap that brings a search further, or, for a wrong tap, a cell that has a note but isn't it. */
@@ -67,7 +76,7 @@ async function find(page: Page, search: Search, exercise: Exercise) {
 async function solve(page: Page, { answer }: Exercise) {
   let held = 0;
   for (const { cell: index, digit } of answer) {
-    if (await button(page, "Next one").or(page.getByRole("button", { name: /^Next: / })).isVisible()) return;
+    if (await page.getByRole("button", { name: /^(Next one|One more)$/ }).isVisible()) return;
     if (held !== digit) await key(page, digit).tap();
     held = digit;
     await cell(page, index).tap();
@@ -87,7 +96,7 @@ test("a walkthrough lets the player find the pattern, see why it works and draw 
   const { stages: [look, clue, pattern, why], turn, result } = exercise.explanation;
   await expect(words(page)).toContainText(look.text);
   await expect(page.locator(".lesson-place")).toHaveText("1 of 5");
-  await button(page, "Next").tap();
+  await pressAfterRest(page, "Next");
 
   // A wrong tap gets a reason, and the question stays.
   await expect(words(page)).toContainText(clue.search!.ask(0));
@@ -108,7 +117,7 @@ test("a walkthrough lets the player find the pattern, see why it works and draw 
   await expect(cases.first()).toHaveAttribute("aria-pressed", "true");
   await cases.first().tap();
   await expect(cases.last()).toHaveAttribute("aria-pressed", "true");
-  await button(page, "Next").tap();
+  await pressAfterRest(page, "Next");
 
   await expect(words(page)).toContainText(`Your turn ${turn.text}`);
   const stays = CELLS.find((cell) => has(exercise.board.candidates[cell], turn.focus ?? exercise.answer[0].digit)
@@ -117,31 +126,113 @@ test("a walkthrough lets the player find the pattern, see why it works and draw 
   await expect(says(page)).toHaveText(/^This way, this \d is (right|still possible)\.$/);
   for (const note of exercise.answer) await cell(page, note.cell).tap();
   await expect(words(page)).toContainText(`That's it ${result.text}`);
-  await expect(words(page)).toContainText("Now find three of them on your own.");
+  await expect(words(page)).toContainText("Now find one on your own.");
 
   await pressAfterRest(page, "Practice");
   await expect(words(page)).toContainText("One X-Wing here rules something out. What can you cross out?");
   await expect(page.getByRole("img", { name: "0 of 3 found without help" })).toBeVisible();
 });
 
-test("three finds without help make a technique learned, and lead on to the next one", async ({ page }) => {
-  const learned = { progress: { "x-wing": { seen: 1, found: 0 } }, last: "x-wing" as const };
+test("two finds in a lesson lead to mixed practice, and the third one there makes a technique learned", async ({ page }) => {
+  const learned = { progress: { "x-wing": { seen: 9, found: 3 }, skyscraper: { seen: 1, found: 0 } }, last: "skyscraper" as const };
   await openAs(page, "#/learn", learned);
-  await page.getByRole("link", { name: /^X-Wing.*Go on/ }).tap();
-  for (const [index, count] of [[1, "1 of 3 found without help."], [2, "2 of 3 found without help."], [3, "That makes three without help."]] as const) {
-    await solve(page, exerciseFor("x-wing", index));
-    await expect(words(page)).toContainText("That's it");
-    await expect(words(page)).toContainText(count);
-    if (index < 3) await pressAfterRest(page, "Next one");
+  await page.getByRole("link", { name: /^Skyscraper.*Go on/ }).tap();
+  await solve(page, exerciseFor("skyscraper", 1));
+  await expect(words(page)).toContainText("1 of 3 found without help.");
+  await pressAfterRest(page, "Next one");
+  await solve(page, exerciseFor("skyscraper", 2));
+  await expect(words(page)).toContainText("The third one waits in mixed practice, where nothing tells you its name.");
+  await pressAfterRest(page, "Mixed practice");
+
+  const progress = { ...learned.progress, skyscraper: { seen: 3, found: 2 } };
+  for (;;) {
+    await expect(title(page)).toHaveText("Mixed practice");
+    // No boxes either, as they would tell which technique still waits.
+    await expect(page.locator(".lesson .learn-boxes")).toHaveCount(0);
+    const exercise = exerciseIn("mix", { progress });
+    await solve(page, exercise);
+    progress[exercise.technique as keyof typeof progress].seen++;
+    if (exercise.technique === "skyscraper") break;
+    await pressAfterRest(page, "Next one");
   }
-  await pressAfterRest(page, "Next: Skyscraper");
-  await expect(title(page)).toHaveText("Skyscraper");
+  await expect(words(page)).toContainText("Found without its name. That makes all three.");
+  await expect(page.getByRole("img", { name: "Learned" })).toBeVisible();
+  await pressAfterRest(page, "Next: Two-String Kite");
+  await expect(title(page)).toHaveText("Two-String Kite");
   await expect(page.locator(".lesson-place")).toHaveText("1 of 5");
 
   await page.reload();
   await page.getByRole("link", { name: "All lessons" }).tap();
-  await expect(page.getByRole("link", { name: "X-Wing Learned", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Skyscraper.*Start/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Skyscraper Learned", exact: true })).toBeVisible();
+});
+
+test("a player who knows a technique can skip its walkthrough", async ({ page }) => {
+  await openAs(page, "#/learn/skyscraper");
+  await pressAfterRest(page, "I know this one");
+  await expect(title(page)).toHaveText("Skyscraper");
+  await expect(words(page)).toContainText("One Skyscraper here rules something out.");
+});
+
+test("a double tap goes one step, not two", async ({ page }) => {
+  await openAs(page, "#/learn/x-wing");
+  await expect(button(page, "Next")).toBeVisible();
+  await page.waitForTimeout(420);
+  await doubleTap(page, button(page, "Next"));
+  await expect(page.locator(".lesson-place")).toHaveText("2 of 5");
+  await page.waitForTimeout(420);
+  await expect(page.locator(".lesson-place")).toHaveText("2 of 5");
+});
+
+test("a double tap on the last tip doesn't give the answer away", async ({ page }) => {
+  await openAs(page, "#/learn/x-wing", { progress: { "x-wing": { seen: 1, found: 0 } } });
+  for (const _ of [1, 2, 3]) await pressAfterRest(page, "Tip");
+  await page.waitForTimeout(420);
+  await doubleTap(page, button(page, "Tip"));
+  await expect(button(page, "Show me")).toBeVisible();
+  await page.waitForTimeout(420);
+  await expect(button(page, "Show me")).toBeVisible();
+});
+
+test("a finger that slides off its cell changes nothing", async ({ page }) => {
+  const learned = { progress: { "x-wing": { seen: 1, found: 0 } } };
+  await openAs(page, "#/learn/x-wing", learned);
+  const { board, answer: [{ cell: index, digit }] } = exerciseIn("x-wing", learned);
+  await key(page, digit).tap();
+  const [x, y] = await centerOf(cell(page, index));
+  const elsewhere = [await centerOf(cell(page, index === 80 ? 0 : 80)), await centerOf(title(page))];
+  for (const place of elsewhere) {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    // It shows where it is, as long as it is there.
+    await expect(cell(page, index)).toHaveAttribute("data-background", "selected");
+    await page.mouse.move(...place, { steps: 3 });
+    await expect(cell(page, index)).not.toHaveAttribute("data-background", "selected");
+    await page.mouse.move(x, y);
+    await page.mouse.up();
+    await expect(cell(page, index)).toHaveAccessibleName(`${cellName(index)}: notes ${digitsIn(board.candidates[index]).join(" ")}`);
+  }
+  await cell(page, index).tap();
+  await expect(cell(page, index)).toHaveAccessibleName(new RegExp(`${digit} crossed out$`));
+});
+
+test("fast thumbs that overlap both count", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Only Chromium can send two touches at once");
+  const learned = { progress: { jellyfish: { seen: 1, found: 0 } } };
+  await openAs(page, "#/learn/jellyfish", learned);
+  const { answer: [first, second, third] } = exerciseIn("jellyfish", learned);
+  const devtools = await page.context().newCDPSession(page);
+  /** Puts down one finger, then another, and lifts them in the same order. */
+  const overlap = async (...targets: [Locator, Locator]) => {
+    const [one, two] = (await Promise.all(targets.map(centerOf))).map(([x, y], id) => ({ x, y, id }));
+    for (const [type, touchPoints] of [["touchStart", [one]], ["touchStart", [one, two]], ["touchEnd", [two]], ["touchEnd", []]] as const) {
+      await devtools.send("Input.dispatchTouchEvent", { type, touchPoints: [...touchPoints] });
+    }
+  };
+  await overlap(key(page, first.digit), cell(page, first.cell));
+  await expect(cell(page, first.cell)).toHaveAccessibleName(new RegExp(`${first.digit} crossed out$`));
+  // Three are enough, so both have to count.
+  await overlap(cell(page, second.cell), cell(page, third.cell));
+  await expect(words(page)).toContainText("That's it");
 });
 
 test("a wrong answer gets a counterexample, and tips open the reasoning step by step", async ({ page }) => {
@@ -153,21 +244,22 @@ test("a wrong answer gets a counterexample, and tips open the reasoning step by 
   await key(page, digit).tap();
   await expect(words(page)).toContainText(`Tap a cell to cross out its ${digit}.`);
   await cell(page, stays).tap();
-  await expect(says(page)).toHaveText(/^(The pattern doesn't rule out this \d\.|This \d belongs to the pattern\. It can still be right\.)$/);
-  await button(page, "See why").tap();
+  // The same words for a note of the pattern itself, as anything else would show where it is.
+  await expect(says(page)).toHaveText(/^The pattern doesn't rule out this \d\.$/);
+  await pressAfterRest(page, "See why");
   await expect(says(page)).toHaveText(/^Say it goes this way\. Then this \d is (right|still possible)\.$/);
   await pressAfterRest(page, "Back to it");
   await expect(cell(page, stays)).toHaveAccessibleName(`${cellName(stays)}: notes ${digitsIn(board.candidates[stays]).join(" ")}`);
 
-  await button(page, "Tip").tap();
+  await pressAfterRest(page, "Tip");
   await expect(words(page)).toContainText(stages[0].text);
-  await button(page, "Tip").tap();
+  await pressAfterRest(page, "Tip");
   await expect(words(page)).toContainText(stages[1].text);
-  await button(page, "Tip").tap();
+  await pressAfterRest(page, "Tip");
   await expect(words(page)).toContainText(stages[2].text);
-  await button(page, "Tip").tap();
+  await pressAfterRest(page, "Tip");
   await expect(words(page)).toContainText("Tap what is crossed out both ways.");
-  await button(page, "Show me").tap();
+  await pressAfterRest(page, "Show me");
   await expect(words(page)).toContainText("Here it is");
   await expect(words(page)).toContainText("0 of 3 found without help.");
   await pressAfterRest(page, "See why");
@@ -179,11 +271,11 @@ test("mixed practice keeps the name to itself until the player asks or finds it"
   await openAs(page, "#/learn", { progress });
   await page.getByRole("link", { name: /^Mixed practice/ }).tap();
   await expect(title(page)).toHaveText("Mixed practice");
-  await expect(words(page)).toContainText("Something you have learned works here. What can you cross out?");
+  await expect(words(page)).toContainText("What can you cross out here?");
   const exercise = exerciseIn("mix", { progress });
   const name = exercise.technique === "x-wing" ? "X-Wing" : "XY-Wing";
   await expect(page.locator(".lesson")).not.toContainText(name);
-  await button(page, "Tip").tap();
+  await pressAfterRest(page, "Tip");
   await expect(title(page)).toHaveText(name);
   await solve(page, exercise);
   await expect(words(page)).toContainText("That's it");
@@ -217,7 +309,7 @@ test("the guide leads to a lesson, and the lesson back to the game", async ({ pa
 });
 
 test("a lesson works from a keyboard alone", async ({ page }) => {
-  const learned = { progress: { "x-wing": { seen: 1, found: 2 } } };
+  const learned = { progress: { "x-wing": { seen: 1, found: 1 } } };
   await openAs(page, "#/learn/x-wing", learned);
   const { answer } = exerciseIn("x-wing", learned);
   await expect(title(page)).toBeFocused();
@@ -226,7 +318,6 @@ test("a lesson works from a keyboard alone", async ({ page }) => {
   await page.keyboard.press(String(answer[0].digit));
   await expect(key(page, answer[0].digit)).toHaveAttribute("aria-pressed", "true");
   let [row, column] = [4, 4];
-  await page.keyboard.press("ArrowDown"); // The first one only shows where the player is.
   for (const { cell: index } of answer) {
     for (; row > rowOf(index); row--) await page.keyboard.press("ArrowUp");
     for (; row < rowOf(index); row++) await page.keyboard.press("ArrowDown");
@@ -235,23 +326,76 @@ test("a lesson works from a keyboard alone", async ({ page }) => {
     await expect(cell(page, index)).toBeFocused();
     await page.keyboard.press("Enter");
   }
-  await expect(words(page)).toContainText("That makes three without help.");
+  await expect(words(page)).toContainText("The third one comes in mixed practice.");
   await expect(button(page, "Next: Skyscraper")).toBeFocused();
-  await page.waitForTimeout(520);
+  await page.waitForTimeout(420);
   await page.keyboard.press("Enter");
   await expect(title(page)).toHaveText("Skyscraper");
+  await page.waitForTimeout(420);
   await page.keyboard.press("Enter");
   await expect(page.locator(".lesson-place")).toHaveText("2 of 5");
 });
 
+test("a key that is held down goes one step", async ({ page }) => {
+  await openAs(page, "#/learn/x-wing");
+  await button(page, "Next").focus();
+  await page.waitForTimeout(420);
+  await page.keyboard.down("Enter");
+  for (const _ of [1, 2]) {
+    await page.waitForTimeout(420);
+    await page.keyboard.down("Enter");
+  }
+  await page.keyboard.up("Enter");
+  await expect(page.locator(".lesson-place")).toHaveText("2 of 5");
+});
+
+test("the keyboard focus moves on when what has it goes away", async ({ page }) => {
+  await openAs(page, "#/learn/xy-wing");
+  const press = async (name: string) => {
+    await button(page, name).focus();
+    await page.waitForTimeout(420);
+    await page.keyboard.press("Enter");
+  };
+  await press("Next");
+  await expect(page.locator(".lesson-place")).toHaveText("2 of 5");
+  // There is nothing before the first step, so its button for that is off.
+  await press("Back");
+  await expect(page.locator(".lesson-place")).toHaveText("1 of 5");
+  await expect(button(page, "Next")).toBeFocused();
+  await press("Next");
+  const exercise = exerciseFor("xy-wing", 0);
+  const { stages } = exercise.explanation;
+  await cell(page, 40).focus();
+  await find(page, stages[1].search!, exercise);
+  await expect(button(page, "Next")).toBeFocused();
+  for (const _ of stages.slice(2)) await press("Next");
+  await press("Show me");
+  await press("Practice");
+
+  // The digit keys go when the cases come. In between, the arrow keys go on from the same cell.
+  await expect(button(page, "Practice")).toHaveCount(0);
+  await cell(page, 40).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(cell(page, 49)).toBeFocused();
+  await page.waitForTimeout(420);
+  await page.keyboard.press("h");
+  await expect(words(page)).toContainText("Look only at the cells with two notes.");
+  await page.keyboard.press("ArrowRight");
+  await expect(cell(page, 50)).toBeFocused();
+  await key(page, 5).focus();
+  for (const _ of stages.slice(1)) await page.keyboard.press("h");
+  await expect(words(page)).toContainText("Tap what is crossed out both ways.");
+  await expect(button(page, "Show me")).toBeFocused();
+});
+
 test("a second tap on the last answer doesn't skip what it shows", async ({ page }) => {
   await openAs(page, "#/learn/x-wing", { progress: { "x-wing": { seen: 1, found: 0 } } });
-  for (const _ of [1, 2, 3, 4]) await button(page, "Tip").tap();
+  for (const _ of [1, 2, 3, 4]) await pressAfterRest(page, "Tip");
   const { x, y, width, height } = (await button(page, "Show me").boundingBox())!;
-  await button(page, "Show me").tap();
+  await pressAfterRest(page, "Show me");
   await page.touchscreen.tap(x + width * 0.75, y + height / 2);
   await expect(words(page)).toContainText("Here it is");
-  await page.waitForTimeout(520);
+  await page.waitForTimeout(420);
   await expect(words(page)).toContainText("Here it is");
 });
 
@@ -265,76 +409,105 @@ async function expectToFit(page: Page) {
   expect(Math.max(...over), await words(page).innerText()).toBeLessThanOrEqual(0);
 }
 
-for (const [i, part] of [LESSONS.slice(0, 7), LESSONS.slice(7, 14), LESSONS.slice(14)].entries()) {
-  test(`every walkthrough can be followed and fits a small phone (part ${i + 1})`, async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await openAs(page, "#/learn");
-    for (const lesson of part) {
-      await page.goto(`./#/learn/${lesson}`);
-      const exercise = exerciseFor(lesson, 0);
-      const { stages, result } = exercise.explanation;
-      for (const [i, stage] of stages.entries()) {
-        await expect(page.locator(".lesson-place")).toHaveText(`${i + 1} of ${stages.length + 1}`);
-        await expectToFit(page);
-        const { search } = stage;
-        if (!search) {
-          for (const { name } of stage.cases.slice(1, 3)) {
-            await page.getByRole("button", { name: stage.cases.length > 3 ? /^Another way/ : name }).tap();
-            await expectToFit(page);
+test.describe("on a small screen", () => {
+  test.skip(({ viewport }) => viewport!.width > 600, "These set the size themselves, so one device is enough");
+
+  for (const [i, part] of [LESSONS.slice(0, 7), LESSONS.slice(7, 14), LESSONS.slice(14)].entries()) {
+    test(`every walkthrough can be followed and fits (part ${i + 1})`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await openAs(page, "#/learn");
+      for (const lesson of part) {
+        await page.goto(`./#/learn/${lesson}`);
+        const exercise = exerciseFor(lesson, 0);
+        const { stages, result } = exercise.explanation;
+        for (const [i, stage] of stages.entries()) {
+          await expect(page.locator(".lesson-place")).toHaveText(`${i + 1} of ${stages.length + 1}`);
+          await expectToFit(page);
+          const { search } = stage;
+          if (!search) {
+            for (const { name } of stage.cases.slice(1, 3)) {
+              await page.getByRole("button", { name: stage.cases.length > 3 ? /^Another way/ : name }).tap();
+              await expectToFit(page);
+            }
+            await pressAfterRest(page, "Next");
+            continue;
           }
-          await page.waitForTimeout(i && stages[i - 1].search ? 520 : 0);
-          await button(page, "Next").tap();
-          continue;
+          const wrong = cellFor(search, exercise, [], true);
+          await cell(page, wrong).tap();
+          await expect(words(page)).toContainText(search.objection(wrong, [])!.text);
+          await expectToFit(page);
+          await find(page, search, exercise);
         }
-        const wrong = cellFor(search, exercise, [], true);
-        await cell(page, wrong).tap();
-        await expect(words(page)).toContainText(search.objection(wrong, [])!.text);
+        await expect(words(page)).toContainText("Your turn");
         await expectToFit(page);
-        await find(page, search, exercise);
+        await pressAfterRest(page, "Show me");
+        await expect(words(page)).toContainText(`Here it is ${result.text}`);
+        await expectToFit(page);
       }
-      await expect(words(page)).toContainText("Your turn");
+    });
+  }
+
+  test("practice fits an iPhone SE in Safari, whatever it says", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 553 });
+    const progress = Object.fromEntries(LESSONS.map((lesson) => [lesson, { seen: 9, found: 2 }]));
+    const courses: Course[] = ["mix", "x-wing", "simple-coloring", "xy-chain", "unique-rectangle"];
+    await openAs(page, "#/learn", { progress, last: "x-wing" });
+    for (const course of courses) {
+      await page.goto(`./#/learn/${course}`);
+      const exercise = exerciseIn(course, { progress, last: "x-wing" });
+      const { board } = exercise;
       await expectToFit(page);
-      await button(page, "Show me").tap();
-      await expect(words(page)).toContainText(`Here it is ${result.text}`);
+      const stay = CELLS.flatMap((index) => digitsIn(board.candidates[index]).map((digit) => ({ cell: index, digit }))).find((note) => !canGo(exercise, note))!;
+      await key(page, stay.digit).tap();
+      await expectToFit(page);
+      await cell(page, stay.cell).tap();
+      await expect(says(page)).toContainText("rule out this");
+      await expectToFit(page);
+      while (await button(page, "Tip").isVisible()) {
+        await pressAfterRest(page, "Tip");
+        await expectToFit(page);
+      }
+      await pressAfterRest(page, "Show me");
+      await expect(words(page)).toContainText("Here it is");
       await expectToFit(page);
     }
   });
-}
 
-for (const colorScheme of ["light", "dark"] as const) {
-  test(`learning is accessible and fits a narrow screen in ${colorScheme} mode`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    await page.setViewportSize({ width: 320, height: 568 });
-    const isFine = async () => {
-      await page.waitForFunction(() => document.getAnimations().length === 0);
-      // The cast is for types only: the axe package brings its own copy of Playwright's.
-      const axe = new AxeBuilder({ page })
-        // It reads a cell's notes as one number, "235", and misses that in the label "notes 2 3 5".
-        .disableRules("label-content-name-mismatch");
-      expect((await axe.analyze()).violations).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-    };
-    const progress: Partial<Record<Lesson, { seen: number; found: number }>> = { "x-wing": { seen: 9, found: 3 }, skyscraper: { seen: 9, found: 3 } };
-    await openAs(page, "#/learn", { progress });
-    await page.getByText("The basics").tap();
-    await isFine();
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`learning is accessible and fits in ${colorScheme} mode`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 320, height: 568 });
+      const isFine = async () => {
+        await page.waitForFunction(() => document.getAnimations().length === 0);
+        // The cast is for types only: the axe package brings its own copy of Playwright's.
+        const axe = new AxeBuilder({ page })
+          // It reads a cell's notes as one number, "235", and misses that in the label "notes 2 3 5".
+          .disableRules("label-content-name-mismatch");
+        expect((await axe.analyze()).violations).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      };
+      const progress: Partial<Record<Lesson, { seen: number; found: number }>> = { "x-wing": { seen: 9, found: 3 }, skyscraper: { seen: 9, found: 3 } };
+      await openAs(page, "#/learn", { progress });
+      await page.getByRole("heading", { name: "The basics" }).tap();
+      await isFine();
 
-    await page.goto("./#/learn/xy-wing");
-    const exercise = exerciseFor("xy-wing", 0);
-    await isFine();
-    await button(page, "Next").tap();
-    const { search } = exercise.explanation.stages[1];
-    await cell(page, cellFor(search!, exercise, [], true)).tap();
-    await isFine();
-    await find(page, search!, exercise);
-    await isFine();
-    await pressAfterRest(page, "Next");
-    await isFine();
-    await button(page, "Next").tap();
-    await button(page, "Show me").tap();
-    await isFine();
-    await pressAfterRest(page, "Practice");
-    await key(page, exerciseFor("xy-wing", 1).answer[0].digit).tap();
-    await isFine();
-  });
-}
+      await page.goto("./#/learn/xy-wing");
+      const exercise = exerciseFor("xy-wing", 0);
+      await isFine();
+      await pressAfterRest(page, "Next");
+      const { search } = exercise.explanation.stages[1];
+      await cell(page, cellFor(search!, exercise, [], true)).tap();
+      await isFine();
+      await find(page, search!, exercise);
+      await isFine();
+      await pressAfterRest(page, "Next");
+      await isFine();
+      await pressAfterRest(page, "Next");
+      await pressAfterRest(page, "Show me");
+      await isFine();
+      await pressAfterRest(page, "Practice");
+      await key(page, exerciseFor("xy-wing", 1).answer[0].digit).tap();
+      await isFine();
+    });
+  }
+});

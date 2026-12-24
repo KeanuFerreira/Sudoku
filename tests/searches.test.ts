@@ -45,6 +45,18 @@ describe.each(WALKTHROUGHS)("the search in $name", ({ board, step, searches }) =
   });
 });
 
+it("the search for a chain asks for one cell at a time, and says where that is", () => {
+  for (const { board, step, searches: [{ ask, targets }] } of WALKTHROUGHS.filter(({ step }) => step.technique === "xy-chain")) {
+    const chain = [step.other[0].cell, ...targets.flat()];
+    for (let found = 0; found < targets.length; found++) {
+      const [, name, digit] = /Which cell with two notes in (.+) can't be (\d) then\? Tap it\.$/.exec(ask(found))!;
+      const cells = HOUSES[houseNamed(name)].filter((cell) =>
+        cell !== chain[found] && sizeOf(board.candidates[cell]) === 2 && board.allows(cell, Number(digit)));
+      expect(cells).toEqual([chain[found + 1]]);
+    }
+  }
+});
+
 /** How many answers the question of a walkthrough has, counted without the code that asks it. */
 function countAnswers({ technique, key, other, houses }: Step, board: Board): number {
   const { candidates } = board;
@@ -115,8 +127,8 @@ function countAnswers({ technique, key, other, houses }: Step, board: Board): nu
     case "bug-plus-one":
       return CELLS.filter((cell) => sizeOf(candidates[cell]) > 2).length;
   }
-  // The other questions ask for all there is to find: every place for some digits, or every partner of a note. A chain says
-  // when a cell that would do isn't the one it goes on in.
+  // The other questions ask for all there is to find: every place for some digits, or every partner of a note. A chain asks
+  // for one cell at a time.
   return 1;
 }
 
@@ -176,9 +188,6 @@ function isTrue(reason: string, { board, step: { technique, key, other, houses }
     }],
     // XY-Chain
     [/^This is where the chain starts\.$/, () => cell === chain[0]],
-    [/^The last cell of the chain doesn't see this one\.$/, () => !board.sees(cell, reached.at(-1)!)],
-    [/^That one can't be (\d) either, but this chain goes on in another cell\.$/, (digit) =>
-      sizeOf(notes) === 2 && has(notes, Number(digit)) && board.sees(cell, reached.at(-1)!)],
   ];
   const fitting = REASONS.filter(([pattern]) => pattern.test(reason));
   return fitting.length === 1 && fitting[0][1](...partsOf(fitting[0][0], reason));

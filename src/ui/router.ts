@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { TECHNIQUE_IDS } from "../engine/difficulty";
 import type { Technique } from "../engine/difficulty";
-import { isLesson } from "../engine/learn/chapters";
+import { LESSONS } from "../engine/learn/chapters";
 import type { Course } from "../game/learning";
 
 export type Route =
@@ -22,7 +22,7 @@ export function hrefFor(route: Route) {
 export function parseRoute(hash: string): Route {
   const [page, detail] = hash.replace(/^#\/?/, "").split("/");
   if (page === "learn") {
-    const course = detail === "mix" ? detail : TECHNIQUE_IDS.filter(isLesson).find((id) => id === detail);
+    const course = detail === "mix" ? detail : LESSONS.find((id) => id === detail);
     return course ? { page: "lesson", course } : { page: "learn" };
   }
   if (page === "guide" && detail) {

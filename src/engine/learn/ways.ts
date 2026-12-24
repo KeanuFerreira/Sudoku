@@ -1,5 +1,5 @@
 import type { Board, CellDigit, Step } from "../board";
-import { columnOf, digitsIn, has, rowOf } from "../grid";
+import { CELLS, columnOf, digitsIn, DIGITS, has, rowOf } from "../grid";
 import type { Cell } from "../grid";
 import type { Lesson } from "./chapters";
 
@@ -45,8 +45,8 @@ export function waysOf(step: Step, board: Board): Way[] {
     case "xy-chain":
       return [[other[0]], [...key, other[1]]];
     case "unique-rectangle": {
-      const isNamed = ({ cell, digit }: CellDigit) => [...other, ...eliminations].some((note) => note.cell === cell && note.digit === digit);
-      const extras = (cell: Cell) => digitsIn(board.candidates[cell]).map((digit) => ({ cell, digit })).filter((note) => !isNamed(note));
+      const named = [...other, ...eliminations];
+      const extras = (cell: Cell) => digitsIn(board.candidates[cell]).map((digit) => ({ cell, digit })).filter((note) => !includes(named, note));
       if (!other.length) return extras(eliminations[0].cell).map((note) => [note]);
       if (!houses.length) return other.map((note) => [note]);
       return other.flatMap((locked, i) => extras(other[1 - i].cell).map((extra) => [locked, extra]));
@@ -56,9 +56,25 @@ export function waysOf(step: Step, board: Board): Way[] {
   }
 }
 
+/** Whether a note is one of these. */
+export const includes = (notes: readonly CellDigit[], { cell, digit }: CellDigit) =>
+  notes.some((note) => note.cell === cell && note.digit === digit);
+
 /** Whether a note is out once these digits are on the board. */
 export const isRuledOutBy = (way: Way, { cell, digit }: CellDigit, board: Board) =>
   way.some((right) => (right.cell === cell ? right.digit !== digit : right.digit === digit && board.sees(right.cell, cell)));
+
+/**
+ * Whether a note can be right together with these digits, as far as one look tells: every other cell still has a note, and
+ * every row, column and box a place for each digit.
+ */
+export function worksWith(way: Way, note: CellDigit, board: Board) {
+  if (isRuledOutBy(way, note, board)) return false;
+  const next = board.clone();
+  for (const { cell, digit } of [...way, note]) next.place(cell, digit);
+  return CELLS.every((cell) => next.values[cell] || next.candidates[cell])
+    && next.houses.every((cells) => DIGITS.every((digit) => cells.some((cell) => next.values[cell] === digit || next.allows(cell, digit))));
+}
 
 function groupBy(notes: readonly CellDigit[], keyOf: (note: CellDigit) => number): CellDigit[][] {
   const groups = new Map<number, CellDigit[]>();

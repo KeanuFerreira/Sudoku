@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { MouseEvent, PointerEvent } from "react";
 import { cellAt, CELLS, columnOf, rowOf } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
@@ -8,6 +8,7 @@ import { Board } from "../board/Board";
 import { settlePress, useLoneClick } from "../play/usePress";
 import { Drawing } from "./Drawing";
 import { learning } from "./learning";
+import { pictureOf } from "./picture";
 import type { Picture } from "./picture";
 
 const CENTER = 40;
@@ -18,7 +19,13 @@ const SLACK = 1 / 3;
 export function LessonBoard({ study, picture }: { study: Study; picture: Picture }) {
   const board = useRef<HTMLDivElement>(null);
   const { noteTouch, stopClick, isLoneClick } = useLoneClick();
-  const down = useRef<{ pointerId: number; cell: Cell } | null>(null);
+  /** The cell under each finger. Fast ones overlap. */
+  const down = useRef(new Map<number, Cell>());
+  /** The one that is lit up, so that a player can see where a finger is. */
+  const [touched, setTouched] = useState<Cell | null>(null);
+  const letGo = ({ pointerId }: PointerEvent) => {
+    if (down.current.delete(pointerId)) setTouched([...down.current.values()].at(-1) ?? null);
+  };
   const { selected } = study;
   const isOpen = inputOf(study) !== null;
 
@@ -31,22 +38,30 @@ export function LessonBoard({ study, picture }: { study: Study; picture: Picture
     <Board
       ref={board}
       className={`lesson-board${isOpen ? " is-open" : ""}${picture.hasLens ? " has-lens" : ""}${picture.isLit ? " is-lit" : ""}`}
-      looks={picture.looks}
+      looks={touched === null ? picture.looks : pictureOf({ ...study, selected: touched }).looks}
       selection={selected === null ? [] : [selected]}
       focusCell={isOpen ? selected ?? CENTER : undefined}
       onPointerDown={(event) => {
         if (event.button !== 0 || !isOpen) return;
         settlePress();
-        down.current = { pointerId: event.pointerId, cell: cellUnder(event, study) };
+        // A key that was still down may just have brought another digit to hand.
+        const cell = cellUnder(event, learning.getState().study!);
+        if (cell === null) return;
+        down.current.set(event.pointerId, cell);
+        setTouched(cell);
       }}
       // As every note is judged at once, a finger that has landed in the wrong place can still slide off.
+      onPointerMove={(event) => {
+        if (down.current.has(event.pointerId) && cellUnder(event, study) !== down.current.get(event.pointerId)) letGo(event);
+      }}
       onPointerUp={(event) => {
         noteTouch(event);
-        const from = down.current;
-        if (from?.pointerId !== event.pointerId) return;
-        down.current = null;
-        if (isOpen && cellUnder(event, study) === from.cell) learning.act({ type: "tap", cell: from.cell });
+        const cell = down.current.get(event.pointerId);
+        letGo(event);
+        if (isOpen && cell !== undefined) learning.act({ type: "tap", cell });
       }}
+      onPointerLeave={letGo}
+      onPointerCancel={letGo}
       onTouchEnd={stopClick}
       onClick={(event: MouseEvent) => {
         const cell = (event.target as Element).closest<HTMLElement>("[data-cell]")?.dataset.cell;
@@ -59,11 +74,15 @@ export function LessonBoard({ study, picture }: { study: Study; picture: Picture
   );
 }
 
-/** The cell at the pointer, or a neighbor just beside it with a note to cross out when this one has none. */
-function cellUnder({ currentTarget: board, clientX, clientY }: PointerEvent, study: Study): Cell {
+/**
+ * The cell at the pointer, or a neighbor just beside it with a note to cross out when this one has none. Null when the
+ * pointer has left the board.
+ */
+function cellUnder({ currentTarget: board, clientX, clientY }: PointerEvent, study: Study): Cell | null {
   const { left, top } = board.getBoundingClientRect();
   const x = ((clientX - left - board.clientLeft) / board.clientWidth) * 9;
   const y = ((clientY - top - board.clientTop) / board.clientHeight) * 9;
+  if (Math.min(x, y) < -SLACK || Math.max(x, y) > 9 + SLACK) return null;
   const index = (position: number) => Math.min(8, Math.max(0, Math.floor(position)));
   const cell = cellAt(index(y), index(x));
   const digits = digitsMeant(study);

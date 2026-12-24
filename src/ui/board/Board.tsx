@@ -3,6 +3,7 @@ import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { cellAt, cellName, digitsIn, DIGITS, has } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
 import type { Twist } from "../../engine/modes/rulesFor";
+import { listDigits } from "../../engine/techniques/words";
 import type { CellLook } from "../../game/session";
 import { describeMark, holdsSum } from "../modes/describeMark";
 import { Marks } from "../modes/Marks";
@@ -117,8 +118,8 @@ function describeCell(cell: Cell, look: CellLook) {
   if (look.digit) return `${place}: ${look.digit}${look.isGiven ? ", given" : ""}${look.isWrong ? ", wrong" : ""}`;
   if (look.tipDigit) return `${place}: tip, ${look.tipDigit} goes here`;
   if (look.notes) {
-    const removed = digitsIn(look.tipRemoved & look.notes);
-    return `${place}: notes ${digitsIn(look.notes).join(" ")}${removed.length ? `, ${removed.join(" and ")} crossed out` : ""}`;
+    const removed = listDigits(look.tipRemoved & look.notes);
+    return `${place}: notes ${digitsIn(look.notes).join(" ")}${removed && `, ${removed} crossed out`}`;
   }
   return `${place}: empty`;
 }

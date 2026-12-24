@@ -4,7 +4,7 @@ import { candidatesIn } from "../../techniques/subsets";
 import { capitalize, listDigits } from "../../techniques/words";
 import { waysOf } from "../ways";
 import type { Way } from "../ways";
-import { cellsIn, digitsOf, inTurn, line, oneGreenIsRight, searchFor, stage, why } from "./stage";
+import { cellsIn, digitsOf, inTurn, line, oneGreenIsRight, searchCells, stage, why } from "./stage";
 import type { Explainer, Stage } from "./stage";
 
 export const uniqueRectangle: Explainer = (step, board) => {
@@ -30,16 +30,9 @@ export const uniqueRectangle: Explainer = (step, board) => {
     stage("look", "Look for cells with the same two notes that are corners of a rectangle."),
     stage("look", clue, {
       area: CELLS.filter((cell) => board.candidates[cell] === pair),
-      search: searchFor(
-        `${clue} ${open.length > 1 ? "Tap them." : "Where is the fourth corner? Tap it."}`,
-        open.map((cell) => [cell]),
-        (cell) => ({
-          text: (board.candidates[cell] & pair) === pair
-            ? "That doesn't complete a rectangle in two boxes."
-            : `This cell doesn't have both ${x} and ${y}.`,
-          cells: [cell],
-        }),
-      ),
+      digits: pair,
+      search: searchCells(`${clue} ${open.length > 1 ? "Tap them." : "Where is the fourth corner? Tap it."}`, open, (cell) =>
+        (board.candidates[cell] & pair) === pair ? "That doesn't complete a rectangle in two boxes." : `This cell doesn't have both ${x} and ${y}.`),
     }),
   ];
   const task = "A puzzle has only one solution. Cross out what would allow two.";
@@ -66,7 +59,7 @@ export const uniqueRectangle: Explainer = (step, board) => {
       stages: [
         ...look,
         stage("pattern", `Two cells have only ${x} and ${y}. The other two corners have one more note: ${digit}.`, shown),
-        twoSolutions(`neither green ${digit} is right`, shown),
+        twoSolutions(`no corner is ${digit}`, shown),
         why(inTurn(waysOf(step, board), reason), shown),
       ],
       result: oneGreenIsRight(step, shown),
@@ -81,7 +74,7 @@ export const uniqueRectangle: Explainer = (step, board) => {
         `${capitalize(board.inHouse(houses[0]))}, the ${digit} only fits in these two corners. So one of the green ${digit}s is right.`,
         { ...shown, houses, lines: [line("one", other[0], other[1])] },
       ),
-      twoSolutions(`the other green cell is ${loose}`, shown),
+      twoSolutions(`the other corner ${board.inHouse(houses[0])} is ${loose}`, shown),
     ],
     task,
     result: stage("result", `The puzzle has only one solution, so neither green cell can be ${loose}.`, { ...shown, eliminations }),
@@ -97,7 +90,7 @@ export const bugPlusOne: Explainer = (step, board) => {
     stages: [
       stage("look", "Near the end of a puzzle, look at how many notes each empty cell has."),
       stage("look", clue, {
-        search: searchFor(`${clue} Which one? Tap it.`, [[cell]], (other) => ({ text: "This cell has two notes.", cells: [other] })),
+        search: searchCells(`${clue} Which one? Tap it.`, [cell], () => "This cell has two notes."),
       }),
       stage("pattern", "This cell has three.", { key: three }),
       stage(

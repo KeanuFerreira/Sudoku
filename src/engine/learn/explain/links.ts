@@ -4,7 +4,7 @@ import type { Cell, House } from "../../grid";
 import { notesOf, twoSpots } from "../../techniques/patterns";
 import { capitalize } from "../../techniques/words";
 import { waysOf } from "../ways";
-import { cellsIn, kindOf, line, oneGreenIsRight, placesIn, searchFor, stage, why, word } from "./stage";
+import { cellsIn, kindOf, line, ONE_DIGIT, oneGreenIsRight, placesIn, searchFor, stage, why, word } from "./stage";
 import type { Explainer, Line, Objection } from "./stage";
 
 /** Skyscraper and Two-String Kite: two lines with two places each, joined at one end. */
@@ -39,7 +39,7 @@ export const joinedLines: Explainer = (step, board) => {
   };
   return {
     stages: [
-      stage("look", `Follow one digit at a time. Look for ${isKite ? "a row and a column" : "two rows, or two columns,"} where it has only two places.`),
+      stage("look", `${ONE_DIGIT} Look for ${isKite ? "a row and a column" : "two rows, or two columns,"} where it has only two places.`),
       stage("look", clue, {
         focus: digit,
         search: searchFor(`${clue} Which ${isKite ? "ones" : `${base}s`}? Tap them.`, houses.map((house) => board.houses[house]), objection),

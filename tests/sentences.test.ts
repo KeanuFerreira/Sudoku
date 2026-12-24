@@ -40,6 +40,7 @@ function isTrue(sentence: string, { board, solution, explanation: { result }, st
   const [yellow, green] = [cellsOf(stage.key), cellsOf(stage.other)];
   const right = shown?.right ?? [];
   const digit = focus!;
+  const chain = [...stage.lines.map(({ from }) => from.cell), ...stage.lines.slice(-1).map(({ to }) => to.cell)];
   const isRight = (note: CellDigit) => solution[note.cell] === note.digit;
   const sees = (a: Cell, b: Cell) => board.sees(a, b);
   const places = (name: string, d: string | number = digit) => placesFor(board, Number(d), houseNamed(name));
@@ -132,12 +133,18 @@ function isTrue(sentence: string, { board, solution, explanation: { result }, st
       isSame(green.map((cell) => candidates[cell]), [maskOf(one), maskOf(other)]) && green.every((cell) => sees(cell, yellow[0]))],
     [/^In (.+), the (\d) has only two places, the yellow ones\.$/, (name, d) => isSame(places(name, d), yellow)],
     [/^Each of them sees one of the green cells\.$/, () => [yellow, [...yellow].reverse()].some((pair) => pair.every((cell, i) => sees(cell, green[i])))],
-    [/^These (\w+) cells make a chain: each sees the next one and shares a digit with it\.$/, (count) => {
-      const chain = [...stage.lines.map(({ from }) => from.cell), stage.lines.at(-1)!.to.cell];
-      return chain.length === numberOf(count) && isSame([...new Set(chain)], [...new Set([...yellow, ...green])])
-        && chain.slice(1).every((cell, i) => sees(cell, chain[i]) && (candidates[cell] & candidates[chain[i]]) !== 0);
+    [/^A chain of (\w+) cells: each shares one digit with the cell before and the other with the next\.$/, (count) => {
+      // Each cell is entered by one digit and left by the other. Anything else would prove nothing.
+      let enters = result.eliminations[0].digit;
+      const isWalk = chain.every((cell, i) => {
+        if (sizeOf(candidates[cell]) !== 2 || !board.allows(cell, enters) || (i > 0 && !sees(cell, chain[i - 1]))) return false;
+        [enters] = digitsIn(candidates[cell] & ~bit(enters));
+        return true;
+      });
+      return isWalk && chain.length === numberOf(count) && isSame(cellsOf([...stage.key, ...stage.other]), chain);
     }],
-    [/^Both ends have an? (\d)\.$/, (d) => [stage.lines[0].from.cell, stage.lines.at(-1)!.to.cell].every((cell) => board.allows(cell, Number(d)) && green.includes(cell))],
+    [/^Both ends have an? (\d) left\.$/, (d) => [stage.lines[0].from, stage.lines.at(-1)!.to].every((shared, i) =>
+      candidates[shared.cell] === (bit(Number(d)) | bit(shared.digit)) && isSame(green, [chain[0], chain.at(-1)!]) && shared.cell === chain.at(-i))],
     [/^The yellow cells are three corners of a rectangle in two rows, two columns and two boxes\.$/, () =>
       yellow.length === 3 && isRectangle([...yellow, ...area]) && isOne(yellow.map((cell) => candidates[cell]))],
     [/^The fourth has other notes, too\.$/, () => area.length === 1 && candidates[area[0]] !== candidates[yellow[0]]],
@@ -185,7 +192,15 @@ function isTrue(sentence: string, { board, solution, explanation: { result }, st
     [/^Take the cell at one end\.$/, () => right.length === 1 && right[0].cell === green[0]],
     [/^Then the next cell can't be, and so on down the chain: (.+)\.$/, (digits) => digits === right.map((note) => note.digit).join(", ")
       && right.slice(1).every(({ cell, digit: d }, i) => sees(cell, right[i].cell) && candidates[cell] === (bit(d) | bit(right[i].digit)))],
-    [/^Say (?:the fourth corner is \d or \d too|neither green \d is right|the other green cell is \d)\.$/, () => isRectangle(cellsOf(right))],
+    [/^Say the fourth corner is (.+) too\.$/, (digits) => isRectangle(cellsOf(right)) && isSame(area.filter((cell) => cellsOf(right).includes(cell)), area)
+      && right.filter(({ cell }) => area.includes(cell)).every((note) => digitsIn(maskOf(digits)).includes(note.digit))],
+    [/^Say no corner is (\d)\.$/, (d) => isRectangle(cellsOf(right)) && right.every((note) => note.digit !== Number(d)) && green.every((cell) => board.allows(cell, Number(d)))],
+    [/^Say the other corner in (.+) is (\d)\.$/, (name, d) => {
+      // One of the two takes the digit that has no other place there.
+      const here = right.filter(({ cell }) => HOUSES[houseNamed(name)].includes(cell));
+      const [one, ...more] = here.filter((note) => note.digit !== Number(d));
+      return isRectangle(cellsOf(right)) && isSame(cellsOf(here), green) && !more.length && isSame(places(name, one.digit), green);
+    }],
     [/^Then the (\d)s and (\d)s could trade places, and the puzzle would have two solutions\.$/, (a, b) =>
       right.every((note) => board.allows(note.cell, note.digit)) && [Number(a), Number(b)].every((d) => {
         const two = right.filter((note) => note.digit === d).map(({ cell }) => cell);

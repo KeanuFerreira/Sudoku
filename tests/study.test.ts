@@ -4,10 +4,12 @@ import { CELLS, digitsIn, DIGITS } from "../src/engine/grid";
 import type { Cell } from "../src/engine/grid";
 import { LESSONS } from "../src/engine/learn/chapters";
 import type { Lesson } from "../src/engine/learn/chapters";
-import { canGo, exerciseFor } from "../src/engine/learn/exercise";
+import { exerciseFor } from "../src/engine/learn/exercise";
 import { isRuledOutBy } from "../src/engine/learn/ways";
+import type { Way } from "../src/engine/learn/ways";
 import { inputOf, isDone, isLastStage, isOwnFind, newStudy, reduceStudy, searchOf, stageOf } from "../src/game/study";
 import type { Study, StudyAction } from "../src/game/study";
+import { canAllBeRight } from "./helpers";
 
 const led = (lesson: Lesson, index = 0) => newStudy(exerciseFor(lesson, index), { mode: "led" });
 const alone = (lesson: Lesson, index = 1) => newStudy(exerciseFor(lesson, index));
@@ -26,7 +28,11 @@ const cross = (notes: readonly CellDigit[]) =>
 const notesOn = ({ exercise: { board } }: Study): CellDigit[] =>
   CELLS.flatMap((cell) => digitsIn(board.candidates[cell]).map((digit) => ({ cell, digit })));
 /** Notes that the pattern leaves alone. */
-const safeNotes = (study: Study) => notesOn(study).filter((note) => !canGo(study.exercise, note));
+const safeNotes = (study: Study) => {
+  const { board, ways } = study.exercise;
+  return notesOn(study).filter((note) => ways.some((way) => !isRuledOutBy(way, note, board)));
+};
+const isRight = (way: Way, note: CellDigit) => way.some(({ cell, digit }) => cell === note.cell && digit === note.digit);
 /** An exercise with more to cross out than it takes to show that you know. */
 const large = () => alone("jellyfish");
 
@@ -135,6 +141,8 @@ describe("searching for the pattern", () => {
     expect(study.selected).toBe(0);
     for (let i = 0; i < 9; i++) study = run(study, { type: "move", direction: "down" }, { type: "move", direction: "right" });
     expect(study.selected).toBe(80);
+    // The keyboard focus stays where it is when a tip lets go of the selected cell.
+    expect(run(start, { type: "move", direction: "right", from: 10 }).selected).toBe(11);
     // A digit key has no part in this.
     expect(reduceStudy(study, { type: "press", digit: 5 })).toBe(study);
   });
@@ -161,7 +169,7 @@ describe("crossing out", () => {
 
   it("leaves cells alone that don't have the note", () => {
     const study = run(start, { type: "press", digit: first.digit }, { type: "tap", cell: without });
-    expect(study).toMatchObject({ crossed: [], verdict: null, wrongAnswers: 0 });
+    expect(study).toMatchObject({ crossed: [], verdict: null, refused: [] });
   });
 
   it("takes a digit on the board for its key", () => {
@@ -206,14 +214,17 @@ describe("answers", () => {
   it.each(LESSONS)("%s refuses a wrong one, and proves that it can stay", (lesson) => {
     const start = alone(lesson);
     const { board, ways } = start.exercise;
-    for (const note of safeNotes(start).slice(0, 12)) {
+    for (const note of safeNotes(start)) {
       const study = run(start, ...cross([note]));
-      expect(study).toMatchObject({ verdict: { kind: "wrong", note }, wrongAnswers: 1, crossed: [] });
+      expect(study).toMatchObject({ verdict: { kind: "wrong", note }, refused: [note], crossed: [] });
       const asked = run(study, { type: "ask-why" });
       expect(inputOf(asked)).toBeNull();
       expect(ways).toContain(asked.counter);
-      const right = asked.counter!.some(({ cell, digit }) => cell === note.cell && digit === note.digit);
-      expect(right || !isRuledOutBy(asked.counter!, note, board)).toBe(true);
+      expect(isRuledOutBy(asked.counter!, note, board)).toBe(false);
+      // The best proof there is: a way in which the note is right, or else one in which nothing speaks against it.
+      const good = ways.filter((way) => canAllBeRight([...way, note], board));
+      if (good.length) expect(good).toContain(asked.counter);
+      if (good.some((way) => isRight(way, note))) expect(isRight(asked.counter!, note)).toBe(true);
       expect(run(asked, { type: "resume" })).toMatchObject({ counter: null, verdict: null, held: note.digit });
     }
   });
@@ -229,18 +240,34 @@ describe("answers", () => {
       for (const cell of cells) for (const index of turn.cases.keys()) {
         const study = run(start, { type: "choose-case", index }, { type: "tap", cell });
         if (study.verdict?.kind !== "wrong") throw new Error(`${lesson} takes a wrong answer`);
+        const { note } = study.verdict;
         const { right } = turn.cases[study.case];
-        expect(isRuledOutBy(right, study.verdict.note, board)).toBe(false);
+        expect(isRuledOutBy(right, note, board)).toBe(false);
+        const good = turn.cases.filter((shown) => canAllBeRight([...shown.right, note], board));
+        if (good.length) expect(good).toContain(turn.cases[study.case]);
+        // The case on the board stays there when it will do.
+        if (good.includes(turn.cases[index])) expect(study.case).toBe(index);
+        // The reply is about that case, so it goes away with it.
+        expect(run(study, { type: "choose-case", index: 1 - Math.min(1, study.case) }).verdict).toBeNull();
       }
     }
+  });
+
+  it("doesn't count a find after asking why a note stays, as that shows the pattern", () => {
+    const start = alone("skyscraper");
+    const asked = run(start, ...cross([safeNotes(start)[0]]), { type: "ask-why" }, { type: "resume" });
+    expect(asked.hadTip).toBe(true);
+    expect(isOwnFind(run(asked, ...cross(start.exercise.answer)))).toBe(false);
   });
 
   it("counts a find with one slip, but not with two, and not with a tip", () => {
     const start = alone("skyscraper");
     const solve = (study: Study) => run(study, ...cross(study.exercise.answer));
-    const [wrong] = safeNotes(start);
+    const [wrong, another] = safeNotes(start);
     expect(isOwnFind(solve(run(start, ...cross([wrong]))))).toBe(true);
-    expect(isOwnFind(solve(run(start, ...cross([wrong, wrong]))))).toBe(false);
+    expect(isOwnFind(solve(run(start, ...cross([wrong, another]))))).toBe(false);
+    // Many tap twice because they think that the first tap was missed.
+    expect(isOwnFind(solve(run(start, ...cross([wrong, wrong]))))).toBe(true);
     expect(isOwnFind(solve(run(start, { type: "next" })))).toBe(false);
     expect(isOwnFind(solve(untilTurn(led("skyscraper"))))).toBe(false);
   });
@@ -290,6 +317,16 @@ describe("tips", () => {
     const study = run(alone("x-wing"), { type: "next" }, { type: "next" });
     expect(study.held).toBe(study.exercise.answer[0].digit);
     expect(untilTurn(study).held).toBeNull();
+  });
+
+  it("put down any other digit, as it would fade the notes that they are about", () => {
+    for (const lesson of LESSONS) {
+      const start = alone(lesson);
+      for (const digit of DIGITS) {
+        const study = run(start, { type: "press", digit }, { type: "next" });
+        expect(study.held).toBe(run(start, { type: "next" }).held);
+      }
+    }
   });
 
   it("keep what is crossed out already", () => {

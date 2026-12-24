@@ -1,12 +1,22 @@
 import type { Technique } from "../difficulty";
 
-/** The advanced techniques, grouped by the idea they share, in the order to learn them. Those that rarely come up are last. */
+/**
+ * The advanced techniques in the order to learn them: by the level that needs them, and there by how much further each one
+ * gets the player. The notes are counted on puzzles of the app. A test tells when they are no longer true.
+ */
 export const CHAPTERS = [
-  { name: "Follow one digit", lessons: ["x-wing", "skyscraper", "two-string-kite", "simple-coloring"] },
-  { name: "Cells with two notes", lessons: ["xy-wing", "xyz-wing", "w-wing", "xy-chain"] },
-  { name: "Only one solution", lessons: ["unique-rectangle", "bug-plus-one"] },
-  { name: "Rarely needed", lessons: ["swordfish", "jellyfish", "naked-quad", "hidden-quad"] },
-] as const satisfies readonly { name: string; lessons: readonly Technique[] }[];
+  {
+    name: "For Expert games",
+    note: "With the basics, the first four are enough for about 8 of 10.",
+    lessons: ["x-wing", "skyscraper", "two-string-kite", "xy-wing", "xyz-wing", "unique-rectangle"],
+  },
+  {
+    name: "For Master games",
+    note: "With those above, the first one is enough for about 9 of 10.",
+    lessons: ["xy-chain", "w-wing", "simple-coloring", "bug-plus-one"],
+  },
+  { name: "Rarely needed", note: null, lessons: ["swordfish", "naked-quad", "hidden-quad", "jellyfish"] },
+] as const satisfies readonly { name: string; note: string | null; lessons: readonly Technique[] }[];
 
 /** What to look for first in a game. Many players know these already, so nothing asks for them. */
 const EASIER = ["pointing", "claiming", "naked-pair", "hidden-pair", "naked-triple", "hidden-triple"] as const satisfies readonly Technique[];

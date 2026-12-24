@@ -1,6 +1,6 @@
 import { ADVANCED, BASICS, isLesson, LESSONS } from "../engine/learn/chapters";
 import type { Lesson } from "../engine/learn/chapters";
-import { exerciseFor, isLedAt } from "../engine/learn/exercise";
+import { exerciseFor, isLedAt, rulesOf } from "../engine/learn/exercise";
 import { randomFrom } from "../engine/learn/redraw";
 import { isRecord } from "./game";
 import { isDone, isOver, isOwnFind, newStudy, reduceStudy } from "./study";
@@ -13,7 +13,7 @@ export interface Progress {
   /** How many of them the player has solved alone, up to the goal. */
   found: number;
 }
-/** So many finds without help make a technique learned. */
+/** So many finds without help make a technique learned. The last one counts only in the mix, where nothing gives the name away. */
 export const GOAL = 3;
 
 /** One technique, or a mix of all that are learned. */
@@ -30,27 +30,46 @@ export interface LearningState extends Learned {
   /** The exercise on screen, and the course it belongs to. */
   study: Study | null;
   course: Course | null;
-  /** Whether the exercise on screen was the last one it took to learn its technique. */
+  /** Whether the exercise on screen was the last one that its lesson, or the mix, had to ask for the technique. */
   isNews: boolean;
+  /** Whether a walkthrough has just begun, so that a player who knows the technique may leave it out. */
+  canSkip: boolean;
 }
 
 const NEW: Progress = { seen: 0, found: 0 };
 export const progressIn = ({ progress }: Learned, technique: Lesson) => progress[technique] ?? NEW;
 export const isLearned = (learned: Learned, technique: Lesson) => progressIn(learned, technique).found >= GOAL;
 
-/** The last technique until it is learned, then the next one that isn't. The basics are only next for a player who is at them. */
+/** BUG+1 stays out of the mix. Its boards always have an XY-Chain too, which the player may not know yet. */
+const canBeMixed = (technique: Lesson) => technique !== "bug-plus-one";
+/** How many finds count in the lesson itself. */
+export const goalIn = (technique: Lesson) => (canBeMixed(technique) ? GOAL - 1 : GOAL);
+/** Whether the lesson has done its part: each rule is explained and practiced, and the player has found the technique alone. */
+export function isReady(learned: Learned, technique: Lesson) {
+  const { seen, found } = progressIn(learned, technique);
+  return found >= goalIn(technique) && seen >= 2 * rulesOf(technique);
+}
+
+export const mixIn = (learned: Learned) => LESSONS.filter((lesson) => isReady(learned, lesson) && canBeMixed(lesson));
+/** A mix only asks something as long as there is more than one thing it could be. */
+export const hasMix = (learned: Learned) => mixIn(learned).length > 1;
+
+/** The last lesson until it is ready, then the next one that isn't. The basics are only next for a player who is at them. */
 export function nextLesson(learned: Learned): Lesson | null {
   const { last } = learned;
   const order = last && BASICS.includes(last) ? LESSONS : ADVANCED;
   const start = last ? order.indexOf(last) : 0;
-  return [...order.slice(start), ...order.slice(0, start)].find((lesson) => !isLearned(learned, lesson)) ?? null;
+  return [...order.slice(start), ...order.slice(0, start)].find((lesson) => !isReady(learned, lesson)) ?? null;
 }
 
-/** BUG+1 stays out of the mix. Its boards always have an XY-Chain too, which the player may not know yet. */
-const mixIn = (learned: Learned) => LESSONS.filter((lesson) => isLearned(learned, lesson) && lesson !== "bug-plus-one");
-/** A mix only asks something as long as there is more than one thing it could be. */
-export const hasMix = (learned: Learned) => mixIn(learned).length > 1;
-export const isInMix = (learned: Learned, technique: Lesson) => hasMix(learned) && mixIn(learned).includes(technique);
+/** Where to go on. A lesson that has begun comes first, then the mix as long as a technique waits there, then a new lesson. */
+export function nextCourse(learned: Learned): Course | null {
+  const { last } = learned;
+  if (last && !isReady(learned, last)) return last;
+  const mix = hasMix(learned) ? "mix" as const : null;
+  const isWaiting = mixIn(learned).some((technique) => !isLearned(learned, technique));
+  return (isWaiting ? mix : null) ?? nextLesson(learned) ?? mix;
+}
 
 export const LEARNING_KEY = "sudoku-learn";
 
@@ -64,7 +83,7 @@ export class Learning {
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly storage: Pick<Storage, "getItem" | "setItem"> | null) {
-    this.state = { ...this.load(), study: null, course: null, isNews: false };
+    this.state = { ...this.load(), study: null, course: null, isNews: false, canSkip: false };
   }
 
   readonly getState = () => this.state;
@@ -90,8 +109,16 @@ export class Learning {
     const index = seen + Number(course === "mix" && isLedAt(technique, seen));
     this.position = { technique, index };
     const exercise = exerciseFor(technique, index);
-    const mode = isLedAt(technique, index) ? "led" : "alone";
-    this.set({ course, study: newStudy(exercise, { mode, isNamed: course !== "mix" }), isNews: false });
+    const canSkip = isLedAt(technique, index);
+    this.set({ course, study: newStudy(exercise, { mode: canSkip ? "led" : "alone", isNamed: course !== "mix" }), isNews: false, canSkip });
+  };
+
+  /** Leaves a walkthrough out. */
+  readonly skip = () => {
+    const { study, canSkip } = this.state;
+    if (!study || !canSkip) return;
+    this.record(study);
+    this.openNext();
   };
 
   readonly act = (action: StudyAction) => {
@@ -99,28 +126,35 @@ export class Learning {
     if (!study) return;
     const next = reduceStudy(study, action);
     if (next === study) return;
-    this.set({ study: next });
+    this.set({ study: next, canSkip: false });
     if (isDone(next) && !isDone(study)) this.record(next);
   };
 
-  /** One of the learned techniques, in no order that the player could see through, but the same one after a reload. */
+  /**
+   * One of the techniques in the mix, in no order that the player could see through, but the same one after a reload.
+   * A third of the boards go to those that still wait for their last find, so that none waits for long.
+   */
   private pick() {
-    const learned = mixIn(this.state);
-    const done = learned.reduce((sum, technique) => sum + progressIn(this.state, technique).seen, 0);
-    return learned[Math.floor(randomFrom(done)() * learned.length)];
+    const all = mixIn(this.state);
+    const waiting = all.filter((technique) => !isLearned(this.state, technique));
+    const random = randomFrom(all.reduce((sum, technique) => sum + progressIn(this.state, technique).seen, 0));
+    const some = waiting.length && random() < 1 / 3 ? waiting : all;
+    return some[Math.floor(random() * some.length)];
   }
 
   private record(study: Study) {
     this.refresh();
     const { technique, index } = this.position!;
-    const { seen, found } = progressIn(this.state, technique);
+    const before = this.state;
+    const isMix = before.course === "mix";
+    const { seen, found } = progressIn(before, technique);
+    const most = Math.max(found, isMix ? GOAL : goalIn(technique));
     // Another tab may be further on.
-    const next: Progress = { seen: Math.max(seen, index + 1), found: Math.min(GOAL, found + Number(isOwnFind(study))) };
-    this.set({
-      progress: { ...this.state.progress, [technique]: next },
-      last: this.state.course === "mix" ? this.state.last : technique,
-      isNews: next.found === GOAL && found < GOAL,
-    });
+    const next: Progress = { seen: Math.max(seen, index + 1), found: Math.min(most, found + Number(isOwnFind(study))) };
+    const progress = { ...before.progress, [technique]: next };
+    const last = isMix ? before.last : technique;
+    const hasMadeIt = isMix ? isLearned : isReady;
+    this.set({ progress, last, isNews: !hasMadeIt(before, technique) && hasMadeIt({ progress, last }, technique) });
     this.save();
   }
 

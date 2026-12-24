@@ -1,8 +1,9 @@
 import type { Board, CellDigit, Step } from "../../board";
 import { CELLS, digitsIn, maskOf, sizeOf } from "../../grid";
 import type { Cell, Digit, House, Mask } from "../../grid";
-import { allOf, capitalize, listOf, numberWord } from "../../techniques/words";
+import { allOf, capitalize, listOf } from "../../techniques/words";
 import type { Size } from "../../techniques/words";
+import { includes } from "../ways";
 import type { Way } from "../ways";
 
 /** Two notes with something to say about each other. */
@@ -47,6 +48,8 @@ export interface Stage extends Pick<Step, "key" | "other" | "houses" | "area" | 
   text: string;
   /** The digit to follow. All of its notes light up. */
   focus: Digit | null;
+  /** More digits whose notes matter, wherever they are. */
+  digits: Mask;
   lines: Line[];
   cases: Case[];
   search: Search | null;
@@ -60,7 +63,7 @@ export type Explainer = (step: Step, board: Board) => {
 };
 
 export const stage = (beat: Stage["beat"], text: string, shown: Partial<Stage> = {}): Stage => ({
-  beat, text, focus: null, lines: [], cases: [], search: null, key: [], other: [], houses: [], area: [], eliminations: [], ...shown,
+  beat, text, focus: null, digits: 0, lines: [], cases: [], search: null, key: [], other: [], houses: [], area: [], eliminations: [], ...shown,
 });
 
 /** Why the pattern works, shown by trying cases. */
@@ -80,6 +83,10 @@ export const searchFor = (
   objection: (cell) => (targets.some((cells) => cells.includes(cell)) ? null : objection(cell)),
 });
 
+/** The same for single cells. What there is to say about any other cell is about that cell alone. */
+export const searchCells = (question: string, cells: readonly Cell[], objection: (cell: Cell) => string) =>
+  searchFor(question, cells.map((cell) => [cell]), (cell) => ({ text: objection(cell), cells: [cell] }));
+
 /** The end of every pattern in which one of two green notes has to be right. Often both are. */
 export const oneGreenIsRight = (step: Step, shown: Partial<Stage>) => {
   const { digit } = step.other[0];
@@ -90,7 +97,7 @@ export const oneGreenIsRight = (step: Step, shown: Partial<Stage>) => {
 
 /** The ways side by side, starting with two that have as little as possible in common. */
 export function inTurn([first, ...rest]: readonly Way[], text: string): Case[] {
-  const shared = (way: Way) => way.filter(({ cell, digit }) => first.some((note) => note.cell === cell && note.digit === digit)).length;
+  const shared = (way: Way) => way.filter((note) => includes(first, note)).length;
   const ways = [first, ...rest.sort((a, b) => shared(a) - shared(b))];
   const names = ways.length === 2 ? ["One way", "The other way"] : ways.map((_, i) => `Way ${i + 1}`);
   return ways.map((right, i) => ({ name: names[i], text, right, isChain: false }));
@@ -100,10 +107,13 @@ export const cellsIn = (notes: readonly CellDigit[]) => [...new Set(notes.map(({
 export const digitsOf = (notes: readonly CellDigit[]) => maskOf(notes.map(({ digit }) => digit));
 export const cellsWithNotes = (board: Board, ...sizes: number[]) => CELLS.filter((cell) => sizes.includes(sizeOf(board.candidates[cell])));
 
+/** How to go through a board for a technique that is about one digit. */
+export const ONE_DIGIT = "Follow one digit at a time, starting with one that is missing often.";
+
 // Words. Counts are always written out, so that no one takes them for a digit of the puzzle.
 
-const NUMBERS: Readonly<Record<number, string>> = { 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten" };
-export const word = (count: number) => numberWord(count as Size) ?? NUMBERS[count] ?? String(count);
+const NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen"];
+export const word = (count: number) => NUMBERS[count] ?? String(count);
 export const all = (count: number) => allOf(count as Size);
 /** "The 2 and the 7", "The 1, the 5 and the 8" */
 export const theDigits = (digits: Mask) => capitalize(listOf(digitsIn(digits).map((digit) => `the ${digit}`)));

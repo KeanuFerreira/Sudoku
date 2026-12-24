@@ -1,6 +1,6 @@
-import type { Board } from "../src/engine/board";
+import type { Board, CellDigit } from "../src/engine/board";
 import type { Puzzle } from "../src/engine/generate";
-import { boxOf, CELLS, columnOf, formatGrid, houseName, HOUSES, parseGrid, rowOf } from "../src/engine/grid";
+import { boxOf, CELLS, columnOf, DIGITS, formatGrid, houseName, HOUSES, parseGrid, rowOf } from "../src/engine/grid";
 import type { Cell, Digit, House, Mask } from "../src/engine/grid";
 import type { Clue } from "../src/engine/modes/clues";
 import { makeRules } from "../src/engine/rules";
@@ -42,6 +42,17 @@ export const randomFrom = (seed: number) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
 };
+
+/** Whether all of these can be right at once, as far as one look tells: every other cell keeps a note, every digit a place. */
+export function canAllBeRight(notes: readonly CellDigit[], board: Board) {
+  const next = board.clone();
+  for (const { cell, digit } of notes) {
+    if (next.values[cell] ? next.values[cell] !== digit : !next.allows(cell, digit)) return false;
+    if (!next.values[cell]) next.place(cell, digit);
+  }
+  return CELLS.every((cell) => next.values[cell] || next.candidates[cell])
+    && HOUSES.every((cells) => DIGITS.every((digit) => cells.some((cell) => next.values[cell] === digit || next.allows(cell, digit))));
+}
 
 // For tests that read sentences back
 

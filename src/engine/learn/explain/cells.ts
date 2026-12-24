@@ -5,7 +5,7 @@ import { twoSpots } from "../../techniques/patterns";
 import { candidatesIn } from "../../techniques/subsets";
 import { aDigit, capitalize, listDigits } from "../../techniques/words";
 import { waysOf } from "../ways";
-import { cellsIn, cellsWithNotes, digitsOf, line, oneGreenIsRight, searchFor, sightLines, stage, why, word } from "./stage";
+import { cellsIn, cellsWithNotes, digitsOf, line, oneGreenIsRight, searchCells, sightLines, stage, why, word } from "./stage";
 import type { Case, Explainer, Objection } from "./stage";
 
 /** XY-Wing and XYZ-Wing. */
@@ -48,11 +48,7 @@ export const wing: Explainer = (step, board) => {
         : stage("look", "Look only at the cells with two notes. Start with one that sees many of the others.", { area: cellsWithNotes(board, 2) }),
       stage("look", clue, {
         area: cellsWithNotes(board, 2, isThree ? 3 : 2).filter((cell) => !(board.candidates[cell] & ~digits)),
-        search: searchFor(
-          `${clue} Which three? Tap them.`,
-          cellsIn([...key, ...other]).map((cell) => [cell]),
-          (cell) => ({ text: objection(cell), cells: [cell] }),
-        ),
+        search: searchCells(`${clue} Which three? Tap them.`, cellsIn([...key, ...other]), objection),
       }),
       stage(
         "pattern",
@@ -99,15 +95,12 @@ export const wWing: Explainer = (step, board) => {
     stages: [
       stage("look", "Look for two cells with the same two notes that don't see each other.", { area: cellsWithNotes(board, 2) }),
       stage("look", start, {
-        search: searchFor(`${start} Where are they? Tap them.`, twins.map((cell) => [cell]), (cell) => ({
-          text: "This cell has other notes.",
-          cells: [cell],
-        })),
+        search: searchCells(`${start} Where are they? Tap them.`, twins, () => "This cell has other notes."),
       }),
       stage("look", between, {
         focus: linked,
         other: candidatesIn(board, twins, pair),
-        search: searchFor(`${between} Tap the two.`, cellsIn(key).map((cell) => [cell]), (cell) => ({ text: objection(cell), cells: [cell] })),
+        search: searchCells(`${between} Tap the two.`, cellsIn(key), objection),
       }),
       stage(
         "pattern",
@@ -137,39 +130,42 @@ export const xyChain: Explainer = (step, board) => {
   const [stays, moves] = waysOf(step, board);
   const [{ digit: first }] = key;
   const beginning = `The chain starts in the framed cell. Say it isn't ${digit}. Then it is ${first}.`;
-  const next = (forced: number) => `Which cell with two notes can't be ${forced} then? Tap it.`;
+  /** The row, column or box in which each cell sees the next. Without its name, a question could have two answers. */
+  const homes = key.map(({ cell }, i) => board.houses.findIndex((cells) => cells.includes(cell) && cells.includes(chain[i + 1])));
+  const question = (found: number) =>
+    `Which cell with two notes ${board.inHouse(homes[found])} can't be ${key[found].digit} then? Tap it.`;
   const objection = (cell: Cell, found: number): Objection | null => {
-    const [last, { digit: forced }] = [chain[found], key[found]];
-    if (cell === chain[found + 1]) return null;
+    if (chain.slice(1, found + 2).includes(cell)) return null;
+    const count = sizeOf(board.candidates[cell]);
     const text = cell === chain[0]
       ? "This is where the chain starts."
-      : sizeOf(board.candidates[cell]) !== 2
-        ? `This cell has ${word(sizeOf(board.candidates[cell]))} notes. The chain only uses cells with two.`
-        : !board.sees(last, cell)
-          ? "The last cell of the chain doesn't see this one."
-          : !board.allows(cell, forced)
-            ? `There is no ${forced} in this cell.`
-            : `That one can't be ${forced} either, but this chain goes on in another cell.`;
+      : !board.houses[homes[found]].includes(cell)
+        ? `This cell isn't ${board.inHouse(homes[found])}.`
+        : count !== 2
+          ? `This cell has ${word(count)} notes. The chain only uses cells with two.`
+          : `There is no ${key[found].digit} in this cell.`;
     return { text, cells: [cell] };
   };
   return {
     stages: [
-      stage("look", "Look only at the cells with two notes. Walk from one to the next that it sees and shares a digit with.", {
-        area: cellsWithNotes(board, 2),
-      }),
+      stage(
+        "look",
+        "Look only at the cells with two notes. Walk from one to the next in sight by a digit they share, then go on by its other digit.",
+        { area: cellsWithNotes(board, 2) },
+      ),
       stage("look", beginning, {
         area: cellsWithNotes(board, 2),
         key: [key[0]],
         other: [start],
         search: {
-          ask: (found) => (found ? `So this one is ${key[found]?.digit}. ${next(key[found]?.digit)}` : `${beginning} ${next(first)}`),
+          ask: (found) => `${found ? `So this one is ${key[found].digit}.` : beginning} ${question(found)}`,
           targets: chain.slice(1).map((cell) => [cell]),
           objection: (cell, found) => objection(cell, found.length),
         },
       }),
       stage(
         "pattern",
-        `These ${word(chain.length)} cells make a chain: each sees the next one and shares a digit with it. Both ends have ${aDigit(digit)}.`,
+        `A chain of ${word(chain.length)} cells: each shares one digit with the cell before and the other with the next. Both ends have ${aDigit(digit)} left.`,
         { key: inner, other, lines },
       ),
       why([
