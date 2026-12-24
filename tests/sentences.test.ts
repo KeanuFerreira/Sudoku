@@ -59,7 +59,7 @@ function isTrue(sentence: string, { board, solution, explanation: { result }, st
 
   const RULES: [RegExp, (...parts: string[]) => boolean][] = [
     // What to do, or what holds for every sudoku
-    [/^(Go|Follow|Walk|Near the end|Look (for|only at)|Start with one that|Tap|Which|A puzzle has only one solution|Cross out what would)\b/, () => true],
+    [/^(Go|Follow|Walk|Near the end|Look (for(?! two cells with only \d)|only at)|Start with one that|Tap|Which|A puzzle has only one solution|Cross out what would)\b/, () => true],
     [/^(Where a row, column or box has only two places for it, those two are partners|Its partners are green, their partners are yellow)\b/, () => true],
     [/^(If one (yellow|green) \d is right, |A board like that never has just one solution)/, () => true],
     [/^Look in (.+)\.$/, (name) => isSame(houses, [houseNamed(name)])],
@@ -96,7 +96,7 @@ function isTrue(sentence: string, { board, solution, explanation: { result }, st
     [/^Three of them are all different, and one sees both others\.$/, () =>
       choose(area, 3).some((cells) => new Set(cells.map((cell) => candidates[cell])).size === 3
         && cells.some((pivot) => cells.every((cell) => cell === pivot || sees(cell, pivot))))],
-    [/^There are two cells with only (\d) and (\d) that don't see each other\.$/, (a, b) =>
+    [/^Look for two cells with only (\d) and (\d) that don't see each other\.$/, (a, b) =>
       choose(CELLS.filter((cell) => candidates[cell] === maskOf(a + b)), 2).some(([one, other]) => !sees(one, other))],
     [/^(Two|Three) cells with only (\d) and (\d) are corners of a rectangle (?:that lies )?in two boxes\.$/, (count, a, b) =>
       cornersWith(maskOf(a + b), numberOf(count))],
@@ -148,8 +148,8 @@ function isTrue(sentence: string, { board, solution, explanation: { result }, st
     [/^The yellow cells are three corners of a rectangle in two rows, two columns and two boxes\.$/, () =>
       yellow.length === 3 && isRectangle([...yellow, ...area]) && isOne(yellow.map((cell) => candidates[cell]))],
     [/^The fourth has other notes, too\.$/, () => area.length === 1 && candidates[area[0]] !== candidates[yellow[0]]],
-    [/^Two cells have only (.+)\.$/, (digits) => yellow.filter((cell) => candidates[cell] === maskOf(digits)).length === 2],
-    [/^The other two corners have one more note: (\d)\.$/, (d) => {
+    [/^Two corners have only (.+)\.$/, (digits) => yellow.filter((cell) => candidates[cell] === maskOf(digits)).length === 2],
+    [/^The other two have one more note: (\d)\.$/, (d) => {
       const pair = maskOf(stage.text.split(".")[0]);
       return isRectangle(yellow) && green.length === 2 && green.every((cell) => candidates[cell] === (pair | bit(Number(d))));
     }],

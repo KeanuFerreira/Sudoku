@@ -175,12 +175,13 @@ function openStage(study: Study, stage: number): Study {
 function look(study: Study, cell: Cell): Study {
   const { found, exercise: { board } } = study;
   const { targets, objection: objectionTo } = searchOf(study)!;
+  if (targets[0].length === 1 && board.values[cell] !== 0) return study;
   const index = targets.findIndex((cells, i) => !found.includes(i) && cells.includes(cell));
-  const isDigit = targets[0].length === 1 && board.values[cell] !== 0;
-  if (isDigit || (index < 0 && found.some((i) => targets[i].includes(cell)))) return study;
-  const objection = objectionTo(cell, found);
+  // Many tap twice. What was right the first time still is.
+  const isKnown = index < 0 && found.some((i) => targets[i].includes(cell));
+  const objection = isKnown ? null : objectionTo(cell, found);
   if (objection) return { ...study, verdict: { kind: "not-it", objection } };
-  const next: Study = { ...study, found: [...found, index] };
+  const next: Study = isKnown ? study : { ...study, found: [...found, index] };
   const left = targets.length - next.found.length;
   if (left && next.found.length < ENOUGH_FOUND) return { ...next, verdict: { kind: "found", left } };
   return { ...openStage(next, study.stage + 1), verdict: { kind: "found", left: 0 } };

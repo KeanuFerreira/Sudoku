@@ -173,6 +173,13 @@ test("a player who knows a technique can skip its walkthrough", async ({ page })
   await expect(words(page)).toContainText("One Skyscraper here rules something out.");
 });
 
+test("a further rule starts with the same words, says that it is another one, and can be skipped, too", async ({ page }) => {
+  await openAs(page, "#/learn/unique-rectangle", { progress: { "unique-rectangle": { seen: 2, found: 1 } } });
+  await expect(words(page)).toContainText("It starts the same way, but this is another rule.");
+  await pressAfterRest(page, "I know this rule");
+  await expect(words(page)).toContainText("One Unique Rectangle here rules something out.");
+});
+
 test("a double tap goes one step, not two", async ({ page }) => {
   await openAs(page, "#/learn/x-wing");
   await expect(button(page, "Next")).toBeVisible();

@@ -58,7 +58,7 @@ export const uniqueRectangle: Explainer = (step, board) => {
     return {
       stages: [
         ...look,
-        stage("pattern", `Two cells have only ${x} and ${y}. The other two corners have one more note: ${digit}.`, shown),
+        stage("pattern", `Two corners have only ${x} and ${y}. The other two have one more note: ${digit}.`, shown),
         twoSolutions(`no corner is ${digit}`, shown),
         why(inTurn(waysOf(step, board), reason), shown),
       ],
@@ -72,7 +72,7 @@ export const uniqueRectangle: Explainer = (step, board) => {
       stage(
         "pattern",
         `${capitalize(board.inHouse(houses[0]))}, the ${digit} only fits in these two corners. So one of the green ${digit}s is right.`,
-        { ...shown, houses, lines: [line("one", other[0], other[1])] },
+        { focus: digit, houses, ...shown, lines: [line("one", other[0], other[1])] },
       ),
       twoSolutions(`the other corner ${board.inHouse(houses[0])} is ${loose}`, shown),
     ],

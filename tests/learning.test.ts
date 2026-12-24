@@ -119,6 +119,15 @@ describe("a lesson", () => {
     expect(studyOf(learning)).toBe(study);
   });
 
+  it("can leave out the walkthrough of each further rule, too", () => {
+    const { learning } = setUp({ "unique-rectangle": { seen: 2, found: 1 } });
+    learning.open("unique-rectangle");
+    expect(learning.getState()).toMatchObject({ canSkip: true, study: { mode: "led" } });
+    learning.skip();
+    expect(studyOf(learning).mode).toBe("alone");
+    expect(progressOf(learning, "unique-rectangle")).toEqual({ seen: 3, found: 1 });
+  });
+
   it("can only leave it out at the very start, as the button for that has the place of Back", () => {
     const { learning } = setUp();
     learning.open("x-wing");

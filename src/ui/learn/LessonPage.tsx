@@ -165,7 +165,9 @@ function actionsFor({ study, state, course }: LessonProps): Action[] {
     ];
   }
   const isLast = isLastStage(study);
-  const back = state.canSkip ? { label: "I know this one", run: learning.skip } : act("Back", "back", { isOff: stage === 1 });
+  const back = state.canSkip
+    ? { label: progressIn(state, study.exercise.technique).seen ? "I know this rule" : "I know this one", run: learning.skip }
+    : act("Back", "back", { isOff: stage === 1 });
   if (mode === "review") return [back, isLast ? { ...another, label: "Next one" } : act("Next", "next", { isMain: true })];
   if (inputOf(study) === "search") return [back, act("Show me", "next")];
   if (mode === "led") return [back, isLast ? act("Show me", "show") : act("Next", "next", { isMain: true })];

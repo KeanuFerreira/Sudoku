@@ -3,7 +3,8 @@ import type { CellDigit } from "../src/engine/board";
 import { bit, cellName, CELLS, digitsIn, has } from "../src/engine/grid";
 import { LESSONS } from "../src/engine/learn/chapters";
 import type { Lesson } from "../src/engine/learn/chapters";
-import { exerciseFor } from "../src/engine/learn/exercise";
+import { exerciseFor, rulesOf } from "../src/engine/learn/exercise";
+import { digitsOf } from "../src/engine/learn/explain/stage";
 import { isRuledOutBy } from "../src/engine/learn/ways";
 import type { Way } from "../src/engine/learn/ways";
 import type { Learned, LearningState } from "../src/game/learning";
@@ -24,12 +25,17 @@ const after = (...lessons: Lesson[]): Learned =>
   ({ progress: Object.fromEntries(lessons.map((lesson) => [lesson, { seen: 9, found: 2 }])), last: null });
 
 describe("the reply to a note that stays", () => {
+  const repliesIn = (study: Study) => [...new Set(staysIn(study).map((note) => sayingOf(cross(study, note)).text.replace(/\d/, "#")))];
+
   it.each(LESSONS)("doesn't tell where the pattern is before it is shown, for %s", (lesson) => {
-    for (const [isNamed, reply] of [[true, "The pattern doesn't rule out this #."], [false, "The pattern you are looking for doesn't rule out this #."]] as const) {
-      const study = newStudy(exerciseFor(lesson, 1), { isNamed });
-      const replies = new Set(staysIn(study).map((note) => sayingOf(cross(study, note)).text.replace(/\d/, "#")));
-      expect([...replies]).toEqual([reply]);
+    expect(repliesIn(newStudy(exerciseFor(lesson, 1), { isNamed: false }))).toEqual(["The pattern you are looking for doesn't rule out this #."]);
+    // Nor do the first tips, which only say where to look.
+    let study = newStudy(exerciseFor(lesson, 1));
+    for (; !isPatternShown(study); study = run(study, { type: "next" })) {
+      expect(repliesIn(study)).toEqual(["The pattern doesn't rule out this #."]);
+      expect(stageOf(study)?.beat ?? "look").toBe("look");
     }
+    expect(stageOf(study)!.beat).toBe("pattern");
   });
 
   it("says more once the pattern is on the board", () => {
@@ -37,6 +43,13 @@ describe("the reply to a note that stays", () => {
     while (!isPatternShown(study) || inputOf(study) !== "digits") study = run(study, { type: "next" });
     const { key } = study.exercise.explanation.stages.at(-1)!;
     expect(sayingOf(cross(study, key[0])).text).toMatch(/^This \d belongs to the pattern, which doesn't rule it out\.$/);
+  });
+
+  it("says when it is the very digit that goes there", () => {
+    let study = newStudy(exerciseFor("bug-plus-one", 1));
+    while (!isLastStage(study)) study = run(study, { type: "next" });
+    const [[placement]] = study.exercise.ways;
+    expect(sayingOf(cross(study, placement)).text).toBe(`This ${placement.digit} is the one that goes here.`);
   });
 
   it.each(LESSONS)("only calls it possible in a way that leaves it possible, for %s", (lesson) => {
@@ -83,6 +96,20 @@ describe("the picture", () => {
   });
 });
 
+describe("the lines of a pattern", () => {
+  it.each(LESSONS)("have nothing in ink below them that they could seem to cross out, for %s", (lesson) => {
+    for (let index = 0; index < 2 * rulesOf(lesson); index++) {
+      let study = newStudy(exerciseFor(lesson, index), { mode: "led" });
+      for (; !isLastStage(study); study = run(study, { type: "next" })) {
+        if (stageOf(study)!.beat !== "pattern") continue;
+        const { lines, looks } = pictureOf(study);
+        const digits = digitsOf(lines.flatMap(({ from, to }) => [from, to]));
+        if (digits) expect(looks.filter(({ focusNotes }) => focusNotes & ~digits)).toEqual([]);
+      }
+    }
+  });
+});
+
 describe("the picture of a case", () => {
   it.each(LESSONS)("writes its digits on the board and crosses nothing out below them, for %s", (lesson) => {
     let study = newStudy(exerciseFor(lesson, 0), { mode: "led" });
@@ -97,7 +124,25 @@ describe("the picture of a case", () => {
 });
 
 describe("the line below the first text", () => {
-  const hintFor = (lesson: Lesson) => hintOf(newStudy(exerciseFor(lesson, 0), { mode: "led" }), after());
+  const hintFor = (lesson: Lesson, seen = 0) =>
+    hintOf(newStudy(exerciseFor(lesson, seen), { mode: "led" }), { progress: { [lesson]: { seen, found: 0 } }, last: lesson });
+
+  it("tells how a game helps to follow a digit", () => {
+    const told = LESSONS.filter((lesson) => hintFor(lesson) === "In a game, hold a digit to light up every note of it.");
+    expect(told).toEqual(["pointing", "claiming", "x-wing", "skyscraper", "two-string-kite", "simple-coloring", "swordfish", "jellyfish"]);
+  });
+
+  it("says that a further rule is another one, as it starts with the same words", () => {
+    for (const lesson of LESSONS) {
+      const starts = Array.from({ length: rulesOf(lesson) }, (_, rule) => {
+        const study = newStudy(exerciseFor(lesson, 2 * rule), { mode: "led" });
+        return `${sayingOf(study).text} ${hintFor(lesson, 2 * rule)}`;
+      });
+      const [{ text }] = exerciseFor(lesson, 0).explanation.stages;
+      expect(starts.slice(1)).toEqual(starts.slice(1).map(() => `${text} It starts the same way, but this is another rule.`));
+      expect(starts[0]).not.toContain("another rule");
+    }
+  });
 
   it("warns of what only holds in classic sudoku", () => {
     const warned = LESSONS.filter((lesson) => hintFor(lesson)?.includes("classic"));
@@ -135,8 +180,12 @@ describe("the line below", () => {
 describe("the line after an answer", () => {
   const start = newStudy(exerciseFor("x-wing", 1));
   const solve = (study: Study) => study.exercise.answer.reduce(cross, study);
-  const says = (study: Study, found: number, rest: Partial<LearningState> = {}) =>
-    progressText(study, { ...after("skyscraper", "xy-wing"), course: "x-wing", study, isNews: false, canSkip: false, ...rest, progress: { "x-wing": { seen: 9, found } } });
+  /** What it says to a player with so many finds, who is done with the lessons of some other techniques. */
+  const says = (study: Study, found: number, rest: Partial<LearningState> = {}, ...others: Lesson[]) => {
+    const { technique } = study.exercise;
+    const progress = { ...after(...others).progress, [technique]: { seen: 9, found } };
+    return progressText(study, { last: technique, course: technique, study, isNews: false, canSkip: false, ...rest, progress });
+  };
 
   it("counts the finds, and says why one with two wrong notes doesn't count", () => {
     const [one, two] = staysIn(start);
@@ -149,9 +198,18 @@ describe("the line after an answer", () => {
 
   it("speaks of the third find where it can be made", () => {
     expect(says(solve(start), 2)).toBe("The third one comes in mixed practice. Learn one more technique, and it opens.");
-    expect(says(solve(start), 2, { course: "mix" })).toBe("2 of 3 found without help.");
-    expect(says(solve(start), 3, { course: "mix", isNews: true })).toBe("Found without its name. That makes all three.");
-    expect(says(solve(start), 3, { course: "mix" })).toBeNull();
+    expect(says(solve(start), 2, { isNews: true }, "skyscraper")).toBe("The third one waits in mixed practice, where nothing tells you its name.");
+    expect(says(solve(start), 2, {}, "skyscraper")).toBe("The third one waits in mixed practice.");
+    expect(says(solve(start), 2, { course: "mix" }, "skyscraper")).toBe("2 of 3 found without help.");
+    expect(says(solve(start), 3, { course: "mix", isNews: true }, "skyscraper")).toBe("Found without its name. That makes all three.");
+    expect(says(solve(start), 3, { course: "mix" }, "skyscraper")).toBeNull();
+  });
+
+  it("has all three finds of BUG+1 in its lesson", () => {
+    const study = solve(newStudy(exerciseFor("bug-plus-one", 1)));
+    expect(says(study, 2, {}, "x-wing", "skyscraper")).toBe("2 of 3 found without help.");
+    expect(says(study, 3, { isNews: true }, "x-wing", "skyscraper")).toBe("That makes three without help.");
+    expect(says(study, 3, {}, "x-wing", "skyscraper")).toBeNull();
   });
 });
 

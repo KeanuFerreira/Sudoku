@@ -79,7 +79,7 @@ export const wWing: Explainer = (step, board) => {
   const pair = bit(linked) | bit(digit);
   const twins = cellsIn(other);
   const shown = { key, other };
-  const start = `There are two cells with only ${listDigits(pair)} that don't see each other.`;
+  const start = `Look for two cells with only ${listDigits(pair)} that don't see each other.`;
   const between = `Look for a row, column or box where the ${linked} has only two places, one in sight of each green cell.`;
   const objection = (cell: Cell) => {
     if (twins.includes(cell)) return "This is one of the green cells.";
@@ -95,7 +95,7 @@ export const wWing: Explainer = (step, board) => {
     stages: [
       stage("look", "Look for two cells with the same two notes that don't see each other.", { area: cellsWithNotes(board, 2) }),
       stage("look", start, {
-        search: searchCells(`${start} Where are they? Tap them.`, twins, () => "This cell has other notes."),
+        search: searchCells(`${start} Tap them.`, twins, () => "This cell has other notes."),
       }),
       stage("look", between, {
         focus: linked,
@@ -105,7 +105,7 @@ export const wWing: Explainer = (step, board) => {
       stage(
         "pattern",
         `${capitalize(board.inHouse(houses[0]))}, the ${linked} has only two places, the yellow ones. Each of them sees one of the green cells.`,
-        { houses, ...shown, lines },
+        { focus: linked, houses, ...shown, lines },
       ),
       why(ways.map((right, i) => ({
         name: i ? "The other way" : "One way",

@@ -92,8 +92,9 @@ describe("searching for the pattern", () => {
     for (const [first, second] of [[0, 1], [1, 0]]) {
       const half = run(start, { type: "tap", cell: wrong }, { type: "tap", cell: targets[first][3] });
       expect(half).toMatchObject({ stage: start.stage, found: [first], verdict: { kind: "found", left: 1 } });
-      // Once is enough, wherever in the row.
-      expect(run(half, { type: "tap", cell: targets[first][5] })).toMatchObject({ found: [first], verdict: null });
+      // A second tap in the same row is still right, and finds nothing more.
+      expect(run(half, { type: "tap", cell: targets[first][5] })).toEqual(half);
+      expect(run(half, { type: "tap", cell: wrong }, { type: "tap", cell: targets[first][5] })).toEqual(half);
       const study = run(half, { type: "tap", cell: targets[second][0] });
       expect(study).toMatchObject({ stage: start.stage + 1, found: [], verdict: { kind: "found", left: 0 } });
       expect(inputOf(study)).toBeNull();

@@ -78,6 +78,7 @@ export function hintOf(study: Study, learned: Learned): string | null {
   const { mode, stage, held, selected, crossed, refused, exercise: { technique, explanation: { stages, turn } } } = study;
   const input = inputOf(study);
   if (mode === "led" && stage === 1) {
+    if (progressIn(learned, technique).seen) return "It starts the same way, but this is another rule.";
     if (stages[1].focus) return "In a game, hold a digit to light up every note of it.";
     if (TECHNIQUE_TEXTS[technique].limit) return "Only use it in classic sudoku, not in the other modes.";
     return /\b(sees?|in sight)\b/.test(stages[0].text) ? "A cell sees all the others in its row, column and box." : null;
