@@ -57,7 +57,7 @@ export function MoreMenu({ game }: { game: Game }) {
       {open === "restart" && (
         <Dialog className="play-sheet" aria-labelledby="play-restart-title" onClose={() => setOpen(null)}>
           <h2 id="play-restart-title">Restart this puzzle?</h2>
-          <p>Your digits and notes are cleared and the clock starts again.</p>
+          <p>Your digits, notes and colors are cleared and the clock starts again.</p>
           <div className="play-sheet-actions">
             <button
               type="button" className="play-button is-main"

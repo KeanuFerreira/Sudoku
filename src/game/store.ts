@@ -45,12 +45,13 @@ interface Saved {
   stock: Partial<Record<Level, Puzzle>>;
 }
 
-export const KEY = "sudoku-2";
+export const KEY = "sudoku-3";
 /**
- * Where the app saved before it had game modes. Only read, and only until the first save under the new key: a tab
- * that still runs that version drops what it doesn't know, so it must never write over this version's progress.
+ * Where the app saved before it had colors, and before it had game modes. Only read, and only until the first save under
+ * the new key: a tab that still runs an old version drops what it doesn't know, so it must never write over this version's
+ * progress.
  */
-export const OLD_KEY = "sudoku";
+const OLD_KEYS = ["sudoku-2", "sudoku"];
 
 export interface StoreOptions {
   storage: Pick<Storage, "getItem" | "setItem"> | null;
@@ -231,13 +232,19 @@ export class Store {
   private continueWith(game: Game): Session {
     const { session } = this.state;
     const next = newSession(session?.game.puzzle.id === game.puzzle.id ? { ...game, puzzle: session.game.puzzle } : game);
-    return session ? { ...next, notesMode: session.notesMode, runningSince: session.runningSince && this.now() } : next;
+    if (!session) return next;
+    const { notesMode, colorMode, color, runningSince } = session;
+    return { ...next, notesMode, colorMode, color, runningSince: runningSince && this.now() };
   }
 
   private read() {
     try {
       const { storage } = this.options;
-      return storage?.getItem(KEY) ?? storage?.getItem(OLD_KEY) ?? null;
+      for (const key of [KEY, ...OLD_KEYS]) {
+        const text = storage?.getItem(key) ?? null;
+        if (text !== null) return text;
+      }
+      return null;
     } catch {
       return null;
     }
@@ -268,7 +275,8 @@ function parse(text: string | null): Partial<Record<keyof Saved, unknown>> {
 }
 
 const isSamePosition = (a: Game, b: Game) =>
-  a.puzzle.id === b.puzzle.id && String(a.values) === String(b.values) && String(a.notes) === String(b.notes);
+  a.puzzle.id === b.puzzle.id && String(a.values) === String(b.values) && String(a.notes) === String(b.notes) &&
+  String(a.colors) === String(b.colors);
 
 function readLevels<T>(saved: unknown, read: (value: unknown) => T | null): Partial<Record<Level, T>> {
   const levels: Partial<Record<Level, T>> = {};

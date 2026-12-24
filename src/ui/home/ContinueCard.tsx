@@ -17,7 +17,7 @@ export function ContinueCard({ session }: { session: Session }) {
     <a className="home-continue" href={hrefFor({ page: "play" })}>
       <div className="home-picture" aria-hidden="true">
         <Board
-          looks={CELLS.map((cell) => plainLook(game.values[cell], isGiven(game, cell), notesIn(game, cell)))}
+          looks={CELLS.map((cell) => plainLook(game.values[cell], isGiven(game, cell), notesIn(game, cell), game.colors[cell]))}
           twist={game.puzzle}
         />
       </div>

@@ -27,6 +27,11 @@ const noted = sessionAfter([...drag(15, 16, 17), press(4), press(8)]);
 const painted = sessionAfter([{ type: "set-notes-mode", on: true }, press(4), ...drag(6, 15, 16)]);
 const beforePlacing = sessionAfter([{ type: "fill-notes" }, press(2)]);
 const afterPlacing = sessionAfter([{ type: "fill-notes" }, press(2), { type: "tap", cell: 8 }]);
+/** This box has only two places for a 9. */
+const colored = sessionAfter([
+  { type: "fill-notes" }, press(9),
+  { type: "set-color-mode", on: true }, { type: "tap", cell: 6 }, { type: "press-color", color: 2 }, { type: "tap", cell: 7 },
+]);
 
 export const DragPicture = () => (
   <BoxPicture session={noted} label="Three selected cells in a row, with the same digits noted in them" />
@@ -40,6 +45,10 @@ export const PlacingPicture = () => (
     <Chevron direction="right" />
     <BoxPicture session={afterPlacing} label="After: one cell holds the 2, and the other notes for 2 are gone" />
   </div>
+);
+
+export const ColorsPicture = () => (
+  <BoxPicture session={colored} label="The only two cells of a box with a note for 9, one orange and one teal" />
 );
 
 /** The top-right box of a board, where all the moves above happen. */

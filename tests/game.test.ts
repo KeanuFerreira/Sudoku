@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { ALL_DIGITS, bit, CELLS, cellAt, has, maskOf } from "../src/engine/grid";
 import {
-  clearNotes, conflictingCells, crossedOut, erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn, place, progress, redo,
-  replaceNotes, setNote, toSaved, undo, wrongCells,
+  clearColors, clearNotes, COLORS, conflictingCells, crossedOut, erase, fillNotes, fromSaved, isPuzzle, isSolved, newGame, notesIn,
+  place, progress, redo, replaceNotes, setColor, setNote, toSaved, undo, wrongCells,
 } from "../src/game/game";
 import type { Game } from "../src/game/game";
 import { PEERS, samplePuzzle, SOLUTION } from "./helpers";
@@ -226,7 +226,7 @@ describe("notes", () => {
   test("left out by filling in an older version, which listed only the changed cells, come back too", () => {
     const filled = fillNotes(place(start, a, 1, true));
     const undoable = filled.undoable.map((move) =>
-      move.filter(([, oldValue, oldNotes, newValue, newNotes]) => oldValue !== newValue || oldNotes !== newNotes));
+      move.filter(([, oldValue, oldNotes, newValue, newNotes]) => oldValue !== newValue || oldNotes !== newNotes)) as Game["undoable"];
     // Row 3, column 1 can be 1 or 2, so filling wrote a single note there.
     expect(notesIn(filled, at(3, 1))).toBe(bit(2));
     expect(board(erase({ ...filled, undoable }, [a]))).toEqual(board(fillNotes(start)));
@@ -243,6 +243,78 @@ describe("notes", () => {
   test("filling also writes under the player's digits, for when they are erased", () => {
     const wrong = place(start, a, 1, true);
     expect(notesIn(erase(fillNotes(wrong, [a]), [a]), a)).toBe(maskOf([1, 2, 4]));
+  });
+});
+
+describe("colors", () => {
+  const [orange, teal] = COLORS;
+  const [printed, a, b, c] = [at(1, 1), at(1, 3), at(1, 4), at(1, 6)];
+  const colored = setColor(start, orange, true, [printed, a]);
+
+  test("go on any cell and change nothing else", () => {
+    expect(CELLS.filter((cell) => colored.colors[cell] === orange)).toEqual([printed, a]);
+    expect(board(colored)).toEqual(board(start));
+    expect(setColor(colored, orange, true, [a])).toBe(colored);
+  });
+
+  test("replace each other, and come off only where they are", () => {
+    const both = setColor(colored, teal, true, [a]);
+    expect([both.colors[printed], both.colors[a]]).toEqual([orange, teal]);
+    const less = setColor(both, orange, false, CELLS);
+    expect([less.colors[printed], less.colors[a]]).toEqual([0, teal]);
+    expect(setColor(less, orange, false, CELLS)).toBe(less);
+  });
+
+  test("are cleared together, in one undo step", () => {
+    const cleared = clearColors(setColor(colored, teal, true, [b]));
+    expect(cleared.colors).toEqual(start.colors);
+    expect(clearColors(cleared)).toBe(cleared);
+    expect(CELLS.filter((cell) => undo(cleared).colors[cell])).toEqual([printed, a, b]);
+    expect(CELLS.filter((cell) => clearColors(colored, [a]).colors[cell])).toEqual([printed]);
+  });
+
+  test("are undone and redone one drag at a time", () => {
+    // The drag passes the same cell twice.
+    const painted = setColor(setColor(colored, teal, true, [a, b]), teal, true, [b, c], true);
+    expect(painted.undoable).toHaveLength(2);
+    expect(undo(painted).colors).toEqual(colored.colors);
+    expect(undo(undo(painted)).colors).toEqual(start.colors);
+    expect(redo(redo(undo(undo(painted)))).colors).toEqual(painted.colors);
+  });
+
+  test("never change what the other moves do", () => {
+    const moves: ((game: Game) => Game)[] = [
+      fillNotes,
+      (game) => setNote(game, 2, false, [a]),
+      (game) => place(game, b, 6, true),
+      (game) => place(game, a, 1, true),
+      fillNotes,
+      (game) => erase(game, [a]),
+      (game) => erase(game, [b]),
+      (game) => erase(game, [c]),
+      (game) => setNote(game, 6, true, [c]),
+      fillNotes,
+      (game) => place(game, at(2, 2), 7, true),
+      clearNotes,
+      (game) => erase(game, [at(2, 2)]),
+      fillNotes,
+    ];
+    // Coloring the whole board lists every cell, as filling the notes does.
+    const paintings: ((game: Game) => Game)[] = [
+      (game) => setColor(game, (game.colors[0] % COLORS.length) + 1, true, CELLS),
+      (game) => setColor(game, game.colors[a] === orange ? teal : orange, true, [a, b, c]),
+      (game) => clearColors(setColor(game, teal, true, CELLS)),
+    ];
+    for (const paint of paintings) {
+      let [plain, painted] = [start, paint(start)];
+      for (const move of moves) {
+        [plain, painted] = [move(plain), paint(move(painted))];
+        expect(board(painted)).toEqual(board(plain));
+        expect(crossedOut(painted)).toEqual(crossedOut(plain));
+      }
+      while (painted.undoable.length) painted = undo(painted);
+      expect([painted.values, painted.notes, painted.colors]).toEqual([start.values, start.notes, start.colors]);
+    }
   });
 });
 
@@ -272,10 +344,16 @@ describe("history", () => {
 });
 
 describe("saving", () => {
-  const played = undo(place(place(fillNotes(start), at(1, 3), 1, true), at(1, 3), 4, true));
+  const played = undo(setColor(place(setColor(fillNotes(start), 2, true, [0, 2, 4]), at(1, 3), 1, true), 3, true, [2]));
 
   test("a game survives being written out and read back", () => {
     expect(fromSaved(JSON.parse(JSON.stringify(toSaved(played))))).toEqual(played);
+  });
+
+  test("a game from before there were colors has none", () => {
+    const { colors, ...saved } = JSON.parse(JSON.stringify(toSaved(place(start, at(1, 3), 4, true))));
+    expect(colors).toHaveLength(81);
+    expect(fromSaved(saved)).toEqual(place(start, at(1, 3), 4, true));
   });
 
   test.each<[string, (saved: any) => void]>([
@@ -285,9 +363,13 @@ describe("saving", () => {
     ["a changed given", (saved) => (saved.values[0] = 1)],
     ["notes that are not numbers", (saved) => (saved.notes[2] = "4")],
     ["notes with too many digits", (saved) => (saved.notes[2] = ALL_DIGITS + 1)],
+    ["too few colors", (saved) => saved.colors.pop()],
+    ["a color that does not exist", (saved) => (saved.colors[2] = COLORS.length + 1)],
     ["history that is not a list", (saved) => (saved.undoable = {})],
     ["a broken move", (saved) => saved.undoable.push([[1, 2]])],
     ["a move outside the board", (saved) => saved.undoable.push([[81, 0, 0, 1, 0]])],
+    ["a move to a color that does not exist", (saved) => saved.undoable.push([[2, 0, COLORS.length + 1]])],
+    ["a move that both writes and colors", (saved) => saved.undoable.push([[2, 0, 0, 1, 0], [2, 0, 1]])],
     ["a negative time", (saved) => (saved.elapsed = -1)],
     ["no time", (saved) => (saved.elapsed = null)],
     ["no puzzle", (saved) => delete saved.puzzle],

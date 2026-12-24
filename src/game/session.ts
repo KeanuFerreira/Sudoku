@@ -4,7 +4,7 @@ import { ruledOutByClue } from "../engine/modes/clues";
 import { CLASSIC, cluesAt, inLine } from "../engine/rules";
 import type { Rules } from "../engine/rules";
 import * as games from "./game";
-import type { Game } from "./game";
+import type { Color, Game } from "./game";
 import { applyTip, findTip } from "./tips";
 import type { ShownTip } from "./tips";
 
@@ -26,8 +26,10 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /** Something that just happened, for animation and screen readers. `id` changes every time. */
 export interface GameEvent {
-  kind: "placed" | "noted" | "erased" | "mistake" | "blocked" | "digit-done" | "tip" | "solved";
+  kind: "placed" | "noted" | "colored" | "erased" | "mistake" | "blocked" | "digit-done" | "tip" | "solved";
   id: number;
+  /** The cell selected or colored at that moment. */
+  cell: Cell | null;
 }
 
 /** A finger or pointer on the board. */
@@ -37,10 +39,10 @@ interface Touch {
   letsGo: boolean;
   /** For a touch that began on a digit, what it found, so that holding can take the touch back. Gone once the finger moves. */
   before: (InUse & Pick<Session, "game">) | null;
-  /** Holding took back the selection of this cell, so a drag that follows has to select it again. */
-  selectAgain: boolean;
-  /** Set when a drag paints a note: `on` adds it, otherwise it is removed. */
-  paint: { digit: Digit; on: boolean } | null;
+  /** Holding took back what the touch did to this cell, so a drag that follows has to do it again. */
+  startAgain: boolean;
+  /** Set when a drag paints a note or a color: `on` adds it, otherwise it is removed. */
+  paint: { digit: Digit; on: boolean } | { color: Color; on: boolean } | null;
   hasPainted: boolean;
 }
 
@@ -50,15 +52,25 @@ interface Touch {
  * Two ways to enter digits work side by side, without a setting:
  * - pick a cell (or drag across several), then press digits;
  * - with nothing selected, press a digit to take it in hand, then tap or drag over cells.
+ *
+ * The color pen lies over both. Touching the board then only colors cells. That lets go of a selected cell, or the next
+ * key would end up in a cell from long ago. But its digit can still be seen everywhere, like one in hand, so that the
+ * player can color along it.
  */
 export interface Session {
   readonly game: Game;
   readonly selection: readonly Cell[];
-  /** The cell selected last: arrow keys move from here. */
+  /** The cell selected or colored last: arrow keys move from here. */
   readonly cursor: Cell | null;
   /** The digit in hand. Only set while nothing is selected. */
   readonly held: Digit | null;
   readonly notesMode: boolean;
+  /** Whether the color pen is in use. The mode for digits and notes comes back when it is put away. */
+  readonly colorMode: boolean;
+  /** The color of the pen, also while it is away. */
+  readonly color: Color;
+  /** The digit of the selected cell that made way for the pen. Only counts while that is in use. */
+  readonly followed: Digit | null;
   /** The open tip, and what was in use when it was asked for. */
   readonly tip: (ShownTip & { readonly before: InUse }) | null;
   /** The position of the tip counted last. Looking at the same tip again doesn't count. */
@@ -75,7 +87,9 @@ export interface Session {
   readonly touch: Touch | null;
 }
 
-type InUse = Pick<Session, "selection" | "cursor" | "held">;
+type InUse = Pick<Session, "selection" | "cursor" | "held" | "followed">;
+const NOTHING: InUse = { selection: [], cursor: null, held: null, followed: null };
+const inUseOf = ({ selection, cursor, held, followed }: InUse): InUse => ({ selection, cursor, held, followed });
 
 export type SessionAction =
   | { type: "touch-start" | "touch-move"; cell: Cell }
@@ -89,18 +103,22 @@ export type SessionAction =
   /** The same for the digit under a finger that rests on the board. Takes back what the touch did, and does nothing once it is over. */
   | { type: "hold" }
   | { type: "move"; direction: "up" | "down" | "left" | "right"; extend?: boolean }
+  /** Also puts the color pen away. */
   | { type: "set-notes-mode"; on: boolean }
-  | { type: "erase" | "undo" | "redo" | "fill-notes" | "clear-notes" | "restart" }
+  | { type: "set-color-mode"; on: boolean }
+  /** Picks a color. `typed` on a keyboard, which can't tap a cell: then it goes into the selected one too. */
+  | { type: "press-color"; color: Color; typed?: boolean }
+  | { type: "erase" | "undo" | "redo" | "fill-notes" | "clear-notes" | "clear-colors" | "restart" }
   | { type: "deselect" }
   | { type: "ask-tip" | "advance-tip" | "dismiss-tip" }
   | { type: "resume" | "pause" };
 
 export const newSession = (game: Game): Session => ({
   game,
-  selection: [],
-  cursor: null,
-  held: null,
+  ...NOTHING,
   notesMode: false,
+  colorMode: false,
+  color: games.COLORS[0],
   tip: null,
   counted: null,
   shown: null,
@@ -156,7 +174,7 @@ export function reduceSession(session: Session, action: SessionAction, settings:
     case "touch-end":
       return touchEnd(session);
     case "tap":
-      return touchEnd(touchStart(idle, action.cell, settings, finish));
+      return touchEnd(touchStart(idle, action.cell, settings, finish, session.tip?.before));
     case "press":
       return press(idle, action.digit, action.flip ?? false, settings, finish);
     case "show":
@@ -168,10 +186,15 @@ export function reduceSession(session: Session, action: SessionAction, settings:
     case "move":
       return move(idle, action.direction, action.extend ?? false);
     case "deselect":
-      return { ...idle, selection: [], cursor: null, held: null };
+      return { ...idle, ...NOTHING };
     case "set-notes-mode":
-      return { ...session, shown: null, notesMode: action.on };
+      return { ...session, shown: null, notesMode: action.on, colorMode: false };
+    case "set-color-mode":
+      return { ...session, shown: null, colorMode: action.on, followed: session.colorMode ? session.followed : null };
+    case "press-color":
+      return pressColor(idle, action.color, action.typed ?? false, finish);
     case "erase":
+      if (session.colorMode) return finish(idle, games.clearColors(session.game, session.selection), "colored");
       return finish(
         idle, games.erase(session.game, session.selection, knownMistakes(session.game, settings), settings.cleanNotes), "erased",
       );
@@ -183,6 +206,8 @@ export function reduceSession(session: Session, action: SessionAction, settings:
       return finish(idle, games.fillNotes(session.game, knownMistakes(session.game, settings)), "noted");
     case "clear-notes":
       return finish(idle, games.clearNotes(session.game), "erased");
+    case "clear-colors":
+      return finish(idle, games.clearColors(session.game), "erased");
     case "ask-tip":
       return session.tip ? session : askTip(countTip(session));
     case "dismiss-tip":
@@ -202,11 +227,12 @@ function touchStart(session: Session, cell: Cell, settings: Settings, finish: Fi
   const touch: Touch = {
     last: cell,
     letsGo: selection.length === 1 && selection[0] === cell,
-    before: game.values[cell] ? { game, selection: inUse.selection, cursor: inUse.cursor, held: inUse.held } : null,
-    selectAgain: false,
+    before: game.values[cell] ? { game, ...inUseOf(inUse) } : null,
+    startAgain: false,
     paint: null,
     hasPainted: false,
   };
+  if (session.colorMode) return startColoring({ ...session, ...inUse, touch: { ...touch, letsGo: false } }, cell, finish);
   if (held === null) return select({ ...session, touch }, [cell], cell);
   if (notesMode) return startPainting({ ...session, touch }, held, cell, finish);
 
@@ -228,16 +254,26 @@ function startPainting(session: Session, digit: Digit, cell: Cell, finish: Finis
   return paint({ ...session, touch }, [cell], finish);
 }
 
+/** Every cell can be colored, printed ones too. A cell that has the color already loses it. */
+function startColoring(session: Session, cell: Cell, finish: Finish): Session {
+  const { game, color } = session;
+  const touch: Touch = { ...session.touch!, paint: { color, on: game.colors[cell] !== color } };
+  return paint({ ...session, touch }, [cell], finish);
+}
+
 function touchMove(session: Session, cell: Cell, finish: Finish): Session {
   const { touch } = session;
   if (!touch || touch.last === cell) return session;
   // A fast finger skips cells, so fill in the line between the two reports.
   const path = line(touch.last, cell);
-  const from = touch.selectAgain ? select(session, [touch.last], touch.last) : session;
-  const next = { ...from, shown: null, touch: { ...touch, last: cell, letsGo: false, before: null, selectAgain: false } };
-  // Starting on a filled cell picked up its digit, but a drag is for the digit that was in hand.
-  if (touch.paint) return paint({ ...next, held: touch.paint.digit }, path, finish);
-  return next.held === null ? extendSelection(next, path, cell) : next;
+  const next = { ...session, shown: null, touch: { ...touch, last: cell, letsGo: false, before: null, startAgain: false } };
+  if (touch.paint) {
+    // Starting on a filled cell picked up its digit, but a drag is for the digit that was in hand.
+    const held = "digit" in touch.paint ? touch.paint.digit : next.held;
+    return paint({ ...next, held }, touch.startAgain ? [touch.last, ...path] : path, finish);
+  }
+  const from = touch.startAgain ? select(next, [touch.last], touch.last) : next;
+  return from.held === null ? extendSelection(from, path, cell) : from;
 }
 
 /** A touch acts at once, before it is known to be a hold. Showing a digit should change nothing, so this takes the touch back. */
@@ -245,13 +281,14 @@ function hold(session: Session, idle: Session): Session {
   const { touch } = session;
   if (!touch?.before) return session;
   const { game, ...inUse } = touch.before;
+  const isUnchanged = session.game.values === game.values && session.game.colors === game.colors;
   return {
     ...idle,
     ...inUse,
     // The clock may have been stopped in the meantime, so only the board goes back.
-    game: session.game.values === game.values ? session.game : { ...game, elapsed: session.game.elapsed },
+    game: isUnchanged ? session.game : { ...game, elapsed: session.game.elapsed },
     shown: game.values[touch.last],
-    touch: { ...touch, letsGo: false, before: null, selectAgain: session.held === null },
+    touch: { ...touch, letsGo: false, before: null, startAgain: session.held === null || session.colorMode, hasPainted: false },
   };
 }
 
@@ -263,10 +300,14 @@ function touchEnd(session: Session): Session {
 
 function paint(session: Session, cells: Cell[], finish: Finish): Session {
   const touch = session.touch!;
-  const { digit, on } = touch.paint!;
-  const game = games.setNote(session.game, digit, on, cells, touch.hasPainted);
-  if (game === session.game) return session;
-  return finish({ ...session, blockers: [], blockedBy: null, touch: { ...touch, hasPainted: true } }, game, "noted");
+  const { on, ...what } = touch.paint!;
+  const next: Session = { ...session, blockers: [], blockedBy: null, touch: { ...touch, hasPainted: true } };
+  if ("color" in what) {
+    const game = games.setColor(session.game, what.color, on, cells, touch.hasPainted);
+    return finish({ ...next, selection: [], cursor: touch.last, followed: focusedDigit(session) }, game, "colored");
+  }
+  const game = games.setNote(session.game, what.digit, on, cells, touch.hasPainted);
+  return game === session.game ? session : finish(next, game, "noted");
 }
 
 /** The cells passed on the way from `a` to `b`, without `a`. */
@@ -280,7 +321,7 @@ export function line(a: Cell, b: Cell): Cell[] {
 }
 
 function select(session: Session, selection: Cell[], cursor: Cell): Session {
-  return { ...session, selection, cursor, held: null };
+  return { ...session, ...NOTHING, selection, cursor };
 }
 
 /** A selection of several cells is for notes, so it leaves the givens out. */
@@ -311,6 +352,18 @@ function press(session: Session, digit: Digit, flip: boolean, settings: Settings
   }
   if (selection.length > 1 || notesMode !== flip) return toggleNote(session, digit, finish);
   return write(session, digit, selection[0], settings, finish);
+}
+
+/**
+ * Selected cells take the color at once, or lose it when all of them have it. One with a digit stays as it is: it may be
+ * selected to see that digit everywhere, and a finger can tap the cell that it means.
+ */
+function pressColor(session: Session, color: Color, typed: boolean, finish: Finish): Session {
+  const { game, selection } = session;
+  const next = { ...session, color };
+  if (!selection.length || (!typed && focusedDigit(session))) return next;
+  const on = selection.some((cell) => game.colors[cell] !== color);
+  return finish(next, games.setColor(game, color, on, selection), "colored");
 }
 
 function toggleNote(session: Session, digit: Digit, finish: Finish): Session {
@@ -363,7 +416,7 @@ function restOfClue(digit: Digit, cells: readonly Cell[], values: Values, rules:
 
 const report = (session: Session, kind: GameEvent["kind"]): Session => ({
   ...session,
-  event: { kind, id: (session.event?.id ?? 0) + 1 },
+  event: { kind, id: (session.event?.id ?? 0) + 1, cell: session.cursor },
 });
 
 function stopClock(session: Session, now: number): Session {
@@ -378,10 +431,11 @@ function finishMove(
   if (game === session.game) return session;
   const next = { ...session, game };
   if (games.isSolved(game)) {
-    return report({ ...stopClock(next, now), selection: [], cursor: null, held: null, touch: null }, "solved");
+    return report({ ...stopClock(next, now), ...NOTHING, touch: null }, "solved");
   }
-  // A full board that isn't solved would otherwise leave the player with no idea why.
-  if (games.isFull(game) && settings.mistakes !== "instant") return askTip(next);
+  // A full board that isn't solved would otherwise leave the player with no idea why. Colors change nothing about that,
+  // and they help to look for the mistake.
+  if (games.isFull(game) && game.values !== session.game.values && settings.mistakes !== "instant") return askTip(next);
   return kind ? report(next, kind) : next;
 }
 
@@ -398,10 +452,9 @@ function countTip(session: Session): Session {
 function askTip(session: Session): Session {
   const tip = findTip(session.game);
   if (!tip) return session;
-  const { selection, cursor, held } = session;
   // Keys pressed while the tip is open must not end up in a cell that no longer looks selected.
-  const next: Session = { ...session, selection: [], cursor: null, held: null, blockers: [], blockedBy: null, shown: null, touch: null };
-  return report({ ...next, tip: { tip, stage: "nudge", before: { selection, cursor, held } } }, "tip");
+  const next: Session = { ...session, ...NOTHING, blockers: [], blockedBy: null, shown: null, touch: null };
+  return report({ ...next, tip: { tip, stage: "nudge", before: inUseOf(session) } }, "tip");
 }
 
 function advanceTip(session: Session, settings: Settings, finish: Finish): Session {
@@ -438,15 +491,18 @@ export interface CellLook {
   tipRemoved: Mask;
   /** A digit the tip wants here, drawn as a preview. */
   tipDigit: number;
+  /** The player's color, 0 for none. */
+  color: number;
 }
 
-export const plainLook = (digit: number, isGiven: boolean, notes: Mask = 0): CellLook => ({
-  digit, isGiven, notes,
+export const plainLook = (digit: number, isGiven: boolean, notes: Mask = 0, color = 0): CellLook => ({
+  digit, isGiven, notes, color,
   isWrong: false, background: "plain", focusNotes: 0, tipKey: 0, tipOther: 0, tipRemoved: 0, tipDigit: 0,
 });
 
 /** The digit to highlight across the board. */
-export function focusedDigit({ held, selection, game }: Session): Digit | null {
+export function focusedDigit({ held, colorMode, followed, selection, game }: Session): Digit | null {
+  if (colorMode && followed) return followed;
   return held ?? (selection.length === 1 && game.values[selection[0]] ? game.values[selection[0]] : null);
 }
 
@@ -472,9 +528,12 @@ export function lookOf(session: Session, settings: Settings): CellLook[] {
     ...plainLook(game.values[cell], games.isGiven(game, cell), games.notesIn(game, cell)),
     isWrong: marked.has(cell),
   }));
+  // Tips speak of cells by their color, so those of the player make way.
   if (tip) return decorateWithTip(looks, tip, rules);
 
   const focus = shown ?? focusedDigit(session);
+  // The colors have done their work by then.
+  const isSolved = games.isSolved(game);
   for (const cell of CELLS) {
     const look = looks[cell];
     if (focus) look.focusNotes = look.notes & bit(focus);
@@ -484,6 +543,7 @@ export function lookOf(session: Session, settings: Settings): CellLook[] {
     else if (selection.includes(cell)) look.background = "selected";
     else if (focus && look.digit === focus) look.background = "same";
     else if (!shown && settings.highlightPeers && selection.length === 1 && rules.peers[selection[0]].includes(cell)) look.background = "peer";
+    if (look.background !== "blocker" && look.background !== "shown" && !isSolved) look.color = game.colors[cell];
   }
   return looks;
 }

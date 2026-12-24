@@ -1,6 +1,7 @@
 import { useEffect } from "react";
+import { COLORS } from "../../game/game";
 import { writesNotes } from "../../game/session";
-import type { SessionAction } from "../../game/session";
+import type { Session, SessionAction } from "../../game/session";
 import { store } from "../store";
 import { switchMode } from "./switchMode";
 
@@ -18,9 +19,11 @@ function onKeyDown(event: KeyboardEvent) {
   if (!session || document.querySelector("dialog[open]") || isWithin(event, "input, textarea, select")) return;
 
   const isShortcut = event.metaKey || event.ctrlKey || event.altKey;
-  if (!isShortcut && !event.repeat && event.key.toLowerCase() === "n") return switchMode(!writesNotes(session));
+  if (!isShortcut && !event.repeat && event.key.toLowerCase() === "n") {
+    return switchMode(session.colorMode || !writesNotes(session) ? "notes" : "digits");
+  }
 
-  const action = isShortcut ? shortcutFor(event) : actionFor(event, session.tip !== null);
+  const action = isShortcut ? shortcutFor(event) : actionFor(event, session);
   if (!action) return;
   event.preventDefault();
   store.play(action);
@@ -35,7 +38,8 @@ function shortcutFor(event: KeyboardEvent): SessionAction | null {
   return key === "y" && event.ctrlKey ? { type: "redo" } : null;
 }
 
-function actionFor(event: KeyboardEvent, hasTip: boolean): SessionAction | null {
+function actionFor(event: KeyboardEvent, { tip, colorMode }: Session): SessionAction | null {
+  const hasTip = tip !== null;
   if (event.key in DIRECTIONS) {
     // Inside the tip card the arrows scroll a long explanation.
     if (isWithin(event, ".play-tip")) return null;
@@ -45,8 +49,12 @@ function actionFor(event: KeyboardEvent, hasTip: boolean): SessionAction | null 
 
   // With Shift the character changes, but not the key it is printed on.
   const digit = Number(/^(?:Digit|Numpad)(\d)$/.exec(event.code)?.[1]);
+  if (digit && colorMode) return COLORS.includes(digit) ? { type: "press-color", color: digit, typed: true } : null;
   if (digit) return { type: "press", digit, flip: event.shiftKey };
   switch (event.key) {
+    case "c":
+    case "C":
+      return { type: "set-color-mode", on: !colorMode };
     case "0":
     case "Backspace":
     case "Delete":

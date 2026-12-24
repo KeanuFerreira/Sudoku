@@ -1,11 +1,12 @@
-import { CELLS, has } from "../../engine/grid";
+import { cellName, CELLS, has } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
 import { MODE_INFO } from "../../engine/modes/modes";
 import { aDigit, capitalize } from "../../engine/techniques/words";
 import { conflictingCells, isGiven, isSolved, notesIn, rulesOf, wrongCells } from "../../game/game";
 import type { Game } from "../../game/game";
-import { digitsLeft } from "../../game/session";
+import { digitsLeft, focusedDigit } from "../../game/session";
 import type { Session, Settings } from "../../game/session";
+import { COLOR_NAMES } from "../board/colors";
 
 const HINTS = [
   "Tap a cell, or pick a digit first.",
@@ -31,7 +32,7 @@ const blockerIs = ({ game, blockers }: Session) => `${capitalize(aDigit(game.val
 
 /** One line that says what the next touch will do, so that no gesture has to be learned by accident. */
 export function statusOf(session: Session, settings: Settings): string {
-  const { game, selection, held, notesMode, blockedBy, shown } = session;
+  const { game, selection, held, notesMode, colorMode, blockedBy, shown } = session;
   const { mode = "classic" } = game.puzzle;
   if (isSolved(game)) return "Solved.";
   if (blockedBy === "twist") return twistReason(session);
@@ -43,6 +44,11 @@ export function statusOf(session: Session, settings: Settings): string {
     const isAnywhere = CELLS.some((cell) => game.values[cell] === shown || has(notesIn(game, cell), shown));
     return isAnywhere ? `Showing every ${shown} and every note of ${shown}.` : `No ${shown} on the board or in the notes yet.`;
   }
+  if (colorMode) {
+    if (selection.length > 1) return `${selection.length} cells selected. Pick a color for them.`;
+    if (selection.length && !focusedDigit(session)) return "Pick a color for this cell, or tap others.";
+    return game.colors.some(Boolean) ? "Tap to color a cell, again to clear it." : "Tap or drag over cells to color them.";
+  }
   if (held !== null) {
     if (!digitsLeft(game, held, settings)) return `Every ${held} is on the board.`;
     return notesMode ? `Tap or drag over cells to note ${held}.` : `${held} in hand. Tap cells to place it.`;
@@ -51,6 +57,12 @@ export function statusOf(session: Session, settings: Settings): string {
   if (selection.length === 1) return statusOfCell(session, settings, selection[0]);
   const hints = mode === "classic" ? HINTS : [MODE_INFO[mode].rule, ...HINTS];
   return hints[game.undoable.length % hints.length];
+}
+
+/** What the color pen has just done. For screen readers, which don't always read a cell again when its color changes. */
+export function newsOf({ event, game }: Session): string | null {
+  if (event?.kind !== "colored" || event.cell === null) return null;
+  return `${capitalize(cellName(event.cell))}: ${COLOR_NAMES[game.colors[event.cell]] || "no color"}.`;
 }
 
 function statusOfCell({ game, notesMode }: Session, settings: Settings, cell: number) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { newGame } from "../src/game/game";
 import { DEFAULT_SETTINGS, newSession, reduceSession } from "../src/game/session";
 import type { Session, SessionAction } from "../src/game/session";
-import { statusOf as statusWith } from "../src/ui/play/status";
+import { newsOf, statusOf as statusWith } from "../src/ui/play/status";
 import { puzzleFrom, samplePuzzle, SOLUTION } from "./helpers";
 
 const start = newSession(newGame(samplePuzzle));
@@ -15,6 +15,29 @@ const statusOf = (session: Session) => statusWith(session, DEFAULT_SETTINGS);
 const notes: SessionAction = { type: "set-notes-mode", on: true };
 const tap = (cell: number): SessionAction => ({ type: "tap", cell });
 const press = (digit: number): SessionAction => ({ type: "press", digit });
+
+describe("newsOf", () => {
+  const pen: SessionAction = { type: "set-color-mode", on: true };
+  const right: SessionAction = { type: "move", direction: "right" };
+
+  it("tells which color a cell has just got, or that it has lost it", () => {
+    const colored = play(pen, tap(2));
+    expect(newsOf(colored)).toBe("Row 1, column 3: orange.");
+    for (const action of [tap(2), { type: "undo" } as const, { type: "press-color", color: 1 } as const]) {
+      const session = playFrom(play(tap(2), pen, { type: "press-color", color: 1 }), action);
+      expect(newsOf(session)).toBe("Row 1, column 3: no color.");
+    }
+    expect(newsOf(playFrom(colored, right, { type: "press-color", color: 2, typed: true }))).toBe("Row 1, column 4: teal.");
+    expect(newsOf(playFrom(colored, right, right, { type: "press-color", color: 1, typed: true }, { type: "erase" })))
+      .toBe("Row 1, column 5: no color.");
+  });
+
+  it("says nothing new when only the selection moves, and nothing about digits", () => {
+    expect(newsOf(play(pen, tap(2), right))).toBe("Row 1, column 3: orange.");
+    expect(newsOf(play(tap(2), press(4)))).toBeNull();
+    expect(newsOf(start)).toBeNull();
+  });
+});
 
 describe("statusOf", () => {
   it("gives a different hint after each move while nothing is going on", () => {
@@ -75,6 +98,18 @@ describe("statusOf", () => {
     const drag: SessionAction[] = [{ type: "touch-start", cell: 2 }, { type: "touch-move", cell: 3 }, { type: "touch-end" }];
     expect(statusOf(play(...drag))).toBe("2 cells selected. Digits go in as notes.");
     expect(statusOf(play(notes, ...drag))).toBe("2 cells selected. Digits go in as notes.");
+  });
+
+  it("says what the color pen does, and how its color comes off", () => {
+    const pen: SessionAction = { type: "set-color-mode", on: true };
+    expect(statusOf(play(pen))).toBe("Tap or drag over cells to color them.");
+    expect(statusOf(play(press(5), pen))).toBe("Tap or drag over cells to color them.");
+    expect(statusOf(play(pen, tap(2)))).toBe("Tap to color a cell, again to clear it.");
+    expect(statusOf(play(tap(2), pen))).toBe("Pick a color for this cell, or tap others.");
+    expect(statusOf(play(tap(0), pen))).toBe("Tap or drag over cells to color them.");
+    const drag: SessionAction[] = [{ type: "touch-start", cell: 2 }, { type: "touch-move", cell: 3 }, { type: "touch-end" }];
+    expect(statusOf(play(...drag, pen))).toBe("2 cells selected. Pick a color for them.");
+    expect(statusOf(play(pen, { type: "show", digit: 5 }))).toBe("Showing every 5 and every note of 5.");
   });
 
   it("names the digit that is in the way of a note until the next move", () => {

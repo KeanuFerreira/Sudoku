@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { bit, CELLS, cellAt, digitsIn, has, maskOf } from "../src/engine/grid";
 import type { Cell, Digit } from "../src/engine/grid";
-import { fillNotes, isSolved, newGame, notesIn, wrongCells } from "../src/game/game";
+import { COLORS, fillNotes, isSolved, newGame, notesIn, wrongCells } from "../src/game/game";
+import type { Color } from "../src/game/game";
 import {
   canErase, DEFAULT_SETTINGS, digitsLeft, elapsedAt, line, lookOf, newSession, notedDigits, reduceSession, writesNotes,
 } from "../src/game/session";
@@ -35,6 +36,10 @@ const drag = (...cells: Cell[]): SessionAction[] => [
 const press = (digit: Digit, flip = false): SessionAction => ({ type: "press", digit, flip });
 const notesOn: SessionAction = { type: "set-notes-mode", on: true };
 const undo: SessionAction = { type: "undo" };
+const penOn: SessionAction = { type: "set-color-mode", on: true };
+const penOff: SessionAction = { type: "set-color-mode", on: false };
+const pick = (color: Color, typed = false): SessionAction => ({ type: "press-color", color, typed });
+const [orange, teal] = COLORS;
 
 const notesAt = (session: Session, cell: Cell) => digitsIn(notesIn(session.game, cell));
 const cellsNoting = (session: Session, digit: Digit) => CELLS.filter((cell) => has(notesIn(session.game, cell), digit));
@@ -443,7 +448,143 @@ describe("tips on screen", () => {
   });
 });
 
+describe("the color pen", () => {
+  const cellsIn = (session: Session, color: Color) => CELLS.filter((cell) => session.game.colors[cell] === color);
+  const inHand = act(fresh, [penOn]);
+
+  test("colors any cell with a tap, and a second tap takes the color off", () => {
+    const colored = act(inHand, [...tap(given), ...tap(a)]);
+    expect(cellsIn(colored, orange)).toEqual([given, a]);
+    expect(cellsIn(act(colored, tap(a)), orange)).toEqual([given]);
+    expect(cellsIn(act(inHand, [{ type: "tap", cell: a }]), orange)).toEqual([a]);
+    expect(colored.event?.kind).toBe("colored");
+  });
+
+  test("puts one color over another", () => {
+    const session = act(inHand, [...tap(a), ...tap(b), pick(teal), ...tap(a)]);
+    expect([cellsIn(session, orange), cellsIn(session, teal)]).toEqual([[b], [a]]);
+  });
+
+  test("colors every cell of a drag, printed ones too, in one undo step", () => {
+    const session = act(inHand, drag(given, c));
+    expect(cellsIn(session, orange)).toEqual([given, at(1, 2), a, b, at(1, 5), c]);
+    expect(session.game.undoable).toHaveLength(1);
+    expect(act(session, [undo]).game.colors).toEqual(fresh.game.colors);
+  });
+
+  test("takes its color off along a drag that starts on it, and leaves the others", () => {
+    const row = act(inHand, [...drag(given, c), pick(teal), ...tap(a), pick(orange)]);
+    const session = act(row, drag(given, c));
+    expect([cellsIn(session, orange), cellsIn(session, teal)]).toEqual([[], [a]]);
+  });
+
+  test("keeps the digit in view that was in hand, or in the selected cell", () => {
+    const lookOfOther5 = (session: Session) => lookOf(session, DEFAULT_SETTINGS)[at(8, 9)].background;
+    for (const before of [act(fresh, tap(given)), act(fresh, [press(5)]), act(fresh, [notesOn, press(5)])]) {
+      const session = act(before, [penOn, ...tap(a), ...drag(b, c), pick(teal), ...tap(at(8, 1))]);
+      expect([cellsIn(session, orange), cellsIn(session, teal)]).toEqual([[a, b, at(1, 5), c], [at(8, 1)]]);
+      expect(lookOfOther5(session)).toBe("same");
+      expect(lookOfOther5(act(session, [{ type: "ask-tip" }, { type: "dismiss-tip" }]))).toBe("same");
+      const { held, notesMode } = before;
+      const away = act(session, [penOff]);
+      expect(away).toMatchObject({ held, notesMode });
+      for (const later of [away, act(away, [penOn])]) expect(lookOfOther5(later)).toBe(held ? "same" : "plain");
+    }
+  });
+
+  test("lets go of selected cells once a finger colors, so that no later key ends up there", () => {
+    for (const before of [tap(a), tap(given), drag(a, b, c)]) {
+      const session = act(fresh, [...before, penOn, ...tap(at(5, 5)), pick(teal, true)]);
+      expect([cellsIn(session, orange), cellsIn(session, teal)]).toEqual([[at(5, 5)], []]);
+      expect(act(session, [penOff, press(8)])).toMatchObject({ held: 8, game: session.game });
+      expect(act(session, [{ type: "move", direction: "right" }]).selection).toEqual([at(5, 6)]);
+    }
+  });
+
+  test("colors several selected cells from the key, until a finger colors elsewhere", () => {
+    const several = act(fresh, [...drag(a, b, c), penOn]);
+    const colored = act(several, [pick(teal)]);
+    expect(cellsIn(colored, teal)).toEqual([a, b, at(1, 5), c].filter((cell) => !fresh.game.givens[cell]));
+    expect(cellsIn(act(colored, [pick(teal)]), teal)).toEqual([]);
+    const moved = act(colored, [...tap(given), pick(orange)]);
+    expect(moved.selection).toEqual([]);
+    expect([cellsIn(moved, teal), cellsIn(moved, orange)]).toEqual([[...cellsIn(colored, teal), given].sort((x, y) => x - y), []]);
+  });
+
+  test("colors one selected cell from the key, but one with a digit only from a keyboard", () => {
+    for (const [cell, typed] of [[a, false], [a, true], [given, true]] as const) {
+      const colored = act(fresh, [...tap(cell), penOn, pick(teal, typed)]);
+      expect([cellsIn(colored, teal), colored.selection]).toEqual([[cell], [cell]]);
+      expect(cellsIn(act(colored, [pick(orange, typed)]), orange)).toEqual([cell]);
+      expect(act(colored, [pick(teal, typed)]).game.colors).toEqual(fresh.game.colors);
+    }
+    for (const before of [act(fresh, tap(given)), fresh]) {
+      expect(act(before, [penOn, pick(teal)])).toMatchObject({ game: fresh.game, selection: before.selection, color: teal });
+    }
+  });
+
+  test("helps to look for the mistake on a full board, without the tip opening again", () => {
+    const full = act(almostSolved(a, b), [...tap(a), press(4), ...tap(b), press(4)], lenient);
+    expect(full.tip?.tip.kind).toBe("mistakes");
+    const colored = act(full, [{ type: "dismiss-tip" }, penOn, ...drag(given, c)], lenient);
+    expect(cellsIn(colored, orange)).toEqual([given, at(1, 2), a, b, at(1, 5), c]);
+    expect(act(colored, [undo, { type: "redo" }, { type: "clear-colors" }], lenient).tip).toBeNull();
+  });
+
+  test("erases colors and nothing else", () => {
+    const written = act(fresh, [...tap(a), press(4), penOn, pick(teal, true)]);
+    const erased = act(written, [{ type: "erase" }]);
+    expect([erased.game.values[a], erased.game.colors[a]]).toEqual([4, 0]);
+    expect(act(erased, [{ type: "erase" }]).game).toBe(erased.game);
+    expect(act(written, [penOff, { type: "erase" }]).game).toMatchObject({ values: fresh.game.values, colors: written.game.colors });
+    expect(act(written, [{ type: "clear-colors" }]).game.colors).toEqual(fresh.game.colors);
+  });
+
+  test("goes away for digits or notes, and keeps its color for the next time", () => {
+    const session = act(fresh, [notesOn, penOn, pick(teal)]);
+    expect([session.colorMode, session.notesMode]).toEqual([true, true]);
+    for (const [action, notesMode] of [[penOff, true], [notesOn, true], [{ type: "set-notes-mode", on: false }, false]] as const) {
+      expect(act(session, [action])).toMatchObject({ colorMode: false, notesMode, color: teal });
+    }
+  });
+
+  test("closes a tip like any touch, but goes on with what was in use", () => {
+    const asked = act(fresh, [press(5), penOn, { type: "ask-tip" }]);
+    for (const touch of [tap(a), [{ type: "tap", cell: a } as const]]) {
+      const session = act(asked, touch);
+      expect(session).toMatchObject({ tip: null, held: 5, colorMode: true });
+      expect(cellsIn(session, orange)).toEqual([a]);
+    }
+  });
+
+  test("is started over with the puzzle", () => {
+    const session = act(inHand, [pick(teal), ...tap(a), { type: "restart" }]);
+    expect({ ...session, runningSince: null }).toEqual(fresh);
+  });
+});
+
 describe("the look of the board", () => {
+  test("shows a color over the shading, and which cell is selected", () => {
+    const session = act(fresh, [penOn, ...drag(a, c), penOff, ...tap(a)]);
+    const looks = lookOf(session, DEFAULT_SETTINGS);
+    expect(looks[a]).toMatchObject({ color: orange, background: "selected" });
+    expect(looks[c]).toMatchObject({ color: orange, background: "peer" });
+    expect(looks[given].color).toBe(0);
+  });
+
+  test("puts colors aside for what has to stand out, for tips, and once the puzzle is solved", () => {
+    const colored = act(fresh, [penOn, ...drag(given, at(1, 9)), penOff]);
+    const colorsIn = (session: Session) => CELLS.filter((cell) => lookOf(session, DEFAULT_SETTINGS)[cell].color);
+    expect(colorsIn(colored)).toHaveLength(9);
+    // The 5 stands in the way of a note, and is pointed out when held.
+    expect(colorsIn(act(colored, [notesOn, ...tap(a), press(5)]))).not.toContain(given);
+    expect(colorsIn(act(colored, [{ type: "show", digit: 5 }]))).not.toContain(given);
+    expect(colorsIn(act(colored, [{ type: "ask-tip" }]))).toEqual([]);
+    const solved = act(act(almostSolved(a), [penOn, ...drag(given, c), penOff]), [...tap(a), press(right(a))]);
+    expect(isSolved(solved.game)).toBe(true);
+    expect(colorsIn(solved)).toEqual([]);
+  });
+
   test("shades what the selected cell sees, and the same digits", () => {
     const looks = lookOf(act(fresh, tap(given)), DEFAULT_SETTINGS);
     expect(looks[given].background).toBe("selected");
@@ -505,6 +646,11 @@ describe("holding a digit", () => {
       "another digit in hand": act(written, [press(6)]),
       "the same digit in hand for notes": act(written, [notesOn, press(4)]),
       "another digit in hand for notes": act(written, [notesOn, press(6)]),
+      "the color pen": act(written, [penOn]),
+      "the color pen and one cell": act(written, [...tap(b), penOn]),
+      "the color pen and several cells": act(written, [...drag(b, c), penOn]),
+      "the color pen and a digit in hand": act(written, [press(6), penOn]),
+      "the color pen over its color": act(written, [penOn, ...drag(given, a)]),
       "something to redo": act(written, [...tap(b), press(6), undo, { type: "deselect" }, press(4)]),
     };
 
@@ -522,7 +668,7 @@ describe("holding a digit", () => {
     });
 
     test("becomes a drag like any other when the finger moves on", () => {
-      for (const before of Object.values(states).filter(({ held, notesMode }) => held === null || notesMode)) {
+      for (const before of Object.values(states).filter(({ held, notesMode, colorMode }) => held === null || notesMode || colorMode)) {
         for (const cell of [a, given]) {
           const session = act(before, [start(cell), hold, moveTo(b), moveTo(c), lift]);
           expect({ ...session, event: null }).toEqual({ ...act(before, drag(cell, b, c)), event: null });
@@ -536,8 +682,9 @@ describe("holding a digit", () => {
         const closed = act(asked, [{ type: "dismiss-tip" }]);
         const session = act(asked, [start(a), hold]);
         expect({ ...act(session, [lift]), shown: null, event: null }).toEqual({ ...closed, event: null });
-        // The tip had put the digit in hand aside, so this finger is selecting.
-        expect(act(session, [moveTo(b), moveTo(c), lift]).selection).toEqual(act(asked, drag(a, b, c)).selection);
+        // The tip had put the digit in hand aside, so this finger is selecting, or coloring.
+        const [moved, dragged] = [act(session, [moveTo(b), moveTo(c), lift]), act(asked, drag(a, b, c))];
+        expect([moved.selection, moved.game.colors]).toEqual([dragged.selection, dragged.game.colors]);
       }
     });
 
@@ -592,9 +739,9 @@ function* randomActions(seed: number, count: number): Generator<SessionAction> {
     const direction = (["up", "down", "left", "right"] as const)[random(4)];
     const others = [
       "touch-end", "erase", "undo", "redo", "undo", "deselect", "ask-tip", "advance-tip", "dismiss-tip", "fill-notes",
-      "clear-notes", "resume", "pause",
+      "clear-notes", "clear-colors", "resume", "pause",
     ] as const;
-    const kind = random(18);
+    const kind = random(20);
     if (kind < 3) yield { type: "touch-start", cell };
     else if (kind < 6) yield { type: "touch-move", cell };
     else if (kind < 7) yield { type: "tap", cell };
@@ -603,11 +750,15 @@ function* randomActions(seed: number, count: number): Generator<SessionAction> {
     else if (kind < 13) yield { type: "set-notes-mode", on: !random(2) };
     else if (kind < 14) yield { type: "show", digit: random(9) + 1 };
     else if (kind < 15) yield { type: "hold" };
+    else if (kind < 16) yield { type: "set-color-mode", on: random(3) > 0 };
+    else if (kind < 17) yield pick(random(COLORS.length) + 1, !random(2));
     else yield { type: others[random(others.length)] };
   }
 }
 
 describe("whatever is pressed", () => {
+  const onBoard = ({ values, notes, colors }: Session["game"]) => [values, notes, colors];
+
   test.each(["instant", "conflicts", "never"] as const)("the game stays sound (%s)", (mistakes) => {
     for (let seed = 1; seed <= 12; seed++) {
       let session = fresh;
@@ -624,17 +775,19 @@ describe("whatever is pressed", () => {
         id = session.event?.id ?? 0;
         if (game.undoable.length > before.game.undoable.length && action.type !== "redo") {
           const back = reduceSession(session, undo, DEFAULT_SETTINGS, now).game;
-          if (!isSolved(game)) expect([back.values, back.notes]).toEqual([before.game.values, before.game.notes]);
+          if (!isSolved(game)) expect(onBoard(back)).toEqual(onBoard(before.game));
         }
+        // A step that both writes and colors could not be read back.
+        expect(game.undoable.at(-1)?.every((change, _, [first]) => change.length === first.length) ?? true).toBe(true);
       }
       let { game } = session;
       const end = game;
       while (game.undoable.length) game = reduceSession({ ...session, game }, undo, DEFAULT_SETTINGS, now).game;
-      expect([game.values, game.notes]).toEqual([fresh.game.values, fresh.game.notes]);
+      expect(onBoard(game)).toEqual(onBoard(fresh.game));
       while (game.redoable.length > end.redoable.length) {
         game = reduceSession({ ...session, game }, { type: "redo" }, DEFAULT_SETTINGS, now).game;
       }
-      expect([game.values, game.notes]).toEqual([end.values, end.notes]);
+      expect(onBoard(game)).toEqual(onBoard(end));
     }
   });
 });

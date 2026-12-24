@@ -7,7 +7,7 @@ import { ModePicture } from "../modes/ModePicture";
 import { hrefFor, previousRoute } from "../router";
 import { TECHNIQUE_TEXTS } from "./content";
 import { Chevron, GuideBar } from "./GuideBar";
-import { DragPicture, PaintPicture, PlacingPicture } from "./NotesPictures";
+import { ColorsPicture, DragPicture, PaintPicture, PlacingPicture } from "./NotesPictures";
 import "./guide.css";
 
 export function GuidePage() {
@@ -21,6 +21,7 @@ export function GuidePage() {
           <HowToPlay />
           <SeeingADigit />
           <WritingNotes />
+          <ColoringCells />
           <AskingForTips />
           <GameModes />
           <Shortcuts />
@@ -106,6 +107,30 @@ const WritingNotes = () => (
   </section>
 );
 
+const ColoringCells = () => (
+  <section className="guide-section">
+    <h2>Coloring cells</h2>
+    <p>
+      Colors show you which cells belong together and change nothing else. Turn on Colors, pick one and tap cells or
+      drag over them. The same color again takes it off.
+    </p>
+    <ul className="guide-ways">
+      <li className="has-picture">
+        <ColorsPicture />
+        <div>
+          <h3>Follow one digit</h3>
+          <p>
+            With no cell selected, press the digit, then turn on Colors. Its notes stay lit while you color the places
+            where it can go.{" "}
+            <a href={hrefFor({ page: "technique", technique: "simple-coloring" })}>{TECHNIQUES["simple-coloring"].name}</a>{" "}
+            shows what that tells you.
+          </p>
+        </div>
+      </li>
+    </ul>
+  </section>
+);
+
 const AskingForTips = () => (
   <section className="guide-section">
     <h2>Asking for a tip</h2>
@@ -144,6 +169,8 @@ const SHORTCUTS: [keys: string[], action: string][] = [
   [["1", "to", "9"], "Write a digit"],
   [["Shift", "1", "to", "9"], "Note a digit"],
   [["N"], "Turn Notes on or off"],
+  [["C"], "Turn Colors on or off"],
+  [["1", "to", "4"], "Color a cell, with Colors on"],
   [["Arrows"], "Move to another cell"],
   [["Shift", "Arrows"], "Select more cells"],
   [["Backspace"], "Erase"],

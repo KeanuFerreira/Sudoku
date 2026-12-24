@@ -7,6 +7,7 @@ A sudoku app for phone and tablet that runs in the browser: <https://keanuferrei
 - Tips that explain the next step instead of just giving a digit away, with a guide to all 27 techniques.
 - Quick notes: drag across cells to note them together, or fill them all in.
 - Hold a digit to light up every one of it, and every note of it.
+- Four colors to mark cells with, for following a chain. They differ in pattern too, not by color alone.
 - Works offline. Nothing leaves the device.
 
 To keep it on an iPhone or iPad, open the link in Safari, tap Share and choose Add to Home Screen.

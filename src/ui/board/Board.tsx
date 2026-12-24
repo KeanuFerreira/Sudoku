@@ -8,6 +8,8 @@ import { describeMark, holdsSum } from "../modes/describeMark";
 import { Marks } from "../modes/Marks";
 import "./Board.css";
 import { BoxLines } from "./BoxLines";
+import "./colors.css";
+import { COLOR_NAMES } from "./colors";
 
 interface BoardProps extends Omit<ComponentProps<"div">, "children"> {
   looks: readonly CellLook[];
@@ -72,7 +74,8 @@ const CellSquare = memo(
         data-row={row}
         data-column={column}
         data-background={look.background}
-        aria-label={[describeCell(cell, look), twist && describeMark(cell, twist)].filter(Boolean).join(", ")}
+        data-color={COLOR_NAMES[look.color] || undefined}
+        aria-label={[describeCell(cell, look), COLOR_NAMES[look.color], twist && describeMark(cell, twist)].filter(Boolean).join(", ")}
         aria-selected={isSelected}
         tabIndex={tabIndex}
         style={{ "--wave": row + column } as CSSProperties}

@@ -14,6 +14,7 @@
   --pen: #2b45c4;
   --on-pen: #ffffff;
   --red: #c0271c;
+  --red-strong: #ac2018; /* On shaded and colored cells. */
   --rule: #c9cecb;
   --rule-strong: #3a4145;
 
@@ -26,6 +27,12 @@
   --marker-target: #ffd21f;
   --marker-other: #a9dcc3;
   --on-marker: #15191c;
+  --orange: #ffcb8c;
+  --teal: #8fe3df;
+  --pink: #fdc3df;
+  --purple: #dcc8ff;
+  --paper: rgb(255 255 255 / 0.55); /* In the patterns of those four. */
+  --rule-on-color: rgb(21 25 28 / 0.22);
 
   --font: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
   --radius: 12px;
@@ -52,6 +59,7 @@
     --pen: #a5b6ff;
     --on-pen: #10142a;
     --red: #ff8f84;
+    --red-strong: #ff9c92;
     --rule: #363c44;
     --rule-strong: #8b949d;
 
@@ -64,6 +72,12 @@
     --marker-target: #ffd84d;
     --marker-other: #6fbf9a;
     --on-marker: #15191c;
+    --orange: #693f0c;
+    --teal: #035250;
+    --pink: #7a2a53;
+    --purple: #543880;
+    --paper: rgb(29 33 38 / 0.55);
+    --rule-on-color: rgb(240 242 244 / 0.22);
     --shadow: none;
   }
 }

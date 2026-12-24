@@ -12,9 +12,15 @@ import type { Rules } from "../engine/rules";
 
 /** What one move did to one cell, so it can be undone and redone. Saved after every move, so it is kept short. */
 type CellChange = readonly [cell: Cell, oldValue: number, oldNotes: Mask, newValue: number, newNotes: Mask];
-type Move = readonly CellChange[];
+/** The same for a move of the color pen, which leaves digits and notes alone. */
+type ColorChange = readonly [cell: Cell, oldColor: number, newColor: number];
+type Move = readonly CellChange[] | readonly ColorChange[];
 /** Far more than a puzzle takes, but it stops the saved game from growing without end. */
 const MOST_MOVES = 500;
+
+/** 1...4 */
+export type Color = number;
+export const COLORS: readonly Color[] = [1, 2, 3, 4];
 
 /** A puzzle being played. Immutable: every change returns a new game, or the same one when nothing changed. */
 export interface Game {
@@ -24,6 +30,8 @@ export interface Game {
   readonly values: Values;
   /** 81 digit sets. Notes under a digit are kept, so erasing the digit brings them back. */
   readonly notes: readonly Mask[];
+  /** What the player has colored, 0 for no color. Only a reminder: nothing in the game depends on it. */
+  readonly colors: readonly number[];
   readonly undoable: readonly Move[];
   readonly redoable: readonly Move[];
   /** Milliseconds played, not counting the stretch running now. */
@@ -42,6 +50,7 @@ export function newGame(puzzle: Puzzle): Game {
     solution: parseGrid(puzzle.solution),
     values: givens,
     notes: CELLS.map(() => 0),
+    colors: CELLS.map(() => 0),
     undoable: [],
     redoable: [],
     elapsed: 0,
@@ -79,11 +88,15 @@ export const notableCells = (game: Game, digit: Digit, cells: readonly Cell[]) =
  */
 export function crossedOut(game: Game): Mask[] {
   const shown = CELLS.map(() => 0);
-  for (const [cell, , oldNotes, , newNotes] of game.undoable.flat()) {
+  for (const [cell, , oldNotes, , newNotes] of writingMoves(game).flat()) {
     shown[cell] = newNotes && shown[cell] | oldNotes | newNotes;
   }
   return shown.map((mask, cell) => mask & ~game.notes[cell]);
 }
+
+const isColoring = (move: Move): move is readonly ColorChange[] => move[0]?.length === 3;
+/** The moves that say something about digits and notes. */
+const writingMoves = (game: Game) => game.undoable.filter((move): move is readonly CellChange[] => !isColoring(move));
 
 // Changing
 
@@ -175,7 +188,7 @@ function ruledOutNotes(game: Game): Mask[] {
   const missing = CELLS.map(() => 0);
   /** What the notes have shown since they were last empty. */
   const shown = CELLS.map(() => 0);
-  for (const move of game.undoable) {
+  for (const move of writingMoves(game)) {
     const isByHand = move.every(([, oldValue, , newValue]) => oldValue === newValue);
     /** Only filling and clearing all notes list every cell. */
     const isFilling = move.length === CELLS.length && move.some(([, , , , newNotes]) => newNotes);
@@ -213,11 +226,28 @@ const without = (values: Values, cells: readonly Cell[]): Values =>
 
 export const clearNotes = (game: Game) => change(game, (_, notes) => void notes.fill(0), { listAll: true });
 
+/**
+ * Colors some cells, or takes that color off where they have it. Any cell will do, the printed ones too.
+ * `joinLast` folds the change into the latest undo step, for painting with one drag.
+ */
+export const setColor = (game: Game, color: Color, on: boolean, cells: readonly Cell[], joinLast = false): Game =>
+  recolor(game, on ? color : 0, on ? cells : cells.filter((cell) => game.colors[cell] === color), joinLast);
+
+export const clearColors = (game: Game, cells: readonly Cell[] = CELLS) => recolor(game, 0, cells);
+
+function recolor(game: Game, color: number, cells: readonly Cell[], joinLast = false): Game {
+  const changed = cells.filter((cell) => game.colors[cell] !== color);
+  if (!changed.length) return game;
+  const colors = [...game.colors];
+  for (const cell of changed) colors[cell] = color;
+  return addMove({ ...game, colors }, changed.map((cell): ColorChange => [cell, game.colors[cell], color]), joinLast);
+}
+
 export function undo(game: Game): Game {
   const move = game.undoable.at(-1);
   if (!move) return game;
   return {
-    ...replay(game, [...move].reverse(), "before"),
+    ...replay(game, move, "before"),
     undoable: game.undoable.slice(0, -1),
     redoable: [...game.redoable, move],
   };
@@ -233,11 +263,18 @@ export function redo(game: Game): Game {
   };
 }
 
+/** Goes back to before a move, or on to after it. A move that joined several can list a cell more than once. */
 function replay(game: Game, move: Move, side: "before" | "after"): Game {
+  const isBack = side === "before";
+  if (isColoring(move)) {
+    const colors = [...game.colors];
+    for (const [cell, oldColor, newColor] of isBack ? [...move].reverse() : move) colors[cell] = isBack ? oldColor : newColor;
+    return { ...game, colors };
+  }
   const values = [...game.values];
   const notes = [...game.notes];
-  for (const [cell, oldValue, oldNotes, newValue, newNotes] of move) {
-    [values[cell], notes[cell]] = side === "before" ? [oldValue, oldNotes] : [newValue, newNotes];
+  for (const [cell, oldValue, oldNotes, newValue, newNotes] of isBack ? [...move].reverse() : move) {
+    [values[cell], notes[cell]] = isBack ? [oldValue, oldNotes] : [newValue, newNotes];
   }
   return { ...game, values, notes };
 }
@@ -258,9 +295,14 @@ function change(game: Game, edit: (values: number[], notes: number[]) => void, {
   const move = (listAll ? CELLS : changed).map(
     (cell): CellChange => [cell, game.values[cell], game.notes[cell], values[cell], notes[cell]],
   );
+  return addMove({ ...game, values, notes }, move, joinLast);
+}
+
+/** Notes how to take a change back. Only a drag joins the latest move, and it goes on with what it began: writing or coloring. */
+function addMove(game: Game, move: Move, joinLast = false): Game {
   const last = joinLast ? game.undoable.at(-1) : undefined;
-  const undoable = last ? [...game.undoable.slice(0, -1), [...last, ...move]] : [...game.undoable, move];
-  return { ...game, values, notes, undoable: undoable.slice(-MOST_MOVES), redoable: [] };
+  const undoable = last ? [...game.undoable.slice(0, -1), [...last, ...move] as Move] : [...game.undoable, move];
+  return { ...game, undoable: undoable.slice(-MOST_MOVES), redoable: [] };
 }
 
 // Saving
@@ -274,13 +316,15 @@ export const toSaved = ({ givens, solution, ...saved }: Game): SavedGame => save
 export function fromSaved(saved: unknown): Game | null {
   if (!isRecord(saved) || !isPuzzle(saved.puzzle)) return null;
   const fresh = newGame(saved.puzzle);
-  const { values, notes, undoable, redoable, elapsed, mistakes, tips } = saved;
+  // Older versions had no colors.
+  const { values, notes, colors = fresh.colors, undoable, redoable, elapsed, mistakes, tips } = saved;
   const isIntact =
     isList(values, isValue) && values.length === 81 && fresh.givens.every((given, cell) => !given || values[cell] === given) &&
     isList(notes, isMask) && notes.length === 81 &&
+    isList(colors, isColor) && colors.length === 81 &&
     isList(undoable, isMove) && isList(redoable, isMove) &&
     isCount(elapsed) && isCount(mistakes) && isCount(tips);
-  return isIntact ? { ...fresh, values, notes, undoable, redoable, elapsed, mistakes, tips } : null;
+  return isIntact ? { ...fresh, values, notes, colors, undoable, redoable, elapsed, mistakes, tips } : null;
 }
 
 export function isPuzzle(value: unknown): value is Puzzle {
@@ -320,10 +364,13 @@ export const isCount = (value: unknown): value is number => Number.isFinite(valu
 const isUpTo = (most: number) => (value: unknown): value is number => isCount(value) && Number.isInteger(value) && value <= most;
 const isValue = isUpTo(9);
 const isMask = isUpTo(ALL_DIGITS);
+const isColor = isUpTo(COLORS.length);
 const isCell = isUpTo(80);
 const isList = <T>(value: unknown, isItem: (item: unknown) => item is T): value is T[] =>
   Array.isArray(value) && value.every(isItem);
-const isMove = (value: unknown): value is Move => isList(value, isCellChange);
+const isMove = (value: unknown): value is Move => isList(value, isCellChange) || isList(value, isColorChange);
 const isCellChange = (value: unknown): value is CellChange =>
   Array.isArray(value) && value.length === 5 && isCell(value[0]) &&
   isValue(value[1]) && isMask(value[2]) && isValue(value[3]) && isMask(value[4]);
+const isColorChange = (value: unknown): value is ColorChange =>
+  Array.isArray(value) && value.length === 3 && isCell(value[0]) && isColor(value[1]) && isColor(value[2]);

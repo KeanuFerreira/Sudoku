@@ -8,13 +8,13 @@
   .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) {
     --cell-peer: #eaf0fe;
     --pencil: #555c63;
-    --red: #ac2018;
+    --red: var(--red-strong);
   }
 }
 @media (prefers-color-scheme: dark) {
   .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) {
     --cell-peer: #252e44;
-    --red: #ff9c92;
+    --red: var(--red-strong);
   }
   /* White ink would vanish on the bright yellow of a tip. This blend mode darkens there. */
   .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) .marks { mix-blend-mode: exclusion; }

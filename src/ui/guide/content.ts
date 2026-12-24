@@ -146,7 +146,7 @@ export const TECHNIQUE_TEXTS: Record<Technique, TechniqueText> = {
   "simple-coloring": {
     summary: "Two colors for one digit, and only one color is right",
     idea: "Follow one digit. When a row, column or box has only two places for it, one of them is right and the other is wrong, so give them two different colors. Go on from place to place in the same way. In the end one whole color is right and the other is wrong, even though you don't know which.",
-    spot: "Pick a digit with many pairs of places and color along them. If two places of the same color share a row, column or box, that color is wrong and all of it can go. If another cell shares a row, column or box with both colors, it can't have the digit, because one of the two is right.",
+    spot: "Pick a digit with many pairs of places, turn on Colors and color along them. If two places of the same color share a row, column or box, that color is wrong and all of it can go. If another cell shares a row, column or box with both colors, it can't have the digit, because one of the two is right.",
     yellow: "One color",
     green: "The other color",
   },

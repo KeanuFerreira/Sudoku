@@ -7,7 +7,7 @@ import type { Level } from "../src/engine/level";
 import { isSolved } from "../src/game/game";
 import { makePuzzle } from "../src/game/makePuzzle";
 import { DEFAULT_SETTINGS, elapsedAt } from "../src/game/session";
-import { KEY, OLD_KEY, Store } from "../src/game/store";
+import { KEY, Store } from "../src/game/store";
 import type { StoreOptions } from "../src/game/store";
 import { samplePuzzle, SOLUTION } from "./helpers";
 
@@ -86,8 +86,11 @@ describe("remembering", () => {
     store.play({ type: "tap", cell: 2 });
     clock.now = 5000;
     store.play({ type: "press", digit: 4 });
+    store.play({ type: "set-color-mode", on: true });
+    store.play({ type: "tap", cell: 3 });
 
     const { session, settings } = open().getState();
+    expect(session!.game.colors[3]).not.toBe(0);
     expect(settings).toEqual({ ...DEFAULT_SETTINGS, mistakes: "conflicts", showTimer: false });
     expect(session!.game).toEqual({ ...store.getState().session!.game, elapsed: 4000 });
     expect(session!.runningSince).toBeNull();
@@ -188,22 +191,43 @@ describe("two tabs", () => {
     expect(open().getState().session!.game.puzzle.id).toBe("hard-1");
   });
 
-  test("one from before the game modes is read, but can't write over the new version's progress", () => {
+  test("colors go along, and so does the pen", () => {
+    const { store, open } = setUp();
+    store.begin(samplePuzzle);
+    const other = open();
+    store.play({ type: "set-color-mode", on: true });
+    store.play({ type: "press-color", color: 2 });
+    other.play({ type: "set-color-mode", on: true });
+    other.play({ type: "tap", cell: 2 });
+    store.refresh();
+    expect(store.getState().session).toMatchObject({ colorMode: true, color: 2 });
+    expect(store.getState().session!.game.colors).toEqual(other.getState().session!.game.colors);
+  });
+
+  // Written out, because this is where players still have their progress.
+  test.each(["sudoku-2", "sudoku"])("one that still saves under %s is read, but can't write over the new version's progress", (oldKey) => {
     const { storage, open } = setUp();
     const before = JSON.stringify({ version: 1, game: null, settings: { showTimer: false }, records: { easy: { solved: 3, best: 90_000 } }, stock: {} });
-    storage.setItem(OLD_KEY, before);
+    storage.setItem(oldKey, before);
     const store = open();
     expect(store.getState()).toMatchObject({ mode: "classic", settings: { showTimer: false }, records: { easy: { solved: 3 } } });
     store.begin({ ...samplePuzzle, id: "new" });
-    expect(storage.getItem(OLD_KEY)).toBe(before);
+    expect(storage.getItem(oldKey)).toBe(before);
 
     // The old tab goes on, and knows nothing of all this.
-    storage.setItem(OLD_KEY, JSON.stringify({ version: 1, game: null, settings: {}, records: {}, stock: {} }));
+    storage.setItem(oldKey, JSON.stringify({ version: 1, game: null, settings: {}, records: {}, stock: {} }));
     for (const tab of [store, open()]) {
       tab.refresh();
       expect(tab.getState()).toMatchObject({ settings: { showTimer: false }, records: { easy: { solved: 3 } } });
       expect(tab.getState().session!.game.puzzle.id).toBe("new");
     }
+  });
+
+  test("of the old versions, the later one counts", () => {
+    const { storage, open } = setUp();
+    storage.setItem("sudoku-2", JSON.stringify({ version: 1, records: { easy: { solved: 9, best: null } } }));
+    storage.setItem("sudoku", JSON.stringify({ version: 1, records: { easy: { solved: 8, best: null } } }));
+    expect(open().getState().records.easy!.solved).toBe(9);
   });
 });
 

@@ -197,6 +197,8 @@ test("the guide explains every mode", async ({ page }) => {
 async function expectAccessible(page: Page) {
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
+    // Keys fade to their new color. On the way there, it can come too close to the color of their text.
+    await page.evaluate(() => Promise.all(document.getAnimations().map((fade) => fade.finished)).then(() => {}));
     const axe = new AxeBuilder({ page })
       // It reads a cell's notes as one number, "235", and misses that in the label "notes 2 3 5".
       .disableRules("label-content-name-mismatch");
@@ -218,6 +220,14 @@ for (const mode of TWIST_MODES) {
     await expectAccessible(page);
   });
 }
+
+test("a board with every color on it and the color pen are accessible", async ({ page }) => {
+  const game = fillNotes(newGame(samplePuzzle));
+  await open(page, "#/play", { game: { ...game, colors: game.colors.map((_, at) => at % 5) } });
+  await page.getByRole("button", { name: "Colors", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: /, purple$/ })).toHaveCount(16);
+  await expectAccessible(page);
+});
 
 test("the home page with a twist to continue and the rule dialog are accessible", async ({ page }) => {
   await open(page, "#/", { mode: "knight", game: newGame(knight) });

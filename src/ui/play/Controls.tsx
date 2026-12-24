@@ -1,8 +1,12 @@
 import type { ReactNode } from "react";
 import { DIGITS, has } from "../../engine/grid";
 import type { Digit } from "../../engine/grid";
+import { capitalize } from "../../engine/techniques/words";
+import { COLORS } from "../../game/game";
+import type { Color } from "../../game/game";
 import { canErase, digitsLeft, notedDigits, writesNotes } from "../../game/session";
 import type { Session, SessionAction, Settings } from "../../game/session";
+import { COLOR_NAMES } from "../board/colors";
 import { store, useApp } from "../store";
 import { EraseIcon, FillNotesIcon, RedoIcon, TipIcon, UndoIcon } from "./icons";
 import { statusOf } from "./status";
@@ -12,7 +16,7 @@ import { usePress } from "./usePress";
 /** Everything below or beside the board. Stays in place, unseen, while a tip covers it. */
 export function Controls({ session, isCovered }: { session: Session; isCovered: boolean }) {
   const settings = useApp((state) => state.settings);
-  const { game } = session;
+  const { game, colorMode } = session;
   const isNotes = writesNotes(session);
   return (
     <div className="play-controls" inert={isCovered}>
@@ -24,10 +28,11 @@ export function Controls({ session, isCovered }: { session: Session; isCovered: 
         <Action label="Tip" icon={<TipIcon />} type="ask-tip" />
       </div>
       <div className="play-modes" role="group" aria-label="Write">
-        <Mode label="Digits" toNotes={false} isOn={!isNotes} />
-        <Mode label="Notes" toNotes isOn={isNotes} />
+        <Mode label="Digits" mode="digits" isOn={!colorMode && !isNotes} />
+        <Mode label="Notes" mode="notes" isOn={!colorMode && isNotes} />
+        <Mode label="Colors" mode="colors" isOn={colorMode} />
       </div>
-      <Keypad session={session} settings={settings} isNotes={isNotes} />
+      {colorMode ? <Palette session={session} /> : <Keypad session={session} settings={settings} isNotes={isNotes} />}
     </div>
   );
 }
@@ -49,8 +54,8 @@ function Action({ label, icon, type, disabled }: ActionProps) {
   );
 }
 
-function Mode({ label, toNotes, isOn }: { label: string; toNotes: boolean; isOn: boolean }) {
-  const { handlers } = usePress(() => switchMode(toNotes));
+function Mode({ label, mode, isOn }: { label: string; mode: Parameters<typeof switchMode>[0]; isOn: boolean }) {
+  const { handlers } = usePress(() => switchMode(mode));
   return <button type="button" aria-pressed={isOn} {...handlers}>{label}</button>;
 }
 
@@ -85,6 +90,35 @@ function EraseKey({ disabled }: { disabled: boolean }) {
     <button type="button" className={`play-key play-erase${isDown ? " is-down" : ""}`} disabled={disabled} {...handlers}>
       <EraseIcon />
       <span className="play-key-label">Erase</span>
+    </button>
+  );
+}
+
+/** The color pen in place of the digits. */
+function Palette({ session: { game, color } }: { session: Session }) {
+  const { isDown, handlers } = usePress(() => store.play({ type: "clear-colors" }));
+  return (
+    <div className="play-keypad is-palette" role="group" aria-label="Colors">
+      {COLORS.map((other) => <ColorKey key={other} color={other} isPicked={other === color} />)}
+      <button
+        type="button" className={`play-key play-clear${isDown ? " is-down" : ""}`}
+        disabled={!game.colors.some(Boolean)} {...handlers}
+      >
+        Clear all colors
+      </button>
+    </div>
+  );
+}
+
+function ColorKey({ color, isPicked }: { color: Color; isPicked: boolean }) {
+  const { isDown, handlers } = usePress(() => store.play({ type: "press-color", color }));
+  const name = COLOR_NAMES[color];
+  return (
+    <button
+      type="button" className={`play-key${isPicked ? " is-picked" : ""}${isDown ? " is-down" : ""}`}
+      aria-label={capitalize(name)} aria-pressed={isPicked} {...handlers}
+    >
+      <span className="play-color" data-color={name} />
     </button>
   );
 }

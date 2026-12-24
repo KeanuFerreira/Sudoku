@@ -294,6 +294,76 @@ test("takes a digit in hand to place it or to note it in many cells", async ({ p
   await reads(page, 11, "empty");
 });
 
+test("colors cells while a digit stays in view, and undoes and keeps the colors", async ({ page }) => {
+  await open(page);
+  await key(page, 5).click();
+  await button(page, "Colors").click();
+  await expect(page.getByText("Tap or drag over cells to color them.")).toBeVisible();
+  await expect(button(page, "Clear all colors")).toBeDisabled();
+  // Not everyone can tell the colors apart, so each has a pattern of its own.
+  const patterns = await page.locator(".play-color").evaluateAll((colors) => colors.map((color) => getComputedStyle(color).backgroundImage));
+  expect(patterns).not.toContain("none");
+  expect(new Set(patterns).size).toBe(4);
+  await drag(page, cell(page, 0), cell(page, 2));
+  await button(page, "Teal").click();
+  await cell(page, 2).click();
+  await reads(page, 0, "5, given, orange");
+  await reads(page, 2, "empty, teal");
+  expect(await background(page, 14)).toBe("same");
+
+  await button(page, "Tip").click();
+  await reads(page, 2, "empty");
+  await button(page, "Close tip").click();
+  await reads(page, 2, "empty, teal");
+  await page.reload();
+  await reads(page, 2, "empty, teal");
+  await button(page, "Undo").click();
+  await reads(page, 2, "empty, orange");
+  await button(page, "Undo").click();
+  await reads(page, 0, "5, given");
+  await button(page, "Redo").click();
+
+  await button(page, "Colors").click();
+  await cell(page, 0).click();
+  await reads(page, 0, "5, given");
+  await reads(page, 1, "3, given, orange");
+  await button(page, "Clear all colors").click();
+  await reads(page, 1, "3, given");
+  await expect(button(page, "Clear all colors")).toBeDisabled();
+});
+
+test("a colored cell still shows that it is selected, or has the same digit as the one that is", async ({ page }) => {
+  await open(page, { ...start, colors: start.colors.map(() => 1) });
+  await cell(page, 0).click();
+  const looks = await page.evaluate(() => [0, 14, 1].map((at) => {
+    const { backgroundImage, boxShadow } = getComputedStyle(document.querySelector(`[data-cell="${at}"]`)!, "::before");
+    return `${backgroundImage} ${boxShadow}`;
+  }));
+  expect(new Set(looks).size).toBe(3);
+});
+
+test("Digits, Notes and Colors fit beside each other on every screen, also in large text", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [[320, 568], [375, 667], [568, 320], [640, 700], [667, 375], [1024, 768], [1133, 744]]) {
+    await page.setViewportSize({ width, height });
+    for (const text of [100, 200]) {
+      await page.evaluate((size) => void (document.documentElement.style.fontSize = `${size}%`), text);
+      for (const name of ["Digits", "Notes", "Colors"]) {
+        await button(page, name).click();
+        // The one that is on has the widest letters.
+        const room = await button(page, name).evaluate((element) => {
+          const letters = document.createRange();
+          letters.selectNodeContents(element);
+          return element.clientWidth - letters.getBoundingClientRect().width;
+        });
+        expect(room, `${name} on ${width} by ${height} with text at ${text}%`).toBeGreaterThanOrEqual(0);
+      }
+    }
+    await expect(button(page, "Clear all colors")).toBeInViewport({ ratio: 0.99 });
+  }
+});
+
 test("shows a tip step by step and carries it out", async ({ page }) => {
   await open(page, solvedBut(2, 40));
   const board = page.getByRole("grid");
@@ -340,6 +410,32 @@ test("plays from a keyboard", async ({ page }) => {
   await keyboard.press("Escape");
   await expect(page.getByRole("link", { name: "How this works" })).toBeHidden();
   await expect(button(page, "Tip")).toBeVisible();
+});
+
+test("colors from a keyboard", async ({ page }) => {
+  await open(page);
+  const { keyboard } = page;
+  await cell(page, 2).click();
+  await keyboard.press("c");
+  await keyboard.press("Digit2");
+  await reads(page, 2, "empty, teal");
+  // There is no fifth color, and it must not become a digit.
+  await keyboard.press("Digit5");
+  await reads(page, 2, "empty, teal");
+  await keyboard.press("Shift+ArrowRight");
+  await keyboard.press("Digit4");
+  await reads(page, 3, "empty, purple");
+  await keyboard.press("Backspace");
+  await reads(page, 2, "empty");
+  await reads(page, 3, "empty");
+
+  await keyboard.press("n");
+  await expect(button(page, "Notes")).toHaveAttribute("aria-pressed", "true");
+  await keyboard.press("Digit2");
+  await reads(page, 2, "notes 2");
+  await keyboard.press("c");
+  await keyboard.press("c");
+  await expect(button(page, "Notes")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("shows the result after the last digit and starts the next game", async ({ page }) => {

@@ -100,7 +100,7 @@
   grid-template:
     "status status" 26px
     "actions modes" var(--touch)
-    "keypad keypad" minmax(0, 1fr) / minmax(0, 1.4fr) minmax(0, 1fr);
+    "keypad keypad" minmax(0, 1fr) / minmax(clamp(4 * var(--touch), 55%, 11rem), 1fr) minmax(0, 1fr);
   gap: 6px;
 }
 .play-controls[inert] { visibility: hidden; }
@@ -133,21 +133,26 @@
 
 .play-modes {
   grid-area: modes;
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   background: var(--surface-sunken);
   border-radius: var(--radius);
 }
 /* The clear border keeps the whole height touchable around the smaller white part. */
 .play-modes button {
-  border: 3px solid transparent;
+  --side: 1px;
+  border: solid transparent;
+  border-width: 3px var(--side);
   border-radius: var(--radius);
   background-clip: padding-box;
   color: var(--print-soft);
+  /* However large the text, the three words fit side by side. They take 8.9em. */
+  font-size: min(1rem, (100cqi - 6 * var(--side) - 9px) / 8.9);
   font-weight: 500;
 }
 .play-modes [aria-pressed="true"] { background-color: var(--surface); color: var(--pen); font-weight: 650; }
-.play-modes [aria-pressed="true"]:last-child { color: var(--print); }
+.play-modes [aria-pressed="true"]:not(:first-child) { color: var(--print); }
 
 .play-keypad {
   grid-area: keypad;
@@ -176,25 +181,33 @@
 .play-key.is-held { background: var(--pen); color: var(--on-pen); }
 .play-key.is-held .play-key-label { color: inherit; }
 .play-key.is-shown { box-shadow: inset 0 0 0 3px var(--pen); }
+.play-keypad.is-palette { grid-template: minmax(0, 6.25rem) minmax(0, 3.25rem) / repeat(4, minmax(0, 1fr)); }
+.is-palette .play-key { container-type: size; }
+.play-color { width: min(3.625rem, 100cqmin - 16px); aspect-ratio: 1; border-radius: var(--radius); }
+.is-picked .play-color { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--pen); }
+.play-clear { grid-column: 1 / -1; font-weight: 500; }
 .play-key.is-down, .play-erase:active:enabled { background: var(--cell-selected); transform: scale(0.95); transition: none; }
 .play-key.is-down, .play-key.is-down .play-key-label { color: var(--print); }
-.play-erase { color: var(--print); }
-.play-erase:disabled, .play-erase:disabled > * { color: color-mix(in srgb, var(--print) 45%, transparent); }
+.play-erase, .play-clear { color: var(--print); }
+.play-key:disabled, .play-key:disabled > * { color: color-mix(in srgb, var(--print) 45%, transparent); }
 
 @container panel (min-height: 300px) and (max-width: 560px) {
   .play-controls { grid-template: "status" 28px "actions" 52px "modes" var(--touch) "keypad" minmax(0, 1fr) / minmax(0, 1fr); gap: 8px; }
   .play-actions { grid-template-columns: repeat(4, 1fr); }
+  .play-modes button { --side: 3px; }
 }
 @container play (min-aspect-ratio: 1/1) {
   .play-keypad { grid-template: repeat(3, minmax(0, 1fr)) minmax(var(--touch), 0.55fr) / repeat(3, minmax(0, 1fr)); max-height: 34rem; }
   .play-key-digit { font-size: clamp(1.5rem, 7cqh, 2.75rem); }
   .is-notes .play-key-digit { font-size: clamp(1.25rem, 5cqh, 1.875rem); }
   .play-erase { grid-column: 1 / -1; }
+  .play-keypad.is-palette { grid-template: repeat(2, minmax(0, 7.5rem)) minmax(var(--touch), 3.75rem) / repeat(2, minmax(0, 1fr)); }
 }
 @container play (min-aspect-ratio: 1/1) and (max-height: 480px) {
   .play-controls {
     grid-template: "status status" 22px "modes keypad" var(--touch) "actions keypad" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.2fr);
   }
+  .play-modes button { --side: 1px; }
   .play-actions { grid-template-columns: 1fr 1fr; gap: 6px; }
   .play-action { background: var(--surface); border-radius: var(--radius); }
 }
@@ -202,6 +215,7 @@
 @container play (min-aspect-ratio: 1/1) and (min-height: 480px) {
   .play-controls { grid-template-rows: 44px 52px var(--touch) minmax(0, 1fr); }
   .play-status { white-space: normal; text-wrap: balance; }
+  .play-modes button { --side: 3px; }
 }
 @container play (min-width: 600px) and (min-height: 480px) {
   .play-status { font-size: 1rem; }

@@ -9,6 +9,7 @@ import { PlayBoard } from "./PlayBoard";
 import { PlayHeader } from "./PlayHeader";
 import "./PlayPage.css";
 import { ResultDialog } from "./ResultDialog";
+import { newsOf } from "./status";
 import { TipCard } from "./TipCard";
 import { useClock } from "./useClock";
 import { useKeyboard } from "./useKeyboard";
@@ -40,7 +41,7 @@ function PlayScreen({ session }: { session: Session }) {
           </div>
         </div>
       </div>
-      <p className="visually-hidden" aria-live="polite">{tip && describeTip(tip).message}</p>
+      <p className="visually-hidden" aria-live="polite">{tip ? describeTip(tip).message : newsOf(session)}</p>
       {result && isWaveOver && <ResultDialog result={result} />}
     </main>
   );

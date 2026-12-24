@@ -1,0 +1,26 @@
+/*
+ * The colors of the color pen, on cells and on their keys. They differ in pattern too, as not everyone can tell the
+ * colors apart. Paper shows through the patterns, so digits and notes are never harder to read than on the plain color.
+ */
+[data-color="orange"] { --tint: var(--orange); --pattern: repeating-linear-gradient(135deg, transparent 0 4px, var(--paper) 4px 6px); }
+[data-color="teal"] { --tint: var(--teal); --pattern: repeating-linear-gradient(90deg, transparent 0 5px, var(--paper) 5px 7px); }
+[data-color="pink"] { --tint: var(--pink); --pattern: radial-gradient(circle at 4px 4px, var(--paper) 1.75px, transparent 2.25px) 0 0 / 8px 8px; }
+[data-color="purple"] { --tint: var(--purple); --pattern: repeating-linear-gradient(transparent 0 5px, var(--paper) 5px 7px); }
+
+.cell[data-color]::before, .play-color {
+  background: var(--pattern) var(--tint);
+  /* High contrast themes take every other color away. Here the color is all there is to see. */
+  forced-color-adjust: none;
+}
+
+/* The color lies in the cell like a sheet under its content, so that high contrast themes can still set the text. */
+.cell[data-color]::before { content: ""; place-self: stretch; }
+.cell[data-color] > *, .cell[data-color]::before { grid-area: 1 / 1; }
+/* The color also lies under the thin lines, which are a little ink there. In their usual gray they would be lost. */
+.cell[data-color] { --red: var(--red-strong); background: var(--tint); border-color: var(--rule-on-color); }
+.cell[data-color] > .notes { color: var(--print); }
+/* The sheet hides the blue of the selected cell and of matching digits. The one gets a frame, which stays clear of the notes. */
+.cell[data-color][data-background="selected"]::before { box-shadow: inset 0 0 0 max(2px, 0.5cqw) var(--pen); }
+.cell[data-color][data-background="same"]::before {
+  background: linear-gradient(var(--cell-same) 0 0) center / 72% 72% no-repeat, var(--pattern) var(--tint);
+}
