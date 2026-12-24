@@ -102,8 +102,8 @@ const WritingNotes = () => (
       <li>
         <h3>Finish</h3>
         <p>
-          Turn on "Offer to finish" in the settings. Once the cells with one note settle all the others, Finish takes
-          the place of Fill notes and writes the rest. If a note or a digit is wrong, it isn't there.
+          Turn on "Offer to finish" in the settings. Once 80% is filled and the cells with one note settle all the
+          others, Finish takes the place of Fill notes and writes the rest. If a digit is wrong, it isn't there.
         </p>
       </li>
       <li>
