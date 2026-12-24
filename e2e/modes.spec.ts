@@ -217,6 +217,7 @@ for (const mode of TWIST_MODES) {
     await expect(page.locator(".marks > *")).toHaveCount(perClue * (puzzle.clues?.length ?? 1));
     await expect(page.locator(".box-lines")).toBeVisible();
     await expect(page.locator(".box-lines")).not.toHaveCSS("stroke", "none");
+    await expect(page.locator(".box-lines")).toHaveCSS("stroke-width", "2px");
     await expectAccessible(page);
   });
 }

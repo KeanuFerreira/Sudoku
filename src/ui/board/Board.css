@@ -33,12 +33,13 @@
 }
 .box-lines {
   stroke: var(--rule-strong);
+  stroke-width: var(--width);
   stroke-linecap: square;
   shape-rendering: crispEdges;
 }
 .box-lines path { vector-effect: non-scaling-stroke; }
 /* High contrast themes draw the thin lines as strong as the text, but leave drawings alone. The boxes have to stand out. */
-@media (forced-colors: active) { .box-lines { stroke: CanvasText; stroke-width: 3px; } }
+@media (forced-colors: active) { .box-lines { stroke: CanvasText; stroke-width: var(--strong-width); } }
 /* A thick line covers half a pixel of the cells beside it, so frames in a cell keep a pixel away from its edge. */
 .cell:focus-visible { outline-offset: -4px; }
 

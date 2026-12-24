@@ -66,7 +66,7 @@
 .guide-picture > .board {
   position: absolute;
   top: -2px;
-  left: calc(-200% - 6px);
+  left: calc(-200% - 7px);
   width: calc(300% + 10px);
 }
 .guide-before-after { display: flex; align-items: center; gap: 12px; margin-top: 12px; color: var(--print-soft); }
