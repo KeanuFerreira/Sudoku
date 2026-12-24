@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { bit, CELLS, cellAt, columnOf, digitsIn, has, HOUSES, maskOf, rowOf } from "../src/engine/grid";
 import type { Cell, Digit } from "../src/engine/grid";
-import { COLORS, fillNotes, isSolved, newGame, notesIn, wrongCells } from "../src/game/game";
+import { canFinish, COLORS, fillNotes, isSolved, newGame, notesIn, wrongCells } from "../src/game/game";
 import type { Color } from "../src/game/game";
 import {
   canErase, DEFAULT_SETTINGS, digitsLeft, elapsedAt, line, lookOf, newSession, notedDigits, reduceSession, writesNotes,
@@ -443,6 +443,48 @@ describe("solving", () => {
     const again = act(solved, [{ type: "restart" }], DEFAULT_SETTINGS, 9000);
     expect(again.game).toEqual(fresh.game);
     expect(again.runningSince).toBe(9000);
+  });
+});
+
+describe("finishing", () => {
+  const finish: SessionAction = { type: "finish" };
+  const note = (cell: Cell, ...digits: Digit[]): SessionAction[] =>
+    [...tap(cell), ...digits.map((digit) => press(digit, true)), { type: "deselect" }];
+  // Row 1 lacks 4 and 6, and row 4 lacks 5: three cells that leave each other's notes alone.
+  const d = at(4, 2);
+  const open = almostSolved(a, b, d);
+  const ready = act(open, [...note(a, 4), ...note(b, 6), ...note(d, 5)]);
+
+  test("writes the last note of every cell, and solves the puzzle without a tip or a mistake", () => {
+    expect(canFinish(ready.game)).toBe(true);
+    const done = act({ ...ready, runningSince: 1000 }, [finish], DEFAULT_SETTINGS, 5000);
+    expect(isSolved(done.game)).toBe(true);
+    expect(done).toMatchObject({ runningSince: null, event: { kind: "solved" }, game: { tips: 0, mistakes: 0, elapsed: 4000 } });
+  });
+
+  test("waits until every empty cell has one note", () => {
+    const unready = [open, act(open, [...note(a, 4), ...note(b, 6)])];
+    for (const session of unready) {
+      expect(canFinish(session.game)).toBe(false);
+      expect(act(session, [finish]).game).toBe(session.game);
+    }
+  });
+
+  test("is not there while a cell still has two notes, though filling the others would settle it", () => {
+    const game = { ...ready.game, notes: ready.game.notes.map((mask, cell) => (cell === b ? maskOf([4, 6]) : mask)) };
+    expect(canFinish(game)).toBe(false);
+  });
+
+  test("is not there with a wrong note or a wrong digit", () => {
+    const notes = ready.game.notes.map((mask, cell) => (cell === a ? bit(6) : cell === b ? bit(4) : mask));
+    expect(canFinish({ ...ready.game, notes })).toBe(false);
+    const values = ready.game.values.map((value, cell) => (cell === c ? 1 : value));
+    expect(canFinish({ ...ready.game, values })).toBe(false);
+  });
+
+  test("is not there at the start of an easy puzzle with all notes filled in, nor once it is solved", () => {
+    expect(canFinish(fillNotes(fresh.game))).toBe(false);
+    expect(canFinish(act(ready, [finish]).game)).toBe(false);
   });
 });
 

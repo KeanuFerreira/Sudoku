@@ -72,6 +72,12 @@ export const isFull = (game: Game) => !game.values.includes(0);
 export const wrongCells = (game: Game) =>
   CELLS.filter((cell) => game.values[cell] && game.values[cell] !== game.solution[cell]);
 export const conflictingCells = (game: Game) => conflictsIn(game.values, rulesOf(game), game.givens);
+/**
+ * True when nothing is left to work out: every empty cell has just one note, and it is right. Cells that would only
+ * come down to one note after others are filled don't count, or an easy puzzle could be finished from the start.
+ */
+export const canFinish = (game: Game) =>
+  !isFull(game) && game.solution.every((digit, cell) => (game.values[cell] ? game.values[cell] === digit : game.notes[cell] === bit(digit)));
 /** Share of the player's cells that are filled, 0...1. */
 export function progress(game: Game) {
   const toFill = game.givens.filter((value) => !value).length;
@@ -223,6 +229,12 @@ export const fillNotes = (game: Game, ignored: readonly Cell[] = []) =>
 
 const without = (values: Values, cells: readonly Cell[]): Values =>
   values.map((value, cell) => (cells.includes(cell) ? 0 : value));
+
+/** Turns the last note of every empty cell into its digit. Only where `canFinish` says so. */
+export const finishBoard = (game: Game) =>
+  canFinish(game) ? change(game, (values) => {
+    for (const cell of CELLS) values[cell] = game.solution[cell];
+  }) : game;
 
 export const clearNotes = (game: Game) => change(game, (_, notes) => void notes.fill(0), { listAll: true });
 

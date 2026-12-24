@@ -24,6 +24,7 @@ export const FillNotesIcon = icon(
     <path d="M8.5 8.5h.01M12 8.5h.01M15.5 8.5h.01M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 15.5h.01M12 15.5h.01M15.5 15.5h.01" strokeWidth="2" />
   </>,
 );
+export const FinishIcon = icon(<path d="M3.5 12.5l4.5 4.5L17.5 7.5M12.5 17l8-8" />);
 export const TipIcon = icon(
   <path d="M9.5 20.5h5M9 17.5h6M9 17.5c0-2.2-3-3.6-3-7.5a6 6 0 0 1 12 0c0 3.9-3 5.3-3 7.5" />,
 );

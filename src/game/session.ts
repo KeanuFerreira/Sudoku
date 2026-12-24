@@ -110,7 +110,7 @@ export type SessionAction =
   | { type: "set-color-mode"; on: boolean }
   /** Picks a color. `typed` on a keyboard, which can't tap a cell: then it goes into the selected one too. */
   | { type: "press-color"; color: Color; typed?: boolean }
-  | { type: "erase" | "undo" | "redo" | "fill-notes" | "clear-notes" | "clear-colors" | "restart" }
+  | { type: "erase" | "undo" | "redo" | "fill-notes" | "clear-notes" | "clear-colors" | "finish" | "restart" }
   | { type: "deselect" }
   | { type: "ask-tip" | "advance-tip" | "dismiss-tip" }
   | { type: "resume" | "pause" };
@@ -207,6 +207,8 @@ export function reduceSession(session: Session, action: SessionAction, settings:
       return finish(idle, games.redo(session.game));
     case "fill-notes":
       return finish(idle, games.fillNotes(session.game, knownMistakes(session.game, settings)), "noted");
+    case "finish":
+      return finish(idle, games.finishBoard(session.game));
     case "clear-notes":
       return finish(idle, games.clearNotes(session.game), "erased");
     case "clear-colors":
