@@ -210,9 +210,11 @@ for (const mode of TWIST_MODES) {
     const puzzle = generateTwist(mode, "easy", randomFrom(1));
     await open(page, "#/play", { game: fillNotes(newGame(puzzle)) });
     await expect(page.locator(".board")).toHaveAttribute("data-mode", mode);
-    // A thermometer has a bulb and a tube, a cage an outline and a sum.
-    const perClue = { diagonal: 1, windows: 4, jigsaw: 1, knight: 0, even: 1, thermo: 2, dots: 1, cages: 2 }[mode];
+    // A thermometer has a bulb and a tube, a cage an outline and a sum. A jigsaw only has other lines between its boxes.
+    const perClue = { diagonal: 1, windows: 4, jigsaw: 0, knight: 0, even: 1, thermo: 2, dots: 1, cages: 2 }[mode];
     await expect(page.locator(".marks > *")).toHaveCount(perClue * (puzzle.clues?.length ?? 1));
+    await expect(page.locator(".box-lines")).toBeVisible();
+    await expect(page.locator(".box-lines")).not.toHaveCSS("stroke", "none");
     await expectAccessible(page);
   });
 }

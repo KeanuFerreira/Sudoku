@@ -19,7 +19,28 @@
   height: 100%;
 }
 .board-row { display: contents; }
-.cell:focus-visible { outline-offset: -3px; }
+/* Drawings between the cells and their content. */
+.board > svg {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  /* Thin lines lie on the right and bottom edge inside each cell. This centers the drawings on them. */
+  transform: translate(-0.5px, -0.5px);
+}
+.box-lines {
+  stroke: var(--rule-strong);
+  stroke-linecap: square;
+  shape-rendering: crispEdges;
+}
+.box-lines path { vector-effect: non-scaling-stroke; }
+/* High contrast themes draw the thin lines as strong as the text, but leave drawings alone. The boxes have to stand out. */
+@media (forced-colors: active) { .box-lines { stroke: CanvasText; stroke-width: 3px; } }
+/* A thick line covers half a pixel of the cells beside it, so frames in a cell keep a pixel away from its edge. */
+.cell:focus-visible { outline-offset: -4px; }
 
 .cell {
   position: relative;
@@ -32,12 +53,10 @@
   font-variant-numeric: tabular-nums;
   color: var(--pen);
 }
-.cell[data-column="2"], .cell[data-column="5"] { border-right: 2px solid var(--rule-strong); }
-.cell[data-row="2"], .cell[data-row="5"] { border-bottom: 2px solid var(--rule-strong); }
 .cell[data-column="8"] { border-right: 0; }
 .cell[data-row="8"] { border-bottom: 0; }
 
-/* The marks of a game mode lie between a cell and its content, so no cell may become a stacking context. */
+/* The drawings lie between a cell and its content, so no cell may become a stacking context. */
 .cell-digit, .notes { position: relative; z-index: 2; }
 
 .cell.is-given { color: var(--print); font-weight: 600; }
@@ -54,9 +73,13 @@
 .cell[data-background="shown"][aria-selected="true"] { box-shadow: inset 0 0 0 4px var(--cell-selected); }
 .cell[data-background="shown"]:focus-visible { outline-color: var(--cell-selected); }
 .cell[data-background="tip-area"] { background: var(--marker-area); }
-.cell[data-background="tip-pattern"] { background: var(--marker-area); box-shadow: inset 0 0 0 2px var(--marker); }
+.cell[data-background="tip-pattern"] {
+  --frame: var(--marker);
+  background: var(--marker-area);
+  box-shadow: inset 0 0 0 1px var(--marker-area), inset 0 0 0 3px var(--frame);
+}
 /* Tips speak of yellow and green cells, so the frame matches the notes inside. */
-.cell[data-background="tip-pattern"]:has(.is-other):not(:has(.is-key)) { box-shadow: inset 0 0 0 2px var(--marker-other); }
+.cell[data-background="tip-pattern"]:has(.is-other):not(:has(.is-key)) { --frame: var(--marker-other); }
 .cell[data-background="tip-target"] { background: var(--marker-target); color: var(--on-marker); }
 
 .notes {

@@ -7,6 +7,7 @@ import type { CellLook } from "../../game/session";
 import { describeMark, holdsSum } from "../modes/describeMark";
 import { Marks } from "../modes/Marks";
 import "./Board.css";
+import { BoxLines } from "./BoxLines";
 
 interface BoardProps extends Omit<ComponentProps<"div">, "children"> {
   looks: readonly CellLook[];
@@ -24,6 +25,7 @@ export function Board({ looks, twist, selection = [], focusCell, className = "",
   return (
     <div className={`board ${className}`} data-mode={twist?.mode} {...rest}>
       {twist && <Marks twist={twist} />}
+      <BoxLines regions={twist?.regions} />
       <div className="board-cells" role="grid" aria-label="Sudoku board" aria-multiselectable={focusCell !== undefined}>
         {nine.map((row) => (
           <div key={row} className="board-row" role="row">

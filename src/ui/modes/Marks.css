@@ -1,26 +1,21 @@
-.marks {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-  fill: var(--print);
-  /* Grid lines lie on the right and bottom edge inside each cell. This centers the marks between them. */
-  transform: translate(-0.5px, -0.5px);
-}
-/* Shading is thin ink, but thick enough to tell from the color of a peer cell. */
+.marks { fill: var(--print); }
 .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) .marks { opacity: 0.12; }
-/* Pencil and red a little stronger than elsewhere, to keep their contrast where a shaded cell is highlighted as well. */
+/*
+ * Shading is thin ink, about as dark as a peer cell elsewhere. Here a peer cell is lighter and bluer, to tell the two
+ * apart. Pencil and red are a little stronger, to keep their contrast where a shaded cell is highlighted as well.
+ */
 @media (prefers-color-scheme: light) {
   .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) {
-    --pencil: #575e65;
+    --cell-peer: #eaf0fe;
+    --pencil: #555c63;
     --red: #ac2018;
   }
 }
 @media (prefers-color-scheme: dark) {
-  .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) { --red: #ff9c92; }
+  .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) {
+    --cell-peer: #252e44;
+    --red: #ff9c92;
+  }
   /* White ink would vanish on the bright yellow of a tip. This blend mode darkens there. */
   .board:is([data-mode="diagonal"], [data-mode="windows"], [data-mode="even"], [data-mode="thermo"]) .marks { mix-blend-mode: exclusion; }
 }
@@ -34,13 +29,6 @@
   vector-effect: non-scaling-stroke;
 }
 .mark-window { shape-rendering: crispEdges; }
-.mark-shape {
-  stroke: var(--rule-strong);
-  stroke-width: 2px;
-  stroke-linecap: square;
-  vector-effect: non-scaling-stroke;
-  shape-rendering: crispEdges;
-}
 .mark-tube {
   fill: none;
   stroke: var(--print);
@@ -75,12 +63,6 @@
   .mark-dot { stroke-width: 1.75px; }
   .mark-cage { stroke-width: 0.018; }
 }
-
-/* A jigsaw has other shapes instead of the usual boxes. */
-.board[data-mode="jigsaw"] .cell:is([data-column="2"], [data-column="5"]) { border-right: 1px solid var(--rule); }
-.board[data-mode="jigsaw"] .cell:is([data-row="2"], [data-row="5"]) { border-bottom: 1px solid var(--rule); }
-/* High contrast themes draw every cell as strong as the text. They leave drawings alone, so the shapes have to stand out. */
-@media (forced-colors: active) { .mark-shape { stroke: CanvasText; stroke-width: 3px; } }
 
 /* Leaves room for dots, cage lines and sums. The line height lets a row be lower than its digits. */
 .board:is([data-mode="dots"], [data-mode="cages"]) .notes { padding: 9%; line-height: 0.7; }

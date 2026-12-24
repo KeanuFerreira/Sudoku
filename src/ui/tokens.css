@@ -17,7 +17,7 @@
   --rule: #c9cecb;
   --rule-strong: #3a4145;
 
-  --cell-peer: #f0f3f6;
+  --cell-peer: #e4e9f0;
   --cell-same: #d3dcfb;
   --cell-selected: #aebff7;
   --cell-blocker: #f7cfc9;
@@ -55,7 +55,7 @@
     --rule: #363c44;
     --rule-strong: #8b949d;
 
-    --cell-peer: #252a31;
+    --cell-peer: #2c333d;
     --cell-same: #323d6b;
     --cell-selected: #46559a;
     --cell-blocker: #6b2e29;
