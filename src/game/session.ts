@@ -28,8 +28,8 @@ export const DEFAULT_SETTINGS: Settings = {
 export interface GameEvent {
   kind: "placed" | "noted" | "colored" | "erased" | "mistake" | "blocked" | "digit-done" | "tip" | "solved";
   id: number;
-  /** The cell selected or colored at that moment. */
-  cell: Cell | null;
+  /** The cells that got a color or lost it. */
+  colored: readonly Cell[];
   /** All cells of the rows, columns and boxes that a digit has completed, starting with its own. */
   completed: readonly Cell[];
 }
@@ -165,8 +165,9 @@ export function reduceSession(session: Session, action: SessionAction, settings:
   if (games.isSolved(session.game)) return session;
 
   const finish = (next: Session, game: Game, kind?: GameEvent["kind"]) => finishMove(next, game, kind, settings, now);
+  const calm: Session = { ...session, blockers: [], blockedBy: null, shown: null };
   // Any other action ends a touch still going on, such as a second finger on the keypad during a drag.
-  const idle: Session = { ...session, blockers: [], blockedBy: null, shown: null, tip: null, touch: null };
+  const idle: Session = { ...calm, tip: null, touch: null };
 
   switch (action.type) {
     case "touch-start":
@@ -190,9 +191,9 @@ export function reduceSession(session: Session, action: SessionAction, settings:
     case "deselect":
       return { ...idle, ...NOTHING };
     case "set-notes-mode":
-      return { ...session, shown: null, notesMode: action.on, colorMode: false };
+      return { ...calm, notesMode: action.on, colorMode: false };
     case "set-color-mode":
-      return { ...session, shown: null, colorMode: action.on, followed: session.colorMode ? session.followed : null };
+      return { ...calm, colorMode: action.on, followed: session.colorMode ? session.followed : null };
     case "press-color":
       return pressColor(idle, action.color, action.typed ?? false, finish);
     case "erase":
@@ -416,9 +417,9 @@ function restOfClue(digit: Digit, cells: readonly Cell[], values: Values, rules:
   return [];
 }
 
-const report = (session: Session, kind: GameEvent["kind"], completed: readonly Cell[] = []): Session => ({
+const report = (session: Session, kind: GameEvent["kind"], cells?: Pick<GameEvent, "colored" | "completed">): Session => ({
   ...session,
-  event: { kind, id: (session.event?.id ?? 0) + 1, cell: session.cursor, completed },
+  event: { kind, id: (session.event?.id ?? 0) + 1, colored: [], completed: [], ...cells },
 });
 
 function stopClock(session: Session, now: number): Session {
@@ -438,7 +439,9 @@ function finishMove(
   // A full board that isn't solved would otherwise leave the player with no idea why. Colors change nothing about that,
   // and they help to look for the mistake.
   if (games.isFull(game) && game.values !== session.game.values && settings.mistakes !== "instant") return askTip(next);
-  return kind ? report(next, kind, completedBy(session.game, game, settings)) : next;
+  if (!kind) return next;
+  const colored = CELLS.filter((cell) => game.colors[cell] !== session.game.colors[cell]);
+  return report(next, kind, { colored, completed: completedBy(session.game, game, settings) });
 }
 
 /**

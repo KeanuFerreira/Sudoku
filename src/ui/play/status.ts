@@ -61,8 +61,12 @@ export function statusOf(session: Session, settings: Settings): string {
 
 /** What the color pen has just done. For screen readers, which don't always read a cell again when its color changes. */
 export function newsOf({ event, game }: Session): string | null {
-  if (event?.kind !== "colored" || event.cell === null) return null;
-  return `${capitalize(cellName(event.cell))}: ${COLOR_NAMES[game.colors[event.cell]] || "no color"}.`;
+  if (!event?.colored.length) return null;
+  const [first, ...others] = event.colored;
+  const cells = others.length ? `${others.length + 1} cells including ${cellName(first)}` : capitalize(cellName(first));
+  // Undo can bring back several colors at once.
+  const colors = new Set(event.colored.map((cell) => COLOR_NAMES[game.colors[cell]] || "no color"));
+  return `${cells}: ${[...colors].join(", ")}.`;
 }
 
 function statusOfCell({ game, notesMode }: Session, settings: Settings, cell: number) {

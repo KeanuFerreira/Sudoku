@@ -13,11 +13,11 @@ const playFrom = (session: Session, ...actions: SessionAction[]) =>
 const statusOf = (session: Session) => statusWith(session, DEFAULT_SETTINGS);
 
 const notes: SessionAction = { type: "set-notes-mode", on: true };
+const pen: SessionAction = { type: "set-color-mode", on: true };
 const tap = (cell: number): SessionAction => ({ type: "tap", cell });
 const press = (digit: number): SessionAction => ({ type: "press", digit });
 
 describe("newsOf", () => {
-  const pen: SessionAction = { type: "set-color-mode", on: true };
   const right: SessionAction = { type: "move", direction: "right" };
 
   it("tells which color a cell has just got, or that it has lost it", () => {
@@ -30,6 +30,15 @@ describe("newsOf", () => {
     expect(newsOf(playFrom(colored, right, { type: "press-color", color: 2, typed: true }))).toBe("Row 1, column 4: teal.");
     expect(newsOf(playFrom(colored, right, right, { type: "press-color", color: 1, typed: true }, { type: "erase" })))
       .toBe("Row 1, column 5: no color.");
+  });
+
+  it("counts the cells when there are several, and leaves out a printed one at the end of the selection", () => {
+    const further: SessionAction = { ...right, extend: true };
+    const teal = play(tap(2), further, further, pen, { type: "press-color", color: 2, typed: true });
+    expect(newsOf(teal)).toBe("2 cells including row 1, column 3: teal.");
+    const cleared = playFrom(teal, tap(3), { type: "press-color", color: 3 }, tap(3), { type: "clear-colors" });
+    expect(newsOf(cleared)).toBe("2 cells including row 1, column 3: no color.");
+    expect(newsOf(playFrom(cleared, { type: "undo" }))).toBe("2 cells including row 1, column 3: teal, pink.");
   });
 
   it("says nothing new when only the selection moves, and nothing about digits", () => {
@@ -101,7 +110,6 @@ describe("statusOf", () => {
   });
 
   it("says what the color pen does, and how its color comes off", () => {
-    const pen: SessionAction = { type: "set-color-mode", on: true };
     expect(statusOf(play(pen))).toBe("Tap or drag over cells to color them.");
     expect(statusOf(play(press(5), pen))).toBe("Tap or drag over cells to color them.");
     expect(statusOf(play(pen, tap(2)))).toBe("Tap to color a cell, again to clear it.");
@@ -116,6 +124,8 @@ describe("statusOf", () => {
     const blocked = play(notes, tap(2), press(5));
     expect(statusOf(blocked)).toBe("A 5 is already in its row, column or box.");
     expect(statusOf(playFrom(blocked, tap(3)))).toBe("Press digits to note them. Hold to see all.");
+    expect(statusOf(playFrom(blocked, pen))).toBe("Pick a color for this cell, or tap others.");
+    expect(statusOf(playFrom(blocked, { type: "set-notes-mode", on: false }))).toBe("Press a digit to place it. Hold to see all.");
     expect(statusOf(play(notes, press(5), tap(2)))).toBe("A 5 is already in its row, column or box.");
     expect(statusOf(play(notes, press(8), tap(2)))).toBe("An 8 is already in its row, column or box.");
   });
