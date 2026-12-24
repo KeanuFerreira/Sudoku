@@ -369,7 +369,7 @@ test("offers to finish once every cell is down to one right note", async ({ page
   expect(await board.boundingBox()).toEqual(before);
 
   const line = page.locator(".play-status");
-  await expect(line).toHaveText("One note left in each cell. Finish fills them in.");
+  await expect(line).toHaveText("Only single notes left. Finish fills them in.");
   const { width, height } = page.viewportSize()!;
   await page.evaluate(() => document.fonts.ready);
   for (const size of [{ width: 320, height: 568 }, { width: 667, height: 375 }]) {

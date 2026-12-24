@@ -43,7 +43,7 @@ export function statusOf(session: Session, settings: Settings): string {
     const isAnywhere = CELLS.some((cell) => game.values[cell] === shown || has(notesIn(game, cell), shown));
     return isAnywhere ? `Showing every ${shown} and every note of ${shown}.` : `No ${shown} on the board or in the notes yet.`;
   }
-  if (canFinish(game)) return "One note left in each cell. Finish fills them in.";
+  if (canFinish(game)) return "Only single notes left. Finish fills them in.";
   if (held !== null) {
     if (!digitsLeft(game, held, settings)) return `Every ${held} is on the board.`;
     return notesMode ? `Tap or drag over cells to note ${held}.` : `${held} in hand. Tap cells to place it.`;
