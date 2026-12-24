@@ -8,7 +8,7 @@ import type { Study, StudyAction } from "./study";
 
 /** How far the player is with a technique. */
 export interface Progress {
-  /** How many exercises are done, those that lead through a rule of the technique included. */
+  /** How many exercises are done with, those that lead through a rule of the technique included. */
   seen: number;
   /** How many of them the player has solved alone, up to the goal. */
   found: number;
@@ -77,10 +77,6 @@ export class Learning {
   private state: LearningState;
   /** What the storage held when this page last read or wrote it. */
   private known: string | null = null;
-  /** The position on screen. */
-  private position: { technique: Lesson; index: number } | null = null;
-  /** The latest position of each technique that the player has seen together with its name. */
-  private readonly named = new Map<Lesson, number>();
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly storage: Pick<Storage, "getItem" | "setItem"> | null) {
@@ -103,16 +99,13 @@ export class Learning {
   readonly openNext = (course = this.state.course) => {
     if (!course) return;
     this.refresh();
-    const technique = course === "mix" ? this.pick() : course;
+    const isMix = course === "mix";
+    const technique = isMix ? this.pick() : course;
     if (!technique) return;
-    if (this.state.study?.isNamed) this.named.set(this.position!.technique, this.position!.index);
     const { seen } = progressIn(this.state, technique);
-    // A mix gives no names away, so it passes over a board that has just been on screen with its name.
-    const index = course === "mix" ? Math.max(seen, (this.named.get(technique) ?? -1) + 1) : seen;
-    this.position = { technique, index };
-    const exercise = exerciseFor(technique, index);
-    const canSkip = isLedAt(technique, index);
-    this.set({ course, study: newStudy(exercise, { mode: canSkip ? "led" : "alone", isNamed: course !== "mix" }), isNews: false, canSkip });
+    const canSkip = isLedAt(technique, seen);
+    const study = newStudy(exerciseFor(technique, seen, isMix), { mode: canSkip ? "led" : "alone", isNamed: !isMix });
+    this.set({ course, study, isNews: false, canSkip });
   };
 
   /** Leaves a walkthrough out. */
@@ -124,12 +117,14 @@ export class Learning {
   };
 
   readonly act = (action: StudyAction) => {
-    const { study } = this.state;
+    const { study, course } = this.state;
     if (!study) return;
     const next = reduceStudy(study, action);
     if (next === study) return;
     this.set({ study: next, canSkip: false });
-    if (isDone(next) && !isDone(study)) this.record(next);
+    // A tip gives away what the mix asks for, so its board won't come back after that.
+    const isSpent = (at: Study) => isDone(at) || (course === "mix" && at.hadTip);
+    if (isSpent(next) && !isSpent(study)) this.record(next);
   };
 
   /**
@@ -146,7 +141,7 @@ export class Learning {
 
   private record(study: Study) {
     this.refresh();
-    const { technique, index } = this.position!;
+    const { technique, index } = study.exercise;
     const before = this.state;
     const isMix = before.course === "mix";
     const { seen, found } = progressIn(before, technique);

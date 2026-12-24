@@ -144,6 +144,11 @@ describe("the line below the first text", () => {
     }
   });
 
+  it("doesn't call the first rule another one when a second tab is ahead", () => {
+    const study = newStudy(exerciseFor("x-wing", 0), { mode: "led" });
+    expect(hintOf(study, { progress: { "x-wing": { seen: 3, found: 2 } }, last: "x-wing" })).toBe(hintFor("x-wing"));
+  });
+
   it("warns of what only holds in classic sudoku", () => {
     const warned = LESSONS.filter((lesson) => hintFor(lesson)?.includes("classic"));
     expect(warned).toEqual(["unique-rectangle", "bug-plus-one"]);

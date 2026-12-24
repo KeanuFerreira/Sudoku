@@ -13,6 +13,8 @@ import type { Way } from "./ways";
 /** A position to find a technique in, with all there is to say about it. */
 export interface Exercise {
   technique: Lesson;
+  /** Its number in the lesson, or in the mix. */
+  index: number;
   /** The digits on the board, and every note they allow. */
   board: Board;
   explanation: Explanation;
@@ -34,17 +36,21 @@ function positionAt(technique: Lesson, index: number) {
   return practice[(index - led.length) % practice.length];
 }
 
+/** The mix is so many boards ahead of the lesson, so that it never asks for one that the lesson has shown with its name. */
+const AHEAD = 500;
+
 /**
  * When the positions of a lesson start again, they look different each time. The same number always gives the same board, as
  * phones throw pages away and load them again.
  */
-export function exerciseFor(technique: Lesson, index: number): Exercise {
+export function exerciseFor(technique: Lesson, index: number, isMixed = false): Exercise {
   const { led, practice } = POSITIONS[technique];
-  const values = parseGrid(positionAt(technique, index));
-  const board = Board.from(index < led.length + practice.length ? values : redraw(values, randomFrom(index)));
+  const place = isMixed ? index + AHEAD : index;
+  const values = parseGrid(positionAt(technique, place));
+  const board = Board.from(place < led.length + practice.length ? values : redraw(values, randomFrom(place)));
   const step = FINDERS[technique](board)!;
   const explanation = explain(step, board);
-  return { technique, board, explanation, ways: waysOf(step, board), answer: explanation.result.eliminations };
+  return { technique, index, board, explanation, ways: waysOf(step, board), answer: explanation.result.eliminations };
 }
 
 /**

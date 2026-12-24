@@ -76,6 +76,12 @@ describe.each(LESSONS)("the boards for %s", (lesson) => {
     expect(boardAt(count)).toBe(boards[count]);
   });
 
+  it("are others in the mix", () => {
+    const boardsOf = (isMixed: boolean) =>
+      Array.from({ length: 30 }, (_, index) => formatGrid(exerciseFor(lesson, index, isMixed).board.values));
+    expect(new Set([...boardsOf(false), ...boardsOf(true)]).size).toBe(60);
+  });
+
   it("have the technique as the easiest step, however they are drawn", () => {
     for (const board of boardsFor(lesson)) expect(nextStep(board)!.technique).toBe(lesson);
   });

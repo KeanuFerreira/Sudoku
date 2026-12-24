@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { CELLS, digitsIn, formatGrid } from "../src/engine/grid";
 import { ADVANCED, BASICS, LESSONS } from "../src/engine/learn/chapters";
 import type { Lesson } from "../src/engine/learn/chapters";
+import { canGo } from "../src/engine/learn/exercise";
 import { GOAL, hasMix, isLearned, isReady, Learning, LEARNING_KEY, mixIn, nextCourse, nextLesson, progressIn } from "../src/game/learning";
 import type { Learned } from "../src/game/learning";
 import { inputOf, isDone } from "../src/game/study";
+import { randomFrom } from "./helpers";
 
 class MemoryStorage {
   readonly items = new Map<string, string>();
@@ -288,37 +291,92 @@ describe("the mix", () => {
   });
 });
 
-describe("a board with a name", () => {
-  const boardOf = (learning: Learning) => studyOf(learning).exercise.board.values;
+const known: Lesson[] = ["x-wing", "xy-wing", "w-wing"];
+const boardOf = (learning: Learning) => formatGrid(studyOf(learning).exercise.board.values);
 
-  it("doesn't come up in the mix right after, when nothing would be left to find out", () => {
-    // Whichever of the two the mix picks, its lesson has just shown the next board.
-    const { learning } = setUp(learned("x-wing", "xy-wing"));
-    const shown = (["x-wing", "xy-wing"] as const).map((lesson) => {
-      learning.open(lesson);
-      return boardOf(learning);
-    });
+describe("a board with a name", () => {
+  it("never comes up in the mix, where nothing would be left to find out", () => {
+    const random = randomFrom(1);
+    const pickFrom = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)];
+    const { open } = setUp(learned(...known));
+    let learning = open();
+    const named = new Set<string>();
+    let mixed = 0;
     learning.open("mix");
-    expect(shown).not.toContainEqual(boardOf(learning));
-    // After a tip, the name of this one is out as well.
-    learning.act({ type: "next" });
-    const { exercise: { technique }, isNamed } = studyOf(learning);
-    expect(isNamed).toBe(true);
-    const named = boardOf(learning);
-    learning.open("w-wing");
-    learning.open("mix");
-    expect(studyOf(learning).exercise.technique).toBe(technique);
-    expect([...shown, named]).not.toContainEqual(boardOf(learning));
-    expect(studyOf(learning).isNamed).toBe(false);
+    for (let step = 0; step < 400; step++) {
+      const { course } = learning.getState();
+      const before = studyOf(learning);
+      pickFrom([
+        () => learning.open(pickFrom(known)),
+        () => learning.open("mix"),
+        () => learning.act({ type: "next" }),
+        () => (isDone(before) ? learning.openNext() : solve(learning)),
+        () => {
+          learning = open();
+          learning.open(course!);
+        },
+      ])();
+      const study = studyOf(learning);
+      if (study.isNamed) named.add(boardOf(learning));
+      else if (study !== before) {
+        expect(named).not.toContain(boardOf(learning));
+        mixed++;
+      }
+    }
+    expect(mixed).toBeGreaterThan(100);
   });
 
   it("comes back in the lesson until it is solved", () => {
-    const { learning } = setUp(learned("x-wing", "xy-wing"));
+    const { learning } = setUp(learned(...known));
     learning.open("x-wing");
-    const shown = boardOf(learning);
+    const board = boardOf(learning);
+    learning.act({ type: "next" });
     learning.open("xy-wing");
     learning.open("x-wing");
-    expect(boardOf(learning)).toEqual(shown);
+    expect(boardOf(learning)).toBe(board);
+  });
+});
+
+describe("a board of the mix", () => {
+  it("comes back after a look at a lesson and after a reload", () => {
+    const { learning, open } = setUp(learned(...known));
+    learning.open("mix");
+    const board = boardOf(learning);
+    learning.open("swordfish");
+    learning.open("mix");
+    expect(boardOf(learning)).toBe(board);
+    const later = open();
+    later.open("mix");
+    expect(boardOf(later)).toBe(board);
+  });
+
+  it("counts once and doesn't come back after a tip, or after a look at why a note stays, as both give it away", () => {
+    const askForTip = (learning: Learning) => learning.act({ type: "next" });
+    const askWhy = (learning: Learning) => {
+      const { exercise } = studyOf(learning);
+      const notes = CELLS.flatMap((cell) => digitsIn(exercise.board.candidates[cell]).map((digit) => ({ cell, digit })));
+      const { cell, digit } = notes.find((note) => !canGo(exercise, note))!;
+      learning.act({ type: "press", digit });
+      learning.act({ type: "tap", cell });
+      learning.act({ type: "ask-why" });
+      learning.act({ type: "resume" });
+    };
+    for (const spoil of [askForTip, askWhy]) {
+      const { learning, open } = setUp(learned(...known));
+      learning.open("mix");
+      const board = boardOf(learning);
+      const { technique } = studyOf(learning).exercise;
+      const { seen } = progressOf(learning, technique);
+      spoil(learning);
+      expect(studyOf(learning).hadTip).toBe(true);
+      expect(boardOf(learning)).toBe(board);
+      const later = open();
+      later.open("mix");
+      expect(boardOf(later)).not.toBe(board);
+      expect(studyOf(later)).toMatchObject({ isNamed: false, hadTip: false });
+      solve(learning);
+      expect(progressOf(learning, technique)).toEqual({ seen: seen + 1, found: GOAL });
+    }
   });
 });
 
