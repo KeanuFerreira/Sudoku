@@ -21,7 +21,6 @@ const at = (x: number, y: number) => `${x.toFixed(3)} ${y.toFixed(3)}`;
 export function Drawing({ picture: { looks, supposed, isChain, lines, passing } }: { picture: Picture }) {
   const marked = looks.flatMap(({ tipKey, tipOther }, cell) => digitsIn(tipKey | tipOther).map((digit) => placeOf({ cell, digit })));
   const crossed = looks.flatMap(({ notes, tipRemoved }, cell) => digitsIn(notes & tipRemoved).map((digit) => ({ cell, digit })));
-  const steps = isChain ? supposed.slice(1).map(({ cell }, i) => [centerOf(supposed[i].cell), centerOf(cell)] as const) : [];
   return (
     <>
       <svg className="lesson-lines" viewBox="0 0 9 9" aria-hidden="true">
@@ -32,20 +31,16 @@ export function Drawing({ picture: { looks, supposed, isChain, lines, passing } 
             <path
               key={`${keyOf(from)}-${keyOf(to)}`}
               className={kind === "one" ? "lesson-link" : isSight ? "lesson-sight" : "lesson-share"}
-              d={pathOf(a, b, { gap: 0.2, room: 0.16, aside: 0.24, avoid: isSight ? [] : marked })}
+              d={pathOf(a, b, !isSight && isBlocked(a, b, marked, 0.16) ? 1 : 0, { gap: 0.2, aside: 0.27 })}
             />
           );
         })}
-        {steps.map(([a, b], i) => (
+        {isChain && arrowsBetween(supposed.map(({ cell }) => centerOf(cell))).map(({ from, to, side }, i) => (
           <path
             key={i}
             className="lesson-so"
             style={{ "--step": i } as CSSProperties}
-            d={pathOf(a, b, {
-              gap: 0.46, room: 0.42, aside: 0.5, tip: 0.2,
-              avoid: supposed.map(({ cell }) => centerOf(cell)),
-              isTaken: steps.slice(0, i).some(([c, d]) => overlap(a, b, c, d)),
-            })}
+            d={pathOf(from, to, side, { gap: 0.46, aside: 0.44, tip: 0.2 })}
           />
         ))}
         {supposed.map(({ cell, digit, isGreen }, i) => (
@@ -74,42 +69,64 @@ function strike(note: CellDigit) {
   return `M${at(x - half, y + half)}L${at(x + half, y - half)}`;
 }
 
+/** Where a line runs: straight, or in a curve on the side toward the middle of the board, or on the other side. */
+type Side = 0 | 1 | -1;
+
+/** From each point to the next. An arrow leaves out the points in between, and doesn't run where another one does. */
+function arrowsBetween(points: readonly Point[]) {
+  const arrows: { from: Point; to: Point; side: Side }[] = [];
+  for (const [i, to] of points.slice(1).entries()) {
+    const from = points[i];
+    const taken = arrows.filter((arrow) => overlap(from, to, arrow.from, arrow.to)).map(({ side }) => side);
+    const sides: Side[] = isBlocked(from, to, points, 0.42) ? [1, -1] : [0, 1, -1];
+    arrows.push({ from, to, side: sides.find((side) => !taken.includes(side)) ?? 1 });
+  }
+  return arrows;
+}
+
+/** Whether one of the other points is so close to the line between these two that it can't run straight. */
+function isBlocked(from: Point, to: Point, others: readonly Point[], room: number) {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const length = Math.hypot(dx, dy);
+  return others.some((other) => {
+    if (isSamePoint(other, from) || isSamePoint(other, to)) return false;
+    const [x, y] = [other[0] - from[0], other[1] - from[1]];
+    const along = (x * dx + y * dy) / length;
+    return along > 0.1 && along < length - 0.1 && Math.abs(x * dy - y * dx) / length < room;
+  });
+}
+
 interface PathOptions {
   /** How much to leave free at both ends. */
   gap: number;
-  /** How close something may be to the line before that steps aside, and by how much. */
-  room: number;
+  /** How far a curve goes to its side. */
   aside: number;
-  avoid: readonly Point[];
-  /** Whether another line runs here already. */
-  isTaken?: boolean;
   /** How large the point of an arrow is. */
   tip?: number;
 }
 
-/** A line between two points that steps aside, toward the middle of the board, when something is in its way. */
-function pathOf(from: Point, to: Point, { gap, room, aside, avoid, isTaken = false, tip = 0 }: PathOptions) {
+/** A line between two points. With a `tip`, it is an arrow. */
+function pathOf(from: Point, to: Point, side: Side, { gap, aside, tip = 0 }: PathOptions) {
   const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
   const length = Math.hypot(dx, dy);
   const [ux, uy] = [dx / length, dy / length];
   /** A point so far along the line, and so far to its side. */
-  const point = (along: number, side = 0): Point => [from[0] + ux * along - uy * side, from[1] + uy * along + ux * side];
-  const isInWay = ([x, y]: Point) => {
-    const along = (x - from[0]) * ux + (y - from[1]) * uy;
-    return along > 0.1 && along < length - 0.1 && Math.abs((x - from[0]) * uy - (y - from[1]) * ux) < room;
-  };
+  const point = (along: number, off = 0): Point => [from[0] + ux * along - uy * off, from[1] + uy * along + ux * off];
   // Between two neighbors there is little room, but a line shorter than this could be a dot.
   const free = Math.min(gap, length / 2 - 0.09);
   let [start, end] = [point(free), point(length - free)];
   let before = start;
   let d = `M${at(...start)}L${at(...end)}`;
-  if (isTaken || avoid.some((other) => !isSamePoint(other, from) && !isSamePoint(other, to) && isInWay(other))) {
+  if (side) {
     const [mx, my] = point(length / 2);
-    const side = ((4.5 - mx) * -uy + (4.5 - my) * ux >= 0 ? 1 : -1) * (isTaken ? -1 : 1);
-    // A curve only comes three quarters of the way to its two handles.
-    const [handle, reach] = [(side * aside * 4) / 3, Math.min(0.5, length / 3)];
-    [start, before, end] = [point(free * 0.75, side * free * 0.66), point(length - reach, handle), point(length - free * 0.75, side * free * 0.66)];
-    d = `M${at(...start)}C${at(...point(reach, handle))} ${at(...before)} ${at(...end)}`;
+    // In the middle row or column, either side will do, as long as it is the same one from both ends.
+    const way = side * Math.sign((4.5 - mx) * -uy + (4.5 - my) * ux || ux - uy || 1);
+    // It starts and ends as far from the points as a straight line does, and in between it runs beside that.
+    const [along, reach] = [free * 0.84, Math.min(0.72, length / 2)];
+    const [near, off, bend] = [way * free * 0.54, way * aside, along + (reach - along) / 3];
+    const [after, turn, back] = [point(bend, off), point(reach, off), point(length - reach, off)];
+    [start, before, end] = [point(along, near), point(length - bend, off), point(length - along, near)];
+    d = `M${at(...start)}Q${at(...after)} ${at(...turn)}L${at(...back)}Q${at(...before)} ${at(...end)}`;
   }
   if (!tip) return d;
   const angle = Math.atan2(end[1] - before[1], end[0] - before[0]);
