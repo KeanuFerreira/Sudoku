@@ -90,7 +90,7 @@ export type SessionAction =
   | { type: "hold" }
   | { type: "move"; direction: "up" | "down" | "left" | "right"; extend?: boolean }
   | { type: "set-notes-mode"; on: boolean }
-  | { type: "erase" | "undo" | "redo" | "fill-notes" | "clear-notes" | "restart" }
+  | { type: "erase" | "undo" | "redo" | "fill-notes" | "clear-notes" | "finish" | "restart" }
   | { type: "deselect" }
   | { type: "ask-tip" | "advance-tip" | "dismiss-tip" }
   | { type: "resume" | "pause" };
@@ -181,6 +181,8 @@ export function reduceSession(session: Session, action: SessionAction, settings:
       return finish(idle, games.redo(session.game));
     case "fill-notes":
       return finish(idle, games.fillNotes(session.game, knownMistakes(session.game, settings)), "noted");
+    case "finish":
+      return finish(idle, games.finishBoard(session.game));
     case "clear-notes":
       return finish(idle, games.clearNotes(session.game), "erased");
     case "ask-tip":

@@ -355,6 +355,35 @@ test("shows the result after the last digit and starts the next game", async ({ 
   await expect(page.getByRole("timer")).toHaveText("0:01");
 });
 
+test("offers to finish once every cell is down to one right note", async ({ page }) => {
+  await open(page, solvedBut(2, 40));
+  const board = page.getByRole("grid");
+  const before = await board.boundingBox();
+  await button(page, "Notes").tap();
+  await cell(page, 2).tap();
+  await key(page, 4).tap();
+  await expect(button(page, "Finish")).toBeHidden();
+  await cell(page, 40).tap();
+  await key(page, 5).tap();
+  await expect(button(page, "Fill notes")).toBeHidden();
+  expect(await board.boundingBox()).toEqual(before);
+
+  const line = page.locator(".play-status");
+  await expect(line).toHaveText("Only single notes left. Finish fills them in.");
+  const { width, height } = page.viewportSize()!;
+  await page.evaluate(() => document.fonts.ready);
+  for (const size of [{ width: 320, height: 568 }, { width: 667, height: 375 }]) {
+    await page.setViewportSize(size);
+    expect(await line.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(false);
+  }
+  await page.setViewportSize({ width, height });
+
+  await button(page, "Finish").tap();
+  const result = page.getByRole("dialog", { name: "Solved" });
+  await expect(result).toContainText("Best time");
+  await expect(result).toContainText("Tips used0");
+});
+
 test("counts a tip that was only opened and closed", async ({ page }) => {
   await open(page, solvedBut(40));
   await button(page, "Tip").click();

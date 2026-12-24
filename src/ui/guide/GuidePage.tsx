@@ -99,6 +99,13 @@ const WritingNotes = () => (
         <PlacingPicture />
       </li>
       <li>
+        <h3>Finish</h3>
+        <p>
+          Once every empty cell is down to one note, and all of them are right, Finish takes the place of Fill notes.
+          It writes the digits for you.
+        </p>
+      </li>
+      <li>
         <h3>Undo anything</h3>
         <p>Undo takes back any of this, one step at a time.</p>
       </li>
