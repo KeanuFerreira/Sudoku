@@ -14,17 +14,19 @@ import type { Picture } from "./picture";
 const CENTER = 40;
 /** How far beside a cell, in cells, a finger still finds the note it is after. */
 const SLACK = 1 / 3;
+/** How far a finger may roll, in cells, and still tap where it has landed. */
+const ROLL = 1 / 2;
 
 /** The board of a lesson. It takes taps and keyboard focus while there is something to cross out. Otherwise it is a picture. */
 export function LessonBoard({ study, picture }: { study: Study; picture: Picture }) {
   const board = useRef<HTMLDivElement>(null);
   const { noteTouch, stopClick, isLoneClick } = useLoneClick();
-  /** The cell under each finger. Fast ones overlap. */
-  const down = useRef(new Map<number, Cell>());
-  /** The one that is lit up, so that a player can see where a finger is. */
+  /** Where each finger has landed. Fast ones overlap. */
+  const down = useRef(new Map<number, { cell: Cell; x: number; y: number }>());
+  /** The cell that is lit up, so that a player can see where a finger is. */
   const [touched, setTouched] = useState<Cell | null>(null);
   const letGo = ({ pointerId }: PointerEvent) => {
-    if (down.current.delete(pointerId)) setTouched([...down.current.values()].at(-1) ?? null);
+    if (down.current.delete(pointerId)) setTouched([...down.current.values()].at(-1)?.cell ?? null);
   };
   const { selected } = study;
   const isOpen = inputOf(study) !== null;
@@ -46,21 +48,22 @@ export function LessonBoard({ study, picture }: { study: Study; picture: Picture
         settlePress();
         // A key that was still down may just have brought another digit to hand.
         const cell = cellUnder(event, learning.getState().study!);
-        if (cell === null) return;
-        down.current.set(event.pointerId, cell);
+        event.currentTarget.setPointerCapture(event.pointerId);
+        down.current.set(event.pointerId, { cell, x: event.clientX, y: event.clientY });
         setTouched(cell);
       }}
       // As every note is judged at once, a finger that has landed in the wrong place can still slide off.
       onPointerMove={(event) => {
-        if (down.current.has(event.pointerId) && cellUnder(event, study) !== down.current.get(event.pointerId)) letGo(event);
+        const landing = down.current.get(event.pointerId);
+        const reach = (ROLL * event.currentTarget.clientWidth) / 9;
+        if (landing && Math.hypot(event.clientX - landing.x, event.clientY - landing.y) > reach) letGo(event);
       }}
       onPointerUp={(event) => {
         noteTouch(event);
-        const cell = down.current.get(event.pointerId);
+        const landing = down.current.get(event.pointerId);
         letGo(event);
-        if (isOpen && cell !== undefined) learning.act({ type: "tap", cell });
+        if (isOpen && landing) learning.act({ type: "tap", cell: landing.cell });
       }}
-      onPointerLeave={letGo}
       onPointerCancel={letGo}
       onTouchEnd={stopClick}
       onClick={(event: MouseEvent) => {
@@ -74,15 +77,11 @@ export function LessonBoard({ study, picture }: { study: Study; picture: Picture
   );
 }
 
-/**
- * The cell at the pointer, or a neighbor just beside it with a note to cross out when this one has none. Null when the
- * pointer has left the board.
- */
-function cellUnder({ currentTarget: board, clientX, clientY }: PointerEvent, study: Study): Cell | null {
+/** The cell at the pointer, or a neighbor just beside it with a note to cross out when this one has none. */
+function cellUnder({ currentTarget: board, clientX, clientY }: PointerEvent, study: Study): Cell {
   const { left, top } = board.getBoundingClientRect();
   const x = ((clientX - left - board.clientLeft) / board.clientWidth) * 9;
   const y = ((clientY - top - board.clientTop) / board.clientHeight) * 9;
-  if (Math.min(x, y) < -SLACK || Math.max(x, y) > 9 + SLACK) return null;
   const index = (position: number) => Math.min(8, Math.max(0, Math.floor(position)));
   const cell = cellAt(index(y), index(x));
   const digits = digitsMeant(study);

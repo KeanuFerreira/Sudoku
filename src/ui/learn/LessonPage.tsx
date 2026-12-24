@@ -43,6 +43,9 @@ function LessonScreen({ study, state, course }: LessonProps) {
   const picture = useMemo(() => pictureOf(study), [study]);
   const hint = isDone(study) ? progressText(study, state) : hintOf(study, state);
   const cases = isDone(study) || study.counter ? [] : stageOf(study)?.cases ?? [];
+  const words = useRef<HTMLDivElement>(null);
+  // Large text can take more room than there is. What is new comes into view then.
+  useLayoutEffect(() => void (words.current!.scrollTop = reply ? words.current!.scrollHeight : 0), [text, reply?.text]);
   return (
     <main className="lesson">
       <div className="lesson-frame">
@@ -50,7 +53,7 @@ function LessonScreen({ study, state, course }: LessonProps) {
           <LessonHeader study={study} found={found} course={course} />
           <LessonBoard study={study} picture={picture} />
           <div className="lesson-panel">
-            <div className="lesson-words">
+            <div ref={words} className="lesson-words">
               {/* The keys make the same words count as new for another cell. Otherwise a second wrong tap would be silent. */}
               <div aria-live="polite">
                 <p key={verdict?.kind === "wrong" ? verdict.note.cell : "text"}>{mark && <><mark>{mark}</mark>{" "}</>}{text}</p>

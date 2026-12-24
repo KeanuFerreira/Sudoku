@@ -215,24 +215,59 @@ test("a finger that slides off its cell changes nothing", async ({ page }) => {
   await expect(cell(page, index)).toHaveAccessibleName(new RegExp(`${digit} crossed out$`));
 });
 
-test("fast thumbs that overlap both count", async ({ page, browserName }) => {
-  test.skip(browserName !== "chromium", "Only Chromium can send two touches at once");
-  const learned = { progress: { jellyfish: { seen: 1, found: 0 } } };
-  await openAs(page, "#/learn/jellyfish", learned);
-  const { answer: [first, second, third] } = exerciseIn("jellyfish", learned);
-  const devtools = await page.context().newCDPSession(page);
-  /** Puts down one finger, then another, and lifts them in the same order. */
-  const overlap = async (...targets: [Locator, Locator]) => {
-    const [one, two] = (await Promise.all(targets.map(centerOf))).map(([x, y], id) => ({ x, y, id }));
-    for (const [type, touchPoints] of [["touchStart", [one]], ["touchStart", [one, two]], ["touchEnd", [two]], ["touchEnd", []]] as const) {
-      await devtools.send("Input.dispatchTouchEvent", { type, touchPoints: [...touchPoints] });
-    }
-  };
-  await overlap(key(page, first.digit), cell(page, first.cell));
-  await expect(cell(page, first.cell)).toHaveAccessibleName(new RegExp(`${first.digit} crossed out$`));
-  // Three are enough, so both have to count.
-  await overlap(cell(page, second.cell), cell(page, third.cell));
-  await expect(words(page)).toContainText("That's it");
+test("a tap that rolls over the edge of its cell still counts, as in a game", async ({ page }) => {
+  const learned = { progress: { "x-wing": { seen: 1, found: 0 } } };
+  await openAs(page, "#/learn/x-wing", learned);
+  const { answer: [{ cell: index, digit }] } = exerciseIn("x-wing", learned);
+  await key(page, digit).tap();
+  const { x, y, width, height } = (await cell(page, index).boundingBox())!;
+  await page.mouse.move(x + width * 0.9, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width * 1.15, y + height / 2, { steps: 4 });
+  await expect(cell(page, index)).toHaveAttribute("data-background", "selected");
+  await page.mouse.up();
+  await expect(cell(page, index)).toHaveAccessibleName(new RegExp(`${digit} crossed out$`));
+});
+
+test.describe("with fingers", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "Only Chromium can send the touches of a finger one by one");
+
+  /** `end` lifts the fingers that it names. */
+  async function fingersOn(page: Page) {
+    const devtools = await page.context().newCDPSession(page);
+    return (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number; id: number }[]) =>
+      devtools.send("Input.dispatchTouchEvent", { type, touchPoints });
+  }
+
+  for (const isInOrder of [true, false]) {
+    test(`fast thumbs that overlap both count when the ${isInOrder ? "first" : "last"} one lifts first`, async ({ page }) => {
+      const learned = { progress: { jellyfish: { seen: 1, found: 0 } } };
+      await openAs(page, "#/learn/jellyfish", learned);
+      const { answer: [first, second, third] } = exerciseIn("jellyfish", learned);
+      const touch = await fingersOn(page);
+      const overlap = async (...targets: [Locator, Locator]) => {
+        const [one, two] = (await Promise.all(targets.map(centerOf))).map(([x, y], id) => ({ x, y, id }));
+        await touch("touchStart", one);
+        await touch("touchStart", two);
+        for (const finger of isInOrder ? [one, two] : [two, one]) await touch("touchEnd", finger);
+      };
+      await overlap(key(page, first.digit), cell(page, first.cell));
+      await expect(cell(page, first.cell)).toHaveAccessibleName(new RegExp(`${first.digit} crossed out$`));
+      // Three are enough, so both have to count.
+      await overlap(cell(page, second.cell), cell(page, third.cell));
+      await expect(words(page)).toContainText("That's it");
+    });
+  }
+
+  test("a key takes its press when the finger rolls on it", async ({ page }) => {
+    await openAs(page, "#/learn/x-wing", { progress: { "x-wing": { seen: 1, found: 0 } } });
+    const touch = await fingersOn(page);
+    const [x, y] = await centerOf(key(page, 2));
+    await touch("touchStart", { x, y, id: 0 });
+    for (const roll of [6, 12, 18, 24]) await touch("touchMove", { x, y: y + roll, id: 0 });
+    await touch("touchEnd", { x, y: y + 24, id: 0 });
+    await expect(key(page, 2)).toHaveAttribute("aria-pressed", "true");
+  });
 });
 
 test("a wrong answer gets a counterexample, and tips open the reasoning step by step", async ({ page }) => {
@@ -470,6 +505,47 @@ test.describe("on a small screen", () => {
       await pressAfterRest(page, "Show me");
       await expect(words(page)).toContainText("Here it is");
       await expectToFit(page);
+    }
+  });
+
+  test("large text stays within keys, buttons and header, and new words come into view", async ({ page }) => {
+    /** The texts that don't fit into what they are on. */
+    const tooLarge = () => page.evaluate(() => {
+      const rectOf = (element: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect();
+      };
+      return [...document.querySelectorAll(".lesson-header, .lesson-key, .lesson-button, .lesson-cases button")].filter((element) => {
+        const [inner, outer] = [rectOf(element), element.getBoundingClientRect()];
+        // Letters have a little room above and below, which may stick out.
+        return inner.top < outer.top - 2 || inner.bottom > outer.bottom + 2 || inner.left < outer.left || inner.right > outer.right;
+      }).map((element) => element.textContent);
+    });
+    const exercise = exerciseFor("two-string-kite", 0);
+    const { stages } = exercise.explanation;
+    for (const [width, height] of [[320, 568], [390, 844], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await openAs(page, "#/learn/two-string-kite");
+      await page.evaluate(() => void (document.documentElement.style.fontSize = "200%"));
+      expect(await tooLarge()).toEqual([]);
+      await words(page).evaluate((element) => element.scrollTo(0, element.scrollHeight));
+      await pressAfterRest(page, "Next");
+      await expect(words(page)).toContainText(stages[1].search!.ask(0));
+      expect(await words(page).evaluate(({ scrollTop }) => scrollTop)).toBe(0);
+      await cell(page, cellFor(stages[1].search!, exercise, [], true)).tap();
+      await expect(words(page).locator(".lesson-reply")).toBeInViewport({ ratio: 0.9 });
+      await find(page, stages[1].search!, exercise);
+      await pressAfterRest(page, "Next");
+      await expect(page.locator(".lesson-cases")).toBeVisible();
+      expect(await tooLarge()).toEqual([]);
+      await pressAfterRest(page, "Next");
+      await pressAfterRest(page, "Show me");
+      await pressAfterRest(page, "Practice");
+      await expect(page.locator(".lesson-key")).toHaveCount(9);
+      expect(await tooLarge()).toEqual([]);
+      await page.evaluate((key) => localStorage.removeItem(key), LEARNING_KEY);
+      await page.goto("about:blank");
     }
   });
 

@@ -90,7 +90,10 @@
 .learn-boxes > span { display: grid; place-items: center; width: 18px; height: 18px; }
 .learn-boxes > span + span { border-left: 1px solid var(--rule); }
 
-/* A lesson. Like a game, it always fits the screen, and nothing moves when the words change. */
+/*
+ * A lesson. Like a game, it always fits the screen, and nothing moves when the words change. In large text the words scroll,
+ * and what has a fixed height only grows as far as it fits.
+ */
 
 .lesson {
   height: 100dvh;
@@ -125,12 +128,12 @@
 }
 .lesson-back { display: grid; place-items: center; width: var(--touch); height: var(--touch); border-radius: var(--radius-small); color: var(--print); }
 .lesson-heading { display: grid; justify-items: center; gap: 2px; min-width: 0; }
-.lesson-heading h1 { font-size: 1.0625rem; font-weight: 650; line-height: 1.2; text-align: center; }
+.lesson-heading h1 { font-size: min(1.0625rem, 22px); font-weight: 650; line-height: 1.2; text-align: center; }
 .lesson-heading h1:focus { outline: none; }
-.lesson-place { color: var(--print-soft); font-size: 0.8125rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.lesson-place { color: var(--print-soft); font-size: min(0.8125rem, 16px); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .lesson-heading .learn-boxes { font-size: 11px; }
 .lesson-heading .learn-boxes > span { width: 15px; height: 14px; }
-.lesson-to-game { justify-self: end; display: grid; place-items: center; min-width: var(--touch); min-height: var(--touch); padding: 0 8px; font-weight: 600; text-decoration: none; }
+.lesson-to-game { justify-self: end; display: grid; place-items: center; min-width: var(--touch); min-height: var(--touch); padding: 0 8px; font-size: min(1rem, 18px); font-weight: 600; text-decoration: none; }
 
 .lesson-panel {
   grid-area: panel;
@@ -146,14 +149,17 @@
 .lesson-words .lesson-hint { margin-top: 4px; color: var(--print-soft); font-size: 0.9375rem; line-height: 1.35; }
 
 .lesson-actions { grid-area: actions; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-.lesson-button { min-height: 44px; padding: 0 8px; border-radius: var(--radius); background: var(--surface-sunken); font-weight: 600; line-height: 1.2; }
+.lesson-button { min-height: 44px; padding: 0 8px; border-radius: var(--radius); background: var(--surface-sunken); font-size: min(1rem, 18px); font-weight: 600; line-height: 1.2; }
 .lesson-button.is-main { background: var(--pen); color: var(--on-pen); }
 .lesson-button:active:enabled { transform: scale(0.98); }
 .lesson-button:disabled:not(.is-main) { color: color-mix(in srgb, var(--print) 45%, transparent); }
 
 /* Nine digits in one row, about as wide as the keys of a phone's own keyboard. */
-.lesson-keys { grid-area: tools; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.lesson-keys { grid-area: tools; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; touch-action: none; }
 .lesson-key {
+  --digit: 1.375rem;
+  --label: 0.75rem;
+  container-type: size;
   display: grid;
   place-content: center;
   justify-items: center;
@@ -162,9 +168,10 @@
   background: var(--surface);
   color: var(--pen);
   font-variant-numeric: tabular-nums;
+  touch-action: none;
 }
-.lesson-key-digit { font-size: 1.375rem; font-weight: 500; line-height: 1.1; }
-.lesson-key-label { color: var(--print-soft); font-size: 0.75rem; line-height: 1.2; }
+.lesson-key-digit { font-size: min(var(--digit), 50cqh); font-weight: 500; line-height: 1.1; }
+.lesson-key-label { color: var(--print-soft); font-size: min(var(--label), 28cqh); line-height: 1.2; }
 .lesson-key[aria-pressed="true"] { background: var(--pen); color: var(--on-pen); }
 .lesson-key[aria-pressed="true"] .lesson-key-label { color: inherit; }
 .lesson-key:disabled { background: transparent; color: var(--print-soft); }
@@ -179,6 +186,7 @@
   height: 52px;
   border-radius: var(--radius);
   background: var(--surface-sunken);
+  font-size: min(1rem, 18px);
 }
 /* The clear border keeps the whole height touchable around the smaller white part. */
 .lesson-cases button { border: 3px solid transparent; border-radius: var(--radius); background-clip: padding-box; color: var(--print-soft); font-weight: 550; line-height: 1.15; }
@@ -195,8 +203,7 @@
 @container lesson (min-width: 600px) and (max-aspect-ratio: 1/1) {
   .lesson-layout { --edge: 20px; --header: 60px; --panel-min: 250px; grid-template-columns: var(--board); }
   .lesson-key, .lesson-cases { height: 64px; }
-  .lesson-key-digit { font-size: 1.75rem; }
-  .lesson-key-label { font-size: 0.875rem; }
+  .lesson-key { --digit: 1.75rem; --label: 0.875rem; }
 }
 @container lesson (min-aspect-ratio: 1/1) {
   .lesson-layout {
@@ -212,13 +219,11 @@
 @container lesson (min-aspect-ratio: 1/1) and (min-height: 480px) {
   .lesson-layout { --edge: 20px; --header: 56px; }
   .lesson-keys { grid-template: repeat(3, 72px) / repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .lesson-key { height: auto; }
-  .lesson-key-digit { font-size: 1.875rem; }
-  .lesson-key-label { font-size: 0.875rem; }
+  .lesson-key { --digit: 1.875rem; --label: 0.875rem; height: auto; }
 }
 @container lesson (min-width: 600px) and (min-height: 480px) {
-  .lesson-heading h1 { font-size: 1.25rem; }
-  .lesson-place { font-size: 0.9375rem; }
+  .lesson-heading h1 { font-size: min(1.25rem, 26px); }
+  .lesson-place { font-size: min(0.9375rem, 18px); }
   .lesson-words { padding: 8px 4px; font-size: 1.1875rem; }
   .lesson-words .lesson-hint { margin-top: 8px; font-size: 1rem; }
 }
