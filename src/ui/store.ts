@@ -3,7 +3,7 @@ import { makePuzzle } from "../game/makePuzzle";
 import { Store } from "../game/store";
 import type { AppState } from "../game/store";
 
-function safeStorage() {
+export function safeStorage() {
   try {
     return window.localStorage; // Reading this property throws when the browser blocks storage.
   } catch {

@@ -5,6 +5,7 @@ A sudoku app for phone and tablet that runs in the browser: <https://keanuferrei
 - Classic sudoku and eight game modes that each bend one rule: Diagonal, Windows, Jigsaw, Knight, Even, Thermo, Dots and Cages.
 - Five difficulties, from Easy to Master. Every puzzle is made on the device, has one solution and needs no guessing.
 - Tips that explain the next step instead of just giving a digit away, with a guide to all 27 techniques.
+- Lessons for the advanced ones: find the pattern on the board, see why it works, then practice until you spot it alone.
 - Quick notes: drag across cells to note them together, or fill them all in.
 - Finish, if you turn it on: once the cells with one note settle all the others, one tap writes the rest.
 - Hold a digit to light up every one of it, and every note of it.
@@ -27,8 +28,8 @@ npm run e2e     # the built app in a browser, at phone and tablet size
 
 | Folder | What is in it |
 | --- | --- |
-| `src/engine` | Rules, game modes, solving techniques and the puzzle generator |
-| `src/game` | A game in progress: moves, notes, tips, saving |
+| `src/engine` | Rules, game modes, solving techniques, lessons and the puzzle generator |
+| `src/game` | A game in progress: moves, notes, tips, saving. Also what the player has learned |
 | `src/ui` | The screens |
 
 Every push to `main` runs all tests, in Chromium and in Safari's engine, and then publishes the app.

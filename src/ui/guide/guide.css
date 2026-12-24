@@ -144,7 +144,20 @@
 .technique { display: grid; gap: 20px; }
 .technique-text h2 { margin: 20px 0 4px; }
 .technique-text p + p { margin-top: 12px; }
+.technique-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; }
 .technique-difficulty { margin-top: 2px; color: var(--print-soft); }
+.technique-practice {
+  grid-area: 1 / 2 / 3;
+  display: grid;
+  place-items: center;
+  min-height: var(--touch);
+  padding: 0 20px;
+  border-radius: var(--radius);
+  color: var(--on-pen);
+  background: var(--pen);
+  font-weight: 600;
+  text-decoration: none;
+}
 .technique-board { width: 100%; max-width: 560px; margin: 0 auto; }
 
 .technique-try {

@@ -1,0 +1,258 @@
+:root {
+  /* A pen that shows on the marker's yellow as well as on paper, for lines, arrows and circles. */
+  --line-pen: #7d6200;
+  --line-pen-other: #1a7048;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --line-pen: #ffe27a; --line-pen-other: #7fd6ae; }
+}
+
+/* The list of lessons */
+
+.learn-intro { margin-top: 4px; color: var(--print-soft); }
+.learn-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px 32px; margin-top: 16px; }
+.learn-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--print);
+  text-decoration: none;
+}
+.learn-card strong { display: block; font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+.learn-card strong + span { display: block; margin-top: 2px; color: var(--print-soft); font-size: 0.9375rem; line-height: 1.35; text-wrap: pretty; }
+.learn-start {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: var(--radius);
+  background: var(--pen);
+  color: var(--on-pen);
+  font-weight: 600;
+}
+.learn-start.is-quiet { background: var(--surface-sunken); color: var(--print); }
+
+.learn-chapters { columns: 2 320px; column-gap: 32px; margin-top: 4px; }
+.learn-chapter { padding-top: 20px; break-inside: avoid; }
+.learn-chapter > h2 { margin-bottom: 8px; }
+.guide :is(.learn-chapter, .learn-basics) h2 { color: var(--print-soft); font-size: 1rem; font-weight: 650; }
+.learn-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 50px;
+  padding: 6px 16px;
+  color: var(--print);
+  font-weight: 600;
+  text-decoration: none;
+}
+.learn-row:focus-visible { outline-offset: -3px; border-radius: var(--radius); }
+.learn-row:active, .learn-card:active { background: var(--surface-sunken); }
+
+.learn-basics { margin-top: 20px; }
+.learn-basics summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  min-height: var(--touch);
+  list-style: none;
+  cursor: pointer;
+}
+.learn-basics summary::-webkit-details-marker { display: none; }
+.learn-basics summary span { grid-row: 2; }
+.learn-basics summary span, .learn-later { color: var(--print-soft); font-size: 0.9375rem; line-height: 1.35; text-wrap: pretty; }
+.learn-basics .guide-chevron { grid-area: 1 / 2 / 3; margin-right: 14px; color: var(--pen); transform: rotate(90deg); }
+.learn-basics[open] .guide-chevron { transform: rotate(-90deg); }
+.learn-basics .guide-list { margin-top: 8px; }
+.learn-later { margin-top: 24px; }
+
+.learn-boxes {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--pen);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+.learn-boxes > span { display: grid; place-items: center; width: 18px; height: 18px; }
+.learn-boxes > span + span { border-left: 1px solid var(--rule); }
+
+/* A lesson. Like a game, it always fits the screen, and nothing moves when the words change. */
+
+.lesson {
+  height: 100dvh;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  position: relative;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.lesson-frame { container: lesson / size; height: 100%; }
+.lesson-layout {
+  --edge: 8px;
+  --header: 48px;
+  --panel-min: 184px;
+  --board: min(100cqw - 2 * var(--edge), 100cqh - var(--header) - var(--panel-min));
+  display: grid;
+  grid-template: "header" var(--header) "board" var(--board) "panel" minmax(0, 1fr) / minmax(0, max(var(--board), 100cqw - 2 * var(--edge)));
+  justify-content: center;
+  height: 100%;
+  padding-bottom: var(--edge);
+}
+.lesson-board { grid-area: board; justify-self: center; width: var(--board); }
+.lesson-board.is-open { touch-action: none; cursor: pointer; }
+
+.lesson-header {
+  grid-area: header;
+  display: grid;
+  grid-template-columns: minmax(var(--touch), 1fr) auto minmax(var(--touch), 1fr);
+  align-items: center;
+}
+.lesson-back { display: grid; place-items: center; width: var(--touch); height: var(--touch); border-radius: var(--radius-small); color: var(--print); }
+.lesson-heading { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.lesson-heading h1 { font-size: 1.0625rem; font-weight: 650; line-height: 1.2; text-align: center; }
+.lesson-heading h1:focus { outline: none; }
+.lesson-place { color: var(--print-soft); font-size: 0.8125rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.lesson-heading .learn-boxes { font-size: 11px; }
+.lesson-heading .learn-boxes > span { width: 15px; height: 14px; }
+.lesson-to-game { justify-self: end; display: grid; place-items: center; min-width: var(--touch); min-height: var(--touch); padding: 0 8px; font-weight: 600; text-decoration: none; }
+
+.lesson-panel {
+  grid-area: panel;
+  display: grid;
+  grid-template: "words" minmax(0, 1fr) "tools" auto "actions" 48px / minmax(0, 1fr);
+  gap: 8px;
+  padding-top: 10px;
+}
+.lesson-words { grid-area: words; overflow-y: auto; padding: 0 8px; line-height: 1.4; }
+.lesson-words p { text-wrap: pretty; }
+.lesson-words mark { padding: 1px 6px; margin-left: -6px; border-radius: 4px; color: var(--on-marker); background: var(--marker); font-weight: 650; }
+.lesson-words .lesson-reply { margin-top: 6px; }
+.lesson-words .lesson-hint { margin-top: 4px; color: var(--print-soft); font-size: 0.9375rem; line-height: 1.35; }
+
+.lesson-actions { grid-area: actions; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.lesson-button { min-height: 44px; padding: 0 8px; border-radius: var(--radius); background: var(--surface-sunken); font-weight: 600; line-height: 1.2; }
+.lesson-button.is-main { background: var(--pen); color: var(--on-pen); }
+.lesson-button:active:enabled { transform: scale(0.98); }
+.lesson-button:disabled:not(.is-main) { color: color-mix(in srgb, var(--print) 45%, transparent); }
+
+/* Nine digits in one row, about as wide as the keys of a phone's own keyboard. */
+.lesson-keys { grid-area: tools; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; }
+.lesson-key {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  height: 52px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--pen);
+  font-variant-numeric: tabular-nums;
+}
+.lesson-key-digit { font-size: 1.375rem; font-weight: 500; line-height: 1.1; }
+.lesson-key-label { color: var(--print-soft); font-size: 0.75rem; line-height: 1.2; }
+.lesson-key[aria-pressed="true"] { background: var(--pen); color: var(--on-pen); }
+.lesson-key[aria-pressed="true"] .lesson-key-label { color: inherit; }
+.lesson-key:disabled { background: transparent; color: var(--print-soft); }
+
+.lesson-cases {
+  grid-area: tools;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  height: 52px;
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+/* The clear border keeps the whole height touchable around the smaller white part. */
+.lesson-cases button { border: 3px solid transparent; border-radius: var(--radius); background-clip: padding-box; color: var(--print-soft); font-weight: 550; line-height: 1.15; }
+.lesson-cases [aria-pressed="true"] { background-color: var(--surface); color: var(--pen); font-weight: 650; }
+.lesson-cases.is-many { place-content: center; gap: 0.5em; background: var(--surface); color: var(--pen); font-weight: 650; }
+.lesson-cases.is-many span { color: var(--print-soft); font-weight: 450; font-variant-numeric: tabular-nums; }
+
+@container lesson (max-height: 600px) and (max-aspect-ratio: 1/1) {
+  .lesson-panel { grid-template-rows: minmax(0, 1fr) auto 44px; gap: 6px; padding-top: 6px; }
+  .lesson-key, .lesson-cases { height: 44px; }
+  .lesson-words { font-size: 0.9375rem; line-height: 1.35; }
+  .lesson-words .lesson-hint { margin-top: 2px; font-size: 0.875rem; }
+}
+@container lesson (min-width: 600px) and (max-aspect-ratio: 1/1) {
+  .lesson-layout { --edge: 20px; --header: 60px; --panel-min: 250px; grid-template-columns: var(--board); }
+  .lesson-key, .lesson-cases { height: 64px; }
+  .lesson-key-digit { font-size: 1.75rem; }
+  .lesson-key-label { font-size: 0.875rem; }
+}
+@container lesson (min-aspect-ratio: 1/1) {
+  .lesson-layout {
+    --panel-min: 270px;
+    --board: min(100cqh - 2 * var(--edge), 100cqw - 3 * var(--edge) - var(--panel-min), 960px);
+    grid-template: "board header" var(--header) "board panel" calc(var(--board) - var(--header)) / var(--board) minmax(0, 26rem);
+    column-gap: var(--edge);
+    place-content: center;
+    padding: 0 var(--edge);
+  }
+  .lesson-panel { padding-top: 4px; }
+}
+@container lesson (min-aspect-ratio: 1/1) and (min-height: 480px) {
+  .lesson-layout { --edge: 20px; --header: 56px; }
+  .lesson-keys { grid-template: repeat(3, 72px) / repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .lesson-key { height: auto; }
+  .lesson-key-digit { font-size: 1.875rem; }
+  .lesson-key-label { font-size: 0.875rem; }
+}
+@container lesson (min-width: 600px) and (min-height: 480px) {
+  .lesson-heading h1 { font-size: 1.25rem; }
+  .lesson-place { font-size: 0.9375rem; }
+  .lesson-words { padding: 8px 4px; font-size: 1.1875rem; }
+  .lesson-words .lesson-hint { margin-top: 8px; font-size: 1rem; }
+}
+
+/* The board of a lesson: notes that don't matter now fade, and those that do are ink. */
+
+/* Every digit is print here. The ones that are only supposed are thinner, in a circle. */
+.lesson-board .cell { color: var(--print); transition: background-color 180ms; }
+.lesson-board .note { transition: opacity 180ms; }
+.has-lens .note { opacity: 0.28; }
+.has-lens .note:is(.is-focus, .is-key, .is-other, .is-removed) { opacity: 1; }
+.lesson-board:not(.is-lit) .note.is-focus { color: var(--print); background: none; }
+.lesson-board .note.is-key { color: var(--on-marker); background: var(--marker); }
+/* Not by color alone: green notes are round. */
+.lesson-board .note.is-other { color: var(--on-marker); background: var(--marker-other); border-radius: 50%; }
+/* A stroke from corner to corner is drawn on top. A line through the middle would turn a small 1 into a 4. */
+.lesson-board .note.is-removed { color: color-mix(in srgb, var(--red) 70%, var(--cell-blocker)); background: var(--cell-blocker); border-radius: 3px; text-decoration: none; }
+
+.lesson-lines, .lesson-strikes { fill: none; stroke-width: 1.75px; stroke-linecap: round; stroke-linejoin: round; }
+.lesson-lines { stroke: var(--line-pen); }
+.lesson-board > .lesson-strikes { z-index: 3; stroke: var(--red); }
+.lesson-lines > *, .lesson-strikes > * { vector-effect: non-scaling-stroke; }
+.lesson-lines .lesson-share { stroke: var(--pencil); stroke-dasharray: 0.1 4; }
+.lesson-lines .lesson-sight { stroke: var(--red); stroke-dasharray: 0.1 5; }
+.lesson-supposed.is-green { stroke: var(--line-pen-other); }
+/* Only out in this one case: pencil. */
+.lesson-strikes .is-passing { stroke: var(--pencil); stroke-width: 1.25px; }
+@container (min-width: 500px) {
+  .lesson-lines, .lesson-strikes { stroke-width: 2.75px; }
+  .lesson-strikes .is-passing { stroke-width: 1.75px; }
+  .lesson-lines .lesson-share { stroke-dasharray: 0.1 6; }
+  .lesson-lines .lesson-sight { stroke-dasharray: 0.1 8; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lesson-link, .lesson-share, .lesson-sight { animation: lesson-appear 200ms ease-out both; }
+  .lesson-supposed, .lesson-so { animation: lesson-appear 200ms ease-out both; animation-delay: calc(var(--step) * 280ms); }
+  .lesson-so { animation-delay: calc(var(--step) * 280ms + 140ms); }
+}
+@keyframes lesson-appear { from { opacity: 0; } }

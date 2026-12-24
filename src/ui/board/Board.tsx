@@ -1,5 +1,5 @@
 import { memo } from "react";
-import type { ComponentProps, CSSProperties } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import { cellAt, cellName, digitsIn, DIGITS, has } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
 import type { Twist } from "../../engine/modes/rulesFor";
@@ -11,19 +11,21 @@ import { BoxLines } from "./BoxLines";
 import "./colors.css";
 import { COLOR_NAMES } from "./colors";
 
-interface BoardProps extends Omit<ComponentProps<"div">, "children"> {
+interface BoardProps extends ComponentProps<"div"> {
   looks: readonly CellLook[];
   /** The puzzle, for what its game mode prints on the board. The same object every time, as cells compare it by identity. */
   twist?: Twist;
   selection?: readonly Cell[];
   /** The cell that takes keyboard focus. Leave out for a board that is only a picture. */
   focusCell?: Cell;
+  /** Drawings that lie on the board, under or over the ink. */
+  children?: ReactNode;
 }
 
 const nine = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 /** Draws a board. Knows nothing about playing: the parent decides the looks and handles input. */
-export function Board({ looks, twist, selection = [], focusCell, className = "", ...rest }: BoardProps) {
+export function Board({ looks, twist, selection = [], focusCell, className = "", children, ...rest }: BoardProps) {
   return (
     <div className={`board ${className}`} data-mode={twist?.mode} {...rest}>
       {twist && <Marks twist={twist} />}
@@ -49,6 +51,7 @@ export function Board({ looks, twist, selection = [], focusCell, className = "",
           </div>
         ))}
       </div>
+      {children}
     </div>
   );
 }
@@ -113,6 +116,9 @@ function describeCell(cell: Cell, look: CellLook) {
   const place = cellName(cell);
   if (look.digit) return `${place}: ${look.digit}${look.isGiven ? ", given" : ""}${look.isWrong ? ", wrong" : ""}`;
   if (look.tipDigit) return `${place}: tip, ${look.tipDigit} goes here`;
-  if (look.notes) return `${place}: notes ${digitsIn(look.notes).join(" ")}`;
+  if (look.notes) {
+    const removed = digitsIn(look.tipRemoved & look.notes);
+    return `${place}: notes ${digitsIn(look.notes).join(" ")}${removed.length ? `, ${removed.join(" and ")} crossed out` : ""}`;
+  }
   return `${place}: empty`;
 }

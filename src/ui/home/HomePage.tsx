@@ -25,8 +25,9 @@ export function HomePage() {
           ))}
         </h1>
         <nav className="home-links" aria-label="More">
+          <a href={hrefFor({ page: "learn" })}>Learn</a>
           <a href={hrefFor({ page: "guide" })}>Guide</a>
-          <a href={hrefFor({ page: "settings" })}>Settings</a>
+          <a href={hrefFor({ page: "settings" })} aria-label="Settings"><Gear /></a>
         </nav>
       </header>
       <UpdateRow />
@@ -36,6 +37,13 @@ export function HomePage() {
     </main>
   );
 }
+
+const Gear = () => (
+  <svg className="home-gear" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M10.5 5.6L10.5 2.8L13.5 2.8L13.5 5.6L15.4 6.4L17.5 4.5L19.5 6.5L17.6 8.6L18.4 10.5L21.2 10.5L21.2 13.5L18.4 13.5L17.6 15.4L19.5 17.5L17.5 19.5L15.4 17.6L13.5 18.4L13.5 21.2L10.5 21.2L10.5 18.4L8.6 17.6L6.5 19.5L4.5 17.5L6.4 15.4L5.6 13.5L2.8 13.5L2.8 10.5L5.6 10.5L6.4 8.6L4.5 6.5L6.5 4.5L8.6 6.4Z" />
+    <circle cx="12" cy="12" r="2.6" />
+  </svg>
+);
 
 /** Makes puzzles ahead of time, once the page has settled. */
 function useStock() {

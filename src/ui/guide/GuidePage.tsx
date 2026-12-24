@@ -203,8 +203,9 @@ const Techniques = () => (
   <section className="guide-section">
     <h2>Techniques</h2>
     <p>
-      Each one comes with an example to try. Two cells <em>see</em> each other when they share a row, column or box.
-      Some game modes add another way, such as a diagonal.
+      Each one comes with an example to try, and you can practice the harder ones
+      under <a href={hrefFor({ page: "learn" })}>Learn</a>. Two cells <em>see</em> each other when they share a row,
+      column or box. Some game modes add another way, such as a diagonal.
     </p>
     {DIFFICULTIES.map((difficulty) => (
       <TechniqueGroup

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { CLASSIC_TECHNIQUES, DIFFICULTY_INFO, TECHNIQUES, TWIST_TECHNIQUES } from "../../engine/difficulty";
 import type { Technique } from "../../engine/difficulty";
 import { exampleFor } from "../../engine/examples";
+import { isLesson } from "../../engine/learn/chapters";
 import { hrefFor } from "../router";
 import { TECHNIQUE_TEXTS } from "./content";
 import { ExampleBoard } from "./ExampleBoard";
@@ -21,8 +22,13 @@ export function TechniquePage({ technique }: { technique: Technique }) {
       <GuideBar backTo="guide" />
       <div className="technique">
         <div className="technique-text">
-          <h1 className="guide-title" ref={heading} tabIndex={-1}>{name}</h1>
-          <p className="technique-difficulty">{DIFFICULTY_INFO[difficulty].name}</p>
+          <header className="technique-header">
+            <h1 className="guide-title" ref={heading} tabIndex={-1}>{name}</h1>
+            <p className="technique-difficulty">{DIFFICULTY_INFO[difficulty].name}</p>
+            {isLesson(technique) && (
+              <a className="technique-practice" href={hrefFor({ page: "lesson", course: technique })}>Practice</a>
+            )}
+          </header>
           <h2>The idea</h2>
           <p>{idea}</p>
           {limit && <p>{limit}</p>}
