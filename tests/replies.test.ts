@@ -172,6 +172,22 @@ describe("the line below", () => {
     expect(hintOf(run(study, { type: "tap", cell: gone.cell }), state)).toBe("It sees these cells. Press a digit first.");
     expect(hintOf(cross(study, gone), state)).toBeNull();
     expect(hintOf(cross(study, staysIn(study)[0]), state)).toBeNull();
+    // A small phone has no room for it below a tip.
+    expect(hintOf(run(study, { type: "next" }), state)).toBeNull();
+  });
+
+  it("tells it again at the last step, where a walkthrough takes digits for the first time", () => {
+    let walk = newStudy(exerciseFor("hidden-pair", 0), { mode: "led" });
+    const [note] = walk.exercise.answer;
+    for (const { search } of walk.exercise.explanation.stages) {
+      expect(hintOf(walk, after()) ?? "").not.toMatch(/cross/);
+      walk = search ? run(walk, ...search.targets.map(([cell]): StudyAction => ({ type: "tap", cell }))) : run(walk, { type: "next" });
+    }
+    expect(stageOf(walk)).toBe(walk.exercise.explanation.turn);
+    expect(hintOf(walk, after())).toBe("Press a digit, then tap a cell to cross it out.");
+    expect(hintOf(run(walk, { type: "tap", cell: note.cell }), after())).toBe("It sees these cells. Press a digit first.");
+    expect(hintOf(run(walk, { type: "press", digit: note.digit }), after())).toBe(`Tap a cell to cross out its ${note.digit}.`);
+    expect(hintOf(cross(walk, note), after())).toBeNull();
   });
 
   it("tells a player in the mix where to look for what is in it", () => {

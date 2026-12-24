@@ -327,7 +327,10 @@ describe("tips", () => {
       let study = alone(lesson, index);
       while (!isLastStage(study)) {
         study = run(study, { type: "next" });
-        if (study.held) expect(study.exercise.answer.map(({ digit }) => digit)).toContain(study.held);
+        if (!study.held) continue;
+        expect(study.exercise.answer.map(({ digit }) => digit)).toContain(study.held);
+        // Before the last one, no tip gives away more than the digit that it speaks of.
+        if (!isLastStage(study)) expect(study.held).toBe(stageOf(study)!.focus);
       }
     }
   });

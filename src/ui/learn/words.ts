@@ -85,7 +85,7 @@ export function hintOf(study: Study, learned: Learned): string | null {
   }
   if (mode === "led" && technique === "simple-coloring" && stageOf(study)?.beat === "pattern") return "In a game, you can mark them with Colors.";
   if (input === "cells") return mode === "led" ? null : `Tap what is crossed out ${turn.cases.length === 2 ? "both ways" : "all three ways"}.`;
-  if (input !== "digits" || stage || crossed.length || refused.length) return null;
+  if (input !== "digits" || (stage && !isTurn(study)) || crossed.length || refused.length) return null;
   if (!study.isNamed) return routineFor(mixIn(learned));
   if (held !== null) return `Tap a cell to cross out its ${held}.`;
   if (selected !== null) return "It sees these cells. Press a digit first.";
