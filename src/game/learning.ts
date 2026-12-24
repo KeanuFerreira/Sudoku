@@ -54,12 +54,11 @@ export const mixIn = (learned: Learned) => LESSONS.filter((lesson) => isReady(le
 /** A mix only asks something as long as there is more than one thing it could be. */
 export const hasMix = (learned: Learned) => mixIn(learned).length > 1;
 
-/** The last lesson until it is ready, then the next one that isn't. The basics are only next for a player who is at them. */
+/** The last lesson until it is ready, then the first one that isn't. The basics are only next for a player who is at them. */
 export function nextLesson(learned: Learned): Lesson | null {
   const { last } = learned;
-  const order = last && BASICS.includes(last) ? LESSONS : ADVANCED;
-  const start = last ? order.indexOf(last) : 0;
-  return [...order.slice(start), ...order.slice(0, start)].find((lesson) => !isReady(learned, lesson)) ?? null;
+  if (last && !isReady(learned, last)) return last;
+  return (last && BASICS.includes(last) ? LESSONS : ADVANCED).find((lesson) => !isReady(learned, lesson)) ?? null;
 }
 
 /** Where to go on. A lesson that has begun comes first, then the mix as long as a technique waits there, then a new lesson. */
@@ -80,6 +79,8 @@ export class Learning {
   private known: string | null = null;
   /** The position on screen. */
   private position: { technique: Lesson; index: number } | null = null;
+  /** The latest position of each technique that the player has seen together with its name. */
+  private readonly named = new Map<Lesson, number>();
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly storage: Pick<Storage, "getItem" | "setItem"> | null) {
@@ -104,9 +105,10 @@ export class Learning {
     this.refresh();
     const technique = course === "mix" ? this.pick() : course;
     if (!technique) return;
+    if (this.state.study?.isNamed) this.named.set(this.position!.technique, this.position!.index);
     const { seen } = progressIn(this.state, technique);
-    // A mix explains nothing, and only the boards for practice have just one thing to find.
-    const index = seen + Number(course === "mix" && isLedAt(technique, seen));
+    // A mix gives no names away, so it passes over a board that has just been on screen with its name.
+    const index = course === "mix" ? Math.max(seen, (this.named.get(technique) ?? -1) + 1) : seen;
     this.position = { technique, index };
     const exercise = exerciseFor(technique, index);
     const canSkip = isLedAt(technique, index);

@@ -78,6 +78,11 @@ describe("a lesson", () => {
       expect(learning.getState().isNews).toBe(technique === "x-wing");
     }
     expect(isLearned(learning.getState(), "x-wing")).toBe(true);
+    // More practice in the lesson takes nothing back.
+    learning.openNext("x-wing");
+    solve(learning);
+    expect(isLearned(learning.getState(), "x-wing")).toBe(true);
+    expect(learning.getState().isNews).toBe(false);
   });
 
   it("gives all three finds where the technique can't be mixed", () => {
@@ -178,14 +183,15 @@ describe("the next lesson", () => {
     expect(next(learned("x-wing"))).toBe("skyscraper");
   });
 
-  it("is the last one until it is learned, then the one after it", () => {
+  it("is the last one until it is learned, then the first one that isn't, as those bring the most", () => {
     expect(next({ "xy-wing": { seen: 2, found: 1 } }, "xy-wing")).toBe("xy-wing");
-    expect(next(learned("xy-wing"), "xy-wing")).toBe("xyz-wing");
-    expect(next(learned(...ADVANCED.slice(1)), ADVANCED.at(-1))).toBe(ADVANCED[0]);
+    expect(next(learned("xy-wing"), "xy-wing")).toBe("x-wing");
+    expect(next(learned("x-wing", "xy-wing"), "x-wing")).toBe("skyscraper");
   });
 
   it("only goes through the basics for a player who is at them", () => {
     expect(next(learned(BASICS[0]), BASICS[0])).toBe(BASICS[1]);
+    expect(next(learned(BASICS[2]), BASICS[2])).toBe(BASICS[0]);
     expect(next(learned(...BASICS), BASICS.at(-1))).toBe(ADVANCED[0]);
     expect(next(learned(...ADVANCED), ADVANCED[3])).toBeNull();
     expect(next(learned(...LESSONS), BASICS[0])).toBeNull();
@@ -273,6 +279,40 @@ describe("the mix", () => {
   });
 });
 
+describe("a board with a name", () => {
+  const boardOf = (learning: Learning) => studyOf(learning).exercise.board.values;
+
+  it("doesn't come up in the mix right after, when nothing would be left to find out", () => {
+    // Whichever of the two the mix picks, its lesson has just shown the next board.
+    const { learning } = setUp(learned("x-wing", "xy-wing"));
+    const shown = (["x-wing", "xy-wing"] as const).map((lesson) => {
+      learning.open(lesson);
+      return boardOf(learning);
+    });
+    learning.open("mix");
+    expect(shown).not.toContainEqual(boardOf(learning));
+    // After a tip, the name of this one is out as well.
+    learning.act({ type: "next" });
+    const { exercise: { technique }, isNamed } = studyOf(learning);
+    expect(isNamed).toBe(true);
+    const named = boardOf(learning);
+    learning.open("w-wing");
+    learning.open("mix");
+    expect(studyOf(learning).exercise.technique).toBe(technique);
+    expect([...shown, named]).not.toContainEqual(boardOf(learning));
+    expect(studyOf(learning).isNamed).toBe(false);
+  });
+
+  it("comes back in the lesson until it is solved", () => {
+    const { learning } = setUp(learned("x-wing", "xy-wing"));
+    learning.open("x-wing");
+    const shown = boardOf(learning);
+    learning.open("xy-wing");
+    learning.open("x-wing");
+    expect(boardOf(learning)).toEqual(shown);
+  });
+});
+
 describe("remembering", () => {
   it("survives closing the app, under a key of its own", () => {
     const { learning, open, storage } = setUp({ "x-wing": { seen: 1, found: 0 } });
@@ -294,6 +334,11 @@ describe("remembering", () => {
     expect(progressOf(learning, "x-wing")).toEqual({ seen: 3, found: 2 });
     other.refresh();
     expect(progressOf(other, "x-wing")).toEqual({ seen: 3, found: 2 });
+    // Without a sign from the browser, the next exercise is the time to look.
+    other.openNext("w-wing");
+    solve(other);
+    learning.openNext("w-wing");
+    expect(studyOf(learning)).toMatchObject({ mode: "alone" });
   });
 
   it.each([

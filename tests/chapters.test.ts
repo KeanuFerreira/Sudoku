@@ -28,8 +28,9 @@ describe("the notes on the Learn page", () => {
     const [, count, ofTen] = /the first (\w+) (?:is|are) enough for about (\d) of 10\.$/.exec(note!)!;
     const known = ADVANCED.slice(0, ADVANCED.indexOf(lessons[0]) + NUMBERS.indexOf(count));
     const random = randomFrom(1);
-    const games = Array.from({ length: 40 }, () => generatePuzzle(level, random).givens);
+    // So many that chance makes up less than the one of ten that would make a note wrong.
+    const games = Array.from({ length: 100 }, () => generatePuzzle(level, random).givens);
     const done = games.filter((givens) => canFinish(givens, known));
-    expect(Math.abs((10 * done.length) / games.length - Number(ofTen))).toBeLessThan(1.5);
-  }, 30_000);
+    expect(Math.abs((10 * done.length) / games.length - Number(ofTen))).toBeLessThan(1);
+  }, 60_000);
 });
