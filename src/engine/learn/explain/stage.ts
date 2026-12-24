@@ -1,0 +1,119 @@
+import type { Board, CellDigit, Step } from "../../board";
+import { CELLS, digitsIn, maskOf, sizeOf } from "../../grid";
+import type { Cell, Digit, House, Mask } from "../../grid";
+import { allOf, capitalize, listOf, numberWord } from "../../techniques/words";
+import type { Size } from "../../techniques/words";
+import type { Way } from "../ways";
+
+/** Two notes with something to say about each other. */
+export interface Line {
+  from: CellDigit;
+  to: CellDigit;
+  /** `one`: exactly one of the two is right. `not-both`: they see each other, so at most one is. */
+  kind: "one" | "not-both";
+}
+
+/** Something to suppose, to see what it leads to. */
+export interface Case {
+  name: string;
+  text: string;
+  /** The digits that are right then. */
+  right: Way;
+  /** Whether each of them follows from the one before. */
+  isChain: boolean;
+}
+
+/** A part of the pattern to find on the board, before the next stage shows it. */
+export interface Search {
+  /** The question. It can change with how much is found. */
+  ask: (found: number) => string;
+  /** What to tap, each a cell or a whole row, column or box. Nothing else on the board fits the question. */
+  targets: readonly (readonly Cell[])[];
+  /** Why a cell is no answer, or null when it is one. */
+  objection: (cell: Cell, found: readonly number[]) => Objection | null;
+}
+
+export interface Objection {
+  text: string;
+  /** The cells it is about. */
+  cells: readonly Cell[];
+}
+
+/** One part of an explanation: a sentence or two, and what the board shows with them. */
+export interface Stage extends Pick<Step, "key" | "other" | "houses" | "area" | "eliminations"> {
+  /** What this part is about: where to look, what to look for, why it works, what to do now, and what follows. */
+  beat: "look" | "pattern" | "why" | "turn" | "result";
+  /** Empty when there are cases to try, as each of those has its own. */
+  text: string;
+  /** The digit to follow. All of its notes light up. */
+  focus: Digit | null;
+  lines: Line[];
+  cases: Case[];
+  search: Search | null;
+}
+
+export type Explainer = (step: Step, board: Board) => {
+  stages: Stage[];
+  /** What to cross out, for when that can't be found by comparing cases. */
+  task?: string;
+  result: Stage;
+};
+
+export const stage = (beat: Stage["beat"], text: string, shown: Partial<Stage> = {}): Stage => ({
+  beat, text, focus: null, lines: [], cases: [], search: null, key: [], other: [], houses: [], area: [], eliminations: [], ...shown,
+});
+
+/** Why the pattern works, shown by trying cases. */
+export const why = (cases: Case[], shown: Partial<Stage>) => stage("why", "", { ...shown, cases });
+
+export const line = (kind: Line["kind"], a: CellDigit, b: CellDigit): Line => ({ kind, from: a, to: b });
+/** Joins each note that goes to the ones that rule it out. */
+export const sightLines = (step: Step, causes: readonly CellDigit[]) =>
+  step.eliminations.flatMap((gone) => causes.map((cause) => line("not-both", gone, cause)));
+
+/** A question with all of its answers open from the start. */
+export const searchFor = (
+  question: string, targets: readonly (readonly Cell[])[], objection: (cell: Cell) => Objection,
+): Search => ({
+  ask: () => question,
+  targets,
+  objection: (cell) => (targets.some((cells) => cells.includes(cell)) ? null : objection(cell)),
+});
+
+/** The end of every pattern in which one of two green notes has to be right. Often both are. */
+export const oneGreenIsRight = (step: Step, shown: Partial<Stage>) => {
+  const { digit } = step.other[0];
+  return stage("result", `At least one of the green ${digit}s is right, so a cell that sees both can't be ${digit}.`, {
+    ...shown, focus: digit, other: step.other, eliminations: step.eliminations, lines: sightLines(step, step.other),
+  });
+};
+
+/** The ways side by side, starting with two that have as little as possible in common. */
+export function inTurn([first, ...rest]: readonly Way[], text: string): Case[] {
+  const shared = (way: Way) => way.filter(({ cell, digit }) => first.some((note) => note.cell === cell && note.digit === digit)).length;
+  const ways = [first, ...rest.sort((a, b) => shared(a) - shared(b))];
+  const names = ways.length === 2 ? ["One way", "The other way"] : ways.map((_, i) => `Way ${i + 1}`);
+  return ways.map((right, i) => ({ name: names[i], text, right, isChain: false }));
+}
+
+export const cellsIn = (notes: readonly CellDigit[]) => [...new Set(notes.map(({ cell }) => cell))];
+export const digitsOf = (notes: readonly CellDigit[]) => maskOf(notes.map(({ digit }) => digit));
+export const cellsWithNotes = (board: Board, ...sizes: number[]) => CELLS.filter((cell) => sizes.includes(sizeOf(board.candidates[cell])));
+
+// Words. Counts are always written out, so that no one takes them for a digit of the puzzle.
+
+const NUMBERS: Readonly<Record<number, string>> = { 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten" };
+export const word = (count: number) => numberWord(count as Size) ?? NUMBERS[count] ?? String(count);
+export const all = (count: number) => allOf(count as Size);
+/** "The 2 and the 7", "The 1, the 5 and the 8" */
+export const theDigits = (digits: Mask) => capitalize(listOf(digitsIn(digits).map((digit) => `the ${digit}`)));
+export const kindOf = (house: House) => (["row", "column", "box"] as const)[Math.floor(house / 9)];
+
+/** Why a row, column or box is no answer when the digit is on the board there, or has too many places. */
+export function placesIn(board: Board, digit: Digit, house: House, most: number): Objection | null {
+  const name = capitalize(board.houseName(house));
+  const places = board.cellsFor(digit, house).length;
+  if (places && places <= most) return null;
+  const text = places ? `${name} has ${word(places)} places for the ${digit}.` : `${name} has its ${digit} already.`;
+  return { text, cells: board.houses[house] };
+}

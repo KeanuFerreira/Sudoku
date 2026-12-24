@@ -1,6 +1,7 @@
+import type { Board } from "../src/engine/board";
 import type { Puzzle } from "../src/engine/generate";
-import { boxOf, CELLS, columnOf, formatGrid, HOUSES, parseGrid, rowOf } from "../src/engine/grid";
-import type { Cell, Digit } from "../src/engine/grid";
+import { boxOf, CELLS, columnOf, formatGrid, houseName, HOUSES, parseGrid, rowOf } from "../src/engine/grid";
+import type { Cell, Digit, House, Mask } from "../src/engine/grid";
 import type { Clue } from "../src/engine/modes/clues";
 import { makeRules } from "../src/engine/rules";
 import { findSolutions } from "../src/engine/search";
@@ -41,3 +42,17 @@ export const randomFrom = (seed: number) => () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
 };
+
+// For tests that read sentences back
+
+export const NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+/** The row, column or box that goes by this name, also at the start of a sentence. */
+export const houseNamed = (name: string): House => [...HOUSES.keys()].find((house) => houseName(house) === name[0].toLowerCase() + name.slice(1))!;
+export const placesFor = (board: Board, digit: Digit, house: House) => HOUSES[house].filter((cell) => board.allows(cell, digit));
+export const unionOf = (masks: readonly Mask[]) => masks.reduce((union, mask) => union | mask, 0);
+
+/** Every way to pick so many of these. */
+export function choose<T>(items: readonly T[], count: number): T[][] {
+  if (!count) return [[]];
+  return items.flatMap((item, i) => choose(items.slice(i + 1), count - 1).map((rest) => [item, ...rest]));
+}
