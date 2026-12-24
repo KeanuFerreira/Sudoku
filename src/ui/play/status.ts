@@ -2,7 +2,7 @@ import { CELLS, has } from "../../engine/grid";
 import type { Cell } from "../../engine/grid";
 import { MODE_INFO } from "../../engine/modes/modes";
 import { aDigit, capitalize } from "../../engine/techniques/words";
-import { conflictingCells, isGiven, isSolved, notesIn, rulesOf, wrongCells } from "../../game/game";
+import { canFinish, conflictingCells, isGiven, isSolved, notesIn, rulesOf, wrongCells } from "../../game/game";
 import type { Game } from "../../game/game";
 import { digitsLeft } from "../../game/session";
 import type { Session, Settings } from "../../game/session";
@@ -43,6 +43,7 @@ export function statusOf(session: Session, settings: Settings): string {
     const isAnywhere = CELLS.some((cell) => game.values[cell] === shown || has(notesIn(game, cell), shown));
     return isAnywhere ? `Showing every ${shown} and every note of ${shown}.` : `No ${shown} on the board or in the notes yet.`;
   }
+  if (canFinish(game)) return "One note left in each cell. Finish fills them in.";
   if (held !== null) {
     if (!digitsLeft(game, held, settings)) return `Every ${held} is on the board.`;
     return notesMode ? `Tap or drag over cells to note ${held}.` : `${held} in hand. Tap cells to place it.`;

@@ -129,7 +129,9 @@
   white-space: nowrap;
 }
 .play-action:disabled { color: color-mix(in srgb, var(--print) 45%, transparent); }
-.play-action:active:enabled, .play-header-button:active { background: var(--surface-sunken); }
+.play-action.is-main { background: var(--pen); color: var(--on-pen); }
+.play-action.is-main:active { opacity: 0.8; }
+.play-action:not(.is-main):active:enabled, .play-header-button:active { background: var(--surface-sunken); }
 
 .play-modes {
   grid-area: modes;
@@ -196,7 +198,8 @@
     grid-template: "status status" 22px "modes keypad" var(--touch) "actions keypad" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.2fr);
   }
   .play-actions { grid-template-columns: 1fr 1fr; gap: 6px; }
-  .play-action { background: var(--surface); border-radius: var(--radius); }
+  .play-action { border-radius: var(--radius); }
+  .play-action:not(.is-main) { background: var(--surface); }
 }
 /* A narrow split view needs two lines for some of the words. */
 @container play (min-aspect-ratio: 1/1) and (min-height: 480px) {

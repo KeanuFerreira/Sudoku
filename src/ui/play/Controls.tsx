@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import { DIGITS, has } from "../../engine/grid";
 import type { Digit } from "../../engine/grid";
+import { canFinish } from "../../game/game";
 import { canErase, digitsLeft, notedDigits, writesNotes } from "../../game/session";
 import type { Session, SessionAction, Settings } from "../../game/session";
 import { store, useApp } from "../store";
-import { EraseIcon, FillNotesIcon, RedoIcon, TipIcon, UndoIcon } from "./icons";
+import { EraseIcon, FillNotesIcon, FinishIcon, RedoIcon, TipIcon, UndoIcon } from "./icons";
 import { statusOf } from "./status";
 import { switchMode } from "./switchMode";
 import { usePress } from "./usePress";
@@ -20,7 +21,10 @@ export function Controls({ session, isCovered }: { session: Session; isCovered: 
       <div className="play-actions" role="group" aria-label="Actions">
         <Action label="Undo" icon={<UndoIcon />} type="undo" disabled={!game.undoable.length} />
         <Action label="Redo" icon={<RedoIcon />} type="redo" disabled={!game.redoable.length} />
-        <Action label="Fill notes" icon={<FillNotesIcon />} type="fill-notes" />
+        {/* With one right note in every cell there is nothing left to fill in, so the two can share a place. */}
+        {canFinish(game)
+          ? <Action label="Finish" icon={<FinishIcon />} type="finish" isMain />
+          : <Action label="Fill notes" icon={<FillNotesIcon />} type="fill-notes" />}
         <Action label="Tip" icon={<TipIcon />} type="ask-tip" />
       </div>
       <div className="play-modes" role="group" aria-label="Write">
@@ -35,14 +39,15 @@ export function Controls({ session, isCovered }: { session: Session; isCovered: 
 interface ActionProps {
   label: string;
   icon: ReactNode;
-  type: Extract<SessionAction["type"], "undo" | "redo" | "fill-notes" | "ask-tip">;
+  type: Extract<SessionAction["type"], "undo" | "redo" | "fill-notes" | "finish" | "ask-tip">;
   disabled?: boolean;
+  isMain?: boolean;
 }
 
-function Action({ label, icon, type, disabled }: ActionProps) {
+function Action({ label, icon, type, disabled, isMain }: ActionProps) {
   const { handlers } = usePress(() => store.play({ type }));
   return (
-    <button type="button" className="play-action" disabled={disabled} {...handlers}>
+    <button type="button" className={`play-action${isMain ? " is-main" : ""}`} disabled={disabled} {...handlers}>
       {icon}
       {label}
     </button>
