@@ -5,7 +5,8 @@ import type { Cell } from "../../engine/grid";
 import type { Picture } from "./picture";
 
 /** In cells, from the top left corner of the board. */
-type Point = readonly [x: number, y: number];
+export type Point = readonly [x: number, y: number];
+type Line = readonly [from: Point, to: Point];
 
 const centerOf = (cell: Cell): Point => [columnOf(cell) + 0.5, rowOf(cell) + 0.5];
 /** The notes of a cell are three by three, with a margin of 3% around them. */
@@ -14,35 +15,55 @@ const placeOf = ({ cell, digit }: CellDigit): Point =>
   [columnOf(cell) + 0.03 + (((digit - 1) % 3) + 0.5) * NOTE, rowOf(cell) + 0.03 + (Math.floor((digit - 1) / 3) + 0.5) * NOTE];
 
 const keyOf = ({ cell, digit }: CellDigit) => cell * 10 + digit;
-const isSamePoint = (a: Point, b: Point) => a[0] === b[0] && a[1] === b[1];
 const at = (x: number, y: number) => `${x.toFixed(3)} ${y.toFixed(3)}`;
+
+interface LineStyle {
+  /** Where it may run, in the order to try: straight, or so far beside that, on either side. */
+  tracks: readonly number[];
+  /** How much room it should have to other points and to the edge of the board. */
+  room: number;
+  /** How much it leaves free at both ends. */
+  gap: number;
+  /** The size of its point, if it is an arrow. */
+  tip?: number;
+}
+const BETWEEN_NOTES: LineStyle = { tracks: [0, 0.27, -0.27, NOTE / 2, -NOTE / 2], room: 0.16, gap: 0.2 };
+const BETWEEN_CELLS: LineStyle = { tracks: [0, 0.44, -0.44], room: 0.42, gap: 0.46, tip: 0.2 };
 
 /** What a lesson draws on its board: lines, arrows and circles under the ink, and strokes through notes over it. */
 export function Drawing({ picture: { looks, supposed, isChain, lines, passing } }: { picture: Picture }) {
-  const marked = looks.flatMap(({ tipKey, tipOther }, cell) => digitsIn(tipKey | tipOther).map((digit) => placeOf({ cell, digit })));
+  const marked = looks.flatMap(({ tipKey, tipOther }, cell) => digitsIn(tipKey | tipOther).map((digit) => ({ cell, digit })));
   const crossed = looks.flatMap(({ notes, tipRemoved }, cell) => digitsIn(notes & tipRemoved).map((digit) => ({ cell, digit })));
+  const centers = supposed.map(({ cell }) => centerOf(cell));
+  const drawn: Line[] = [];
   return (
     <>
       <svg className="lesson-lines" viewBox="0 0 9 9" aria-hidden="true">
         {lines.map(({ from, to, kind }) => {
           const [a, b] = [placeOf(from), placeOf(to)];
           const isSight = has(looks[from.cell].tipRemoved, from.digit);
+          // What a crossed out note sees can lie in one line, one behind the other.
+          const others = marked.filter(({ digit }) => !isSight || digit !== from.digit).map(placeOf);
+          const track = trackFor([a, b], others, BETWEEN_NOTES, isSight ? [] : drawn);
           return (
             <path
               key={`${keyOf(from)}-${keyOf(to)}`}
               className={kind === "one" ? "lesson-link" : isSight ? "lesson-sight" : "lesson-share"}
-              d={pathOf(a, b, !isSight && isBlocked(a, b, marked, 0.16) ? 1 : 0, { gap: 0.2, aside: 0.27 })}
+              d={pathOf([a, b], track, BETWEEN_NOTES)}
             />
           );
         })}
-        {isChain && arrowsBetween(supposed.map(({ cell }) => centerOf(cell))).map(({ from, to, side }, i) => (
-          <path
-            key={i}
-            className="lesson-so"
-            style={{ "--step": i } as CSSProperties}
-            d={pathOf(from, to, side, { gap: 0.46, aside: 0.44, tip: 0.2 })}
-          />
-        ))}
+        {isChain && centers.slice(1).map((to, i) => {
+          const arrow: Line = [centers[i], to];
+          return (
+            <path
+              key={i}
+              className="lesson-so"
+              style={{ "--step": i } as CSSProperties}
+              d={pathOf(arrow, trackFor(arrow, centers, BETWEEN_CELLS, drawn), BETWEEN_CELLS)}
+            />
+          );
+        })}
         {supposed.map(({ cell, digit, isGreen }, i) => (
           <circle
             key={`${cell}-${digit}`}
@@ -69,63 +90,55 @@ function strike(note: CellDigit) {
   return `M${at(x - half, y + half)}L${at(x + half, y - half)}`;
 }
 
-/** Where a line runs: straight, or in a curve on the side toward the middle of the board, or on the other side. */
-type Side = 0 | 1 | -1;
-
-/** From each point to the next. An arrow leaves out the points in between, and doesn't run where another one does. */
-function arrowsBetween(points: readonly Point[]) {
-  const arrows: { from: Point; to: Point; side: Side }[] = [];
-  for (const [i, to] of points.slice(1).entries()) {
-    const from = points[i];
-    const taken = arrows.filter((arrow) => overlap(from, to, arrow.from, arrow.to)).map(({ side }) => side);
-    const sides: Side[] = isBlocked(from, to, points, 0.42) ? [1, -1] : [0, 1, -1];
-    arrows.push({ from, to, side: sides.find((side) => !taken.includes(side)) ?? 1 });
-  }
-  return arrows;
+/** Measures along the line from one point to another, and beside it. */
+function axesOf([from, to]: Line) {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const [ux, uy] = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+  return {
+    length,
+    /** How far along a line has come to its track, seen from either end. */
+    reach: Math.min(0.72, length / 2),
+    pointAt: (along: number, beside = 0): Point => [from[0] + ux * along - uy * beside, from[1] + uy * along + ux * beside],
+    measure: ([x, y]: Point) => [(x - from[0]) * ux + (y - from[1]) * uy, (y - from[1]) * ux - (x - from[0]) * uy],
+  };
 }
 
-/** Whether one of the other points is so close to the line between these two that it can't run straight. */
-function isBlocked(from: Point, to: Point, others: readonly Point[], room: number) {
-  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-  const length = Math.hypot(dx, dy);
-  return others.some((other) => {
-    if (isSamePoint(other, from) || isSamePoint(other, to)) return false;
-    const [x, y] = [other[0] - from[0], other[1] - from[1]];
-    const along = (x * dx + y * dy) / length;
-    return along > 0.1 && along < length - 0.1 && Math.abs(x * dy - y * dx) / length < room;
+/** The first track with enough room to see where the line ends, or else the one with the most. It joins those that are drawn. */
+function trackFor(line: Line, others: readonly Point[], { tracks, room }: LineStyle, drawn: Line[]) {
+  const { length, reach, pointAt, measure } = axesOf(line);
+  const between = others.map(measure).filter(([along]) => along > 0.1 && along < length - 0.1);
+  const lineOn = (track: number): Line => [pointAt(0, track), pointAt(length, track)];
+  const rooms = tracks.map((track) => {
+    if (drawn.some((other) => overlap(lineOn(track), other))) return -1;
+    const toEdges = [pointAt(reach, track), pointAt(length - reach, track)].flatMap(([x, y]) => [x, y, 9 - x, 9 - y]);
+    return Math.min(...toEdges, ...between.map(([, beside]) => Math.abs(beside - track)));
   });
+  const track = tracks.find((_, i) => rooms[i] >= room) ?? tracks[rooms.indexOf(Math.max(...rooms))];
+  drawn.push(lineOn(track));
+  return track;
 }
 
-interface PathOptions {
-  /** How much to leave free at both ends. */
-  gap: number;
-  /** How far a curve goes to its side. */
-  aside: number;
-  /** How large the point of an arrow is. */
-  tip?: number;
+/** Whether two lines run along each other for a while. */
+function overlap(line: Line, other: Line) {
+  const { length, measure } = axesOf(line);
+  const [[from, fromSide], [to, toSide]] = other.map(measure);
+  if (Math.abs(fromSide) > 0.1 || Math.abs(toSide) > 0.1) return false;
+  return Math.min(length, Math.max(from, to)) - Math.max(0, Math.min(from, to)) > 0.3;
 }
 
-/** A line between two points. With a `tip`, it is an arrow. */
-function pathOf(from: Point, to: Point, side: Side, { gap, aside, tip = 0 }: PathOptions) {
-  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-  const length = Math.hypot(dx, dy);
-  const [ux, uy] = [dx / length, dy / length];
-  /** A point so far along the line, and so far to its side. */
-  const point = (along: number, off = 0): Point => [from[0] + ux * along - uy * off, from[1] + uy * along + ux * off];
+function pathOf(line: Line, track: number, { gap, tip = 0 }: LineStyle) {
+  const { length, reach, pointAt } = axesOf(line);
   // Between two neighbors there is little room, but a line shorter than this could be a dot.
   const free = Math.min(gap, length / 2 - 0.09);
-  let [start, end] = [point(free), point(length - free)];
+  let [start, end] = [pointAt(free), pointAt(length - free)];
   let before = start;
   let d = `M${at(...start)}L${at(...end)}`;
-  if (side) {
-    const [mx, my] = point(length / 2);
-    // In the middle row or column, either side will do, as long as it is the same one from both ends.
-    const way = side * Math.sign((4.5 - mx) * -uy + (4.5 - my) * ux || ux - uy || 1);
+  if (track) {
     // It starts and ends as far from the points as a straight line does, and in between it runs beside that.
-    const [along, reach] = [free * 0.84, Math.min(0.72, length / 2)];
-    const [near, off, bend] = [way * free * 0.54, way * aside, along + (reach - along) / 3];
-    const [after, turn, back] = [point(bend, off), point(reach, off), point(length - reach, off)];
-    [start, before, end] = [point(along, near), point(length - bend, off), point(length - along, near)];
+    const [along, near] = [free * 0.84, Math.sign(track) * free * 0.54];
+    const bend = along + (reach - along) / 3;
+    const [after, turn, back] = [pointAt(bend, track), pointAt(reach, track), pointAt(length - reach, track)];
+    [start, before, end] = [pointAt(along, near), pointAt(length - bend, track), pointAt(length - along, near)];
     d = `M${at(...start)}Q${at(...after)} ${at(...turn)}L${at(...back)}Q${at(...before)} ${at(...end)}`;
   }
   if (!tip) return d;
@@ -133,14 +146,4 @@ function pathOf(from: Point, to: Point, side: Side, { gap, aside, tip = 0 }: Pat
   const size = Math.min(tip, (length - 2 * free) * 0.7);
   const wing = (turn: number) => at(end[0] + Math.cos(angle + turn) * size, end[1] + Math.sin(angle + turn) * size);
   return `${d}M${wing(2.6)}L${at(...end)}L${wing(-2.6)}`;
-}
-
-/** Whether two lines run along each other for a while. */
-function overlap(a: Point, b: Point, c: Point, d: Point) {
-  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const [ux, uy] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
-  const off = (p: Point) => Math.abs((p[0] - a[0]) * uy - (p[1] - a[1]) * ux);
-  const along = (p: Point) => (p[0] - a[0]) * ux + (p[1] - a[1]) * uy;
-  if (off(c) > 0.1 || off(d) > 0.1) return false;
-  return Math.min(length, Math.max(along(c), along(d))) - Math.max(0, Math.min(along(c), along(d))) > 0.3;
 }
