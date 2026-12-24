@@ -6,7 +6,7 @@ A sudoku app for phone and tablet that runs in the browser: <https://keanuferrei
 - Five difficulties, from Easy to Master. Every puzzle is made on the device, has one solution and needs no guessing.
 - Tips that explain the next step instead of just giving a digit away, with a guide to all 27 techniques.
 - Quick notes: drag across cells to note them together, or fill them all in.
-- Finish: once every empty cell is down to its one right note, one tap writes the rest.
+- Finish, if you turn it on: once the cells with one note settle all the others, one tap writes the rest.
 - Hold a digit to light up every one of it, and every note of it.
 - Four colors to mark cells with, for following a chain. They differ in pattern too, not by color alone.
 - Works offline. Nothing leaves the device.

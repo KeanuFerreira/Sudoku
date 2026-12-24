@@ -27,6 +27,9 @@ export function ResultDialog({ result }: { result: Result }) {
         <div><dt>Tips used</dt><dd>{result.tips}</dd></div>
       </dl>
       {result.tips > 0 && <p className="play-result-hint">Best times count only without tips.</p>}
+      {result.tips === 0 && result.isWorkedOut && (
+        <p className="play-result-hint">Best times count only if every cell is down to one note before you press Finish.</p>
+      )}
       <div className="play-sheet-actions">
         <button type="button" className="play-button is-main" disabled={isMaking} aria-busy={isMaking} onClick={playAgain}>
           {isMaking ? "Making a puzzle" : `New ${levelName(result.level)} game`}

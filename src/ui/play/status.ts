@@ -49,13 +49,13 @@ export function statusOf(session: Session, settings: Settings): string {
     if (selection.length && !focusedDigit(session)) return "Pick a color for this cell, or tap others.";
     return game.colors.some(Boolean) ? "Tap to color a cell, again to clear it." : "Tap or drag over cells to color them.";
   }
-  if (canFinish(game)) return "Only single notes left. Finish fills them in.";
   if (held !== null) {
     if (!digitsLeft(game, held, settings)) return `Every ${held} is on the board.`;
     return notesMode ? `Tap or drag over cells to note ${held}.` : `${held} in hand. Tap cells to place it.`;
   }
   if (selection.length > 1) return `${selection.length} cells selected. Digits go in as notes.`;
   if (selection.length === 1) return statusOfCell(session, settings, selection[0]);
+  if (settings.offerFinish && canFinish(game)) return "The notes settle the rest. Finish fills it in.";
   const hints = mode === "classic" ? HINTS : [MODE_INFO[mode].rule, ...HINTS];
   return hints[game.undoable.length % hints.length];
 }

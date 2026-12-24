@@ -1,3 +1,4 @@
+import { Board } from "../engine/board";
 import { DIFFICULTIES } from "../engine/difficulty";
 import type { Puzzle } from "../engine/generate";
 import { ALL_DIGITS, bit, CELLS, has, parseGrid, sizeOf } from "../engine/grid";
@@ -72,12 +73,24 @@ export const isFull = (game: Game) => !game.values.includes(0);
 export const wrongCells = (game: Game) =>
   CELLS.filter((cell) => game.values[cell] && game.values[cell] !== game.solution[cell]);
 export const conflictingCells = (game: Game) => conflictsIn(game.values, rulesOf(game), game.givens);
-/**
- * True when nothing is left to work out: every empty cell has just one note, and it is right. Cells that would only
- * come down to one note after others are filled don't count, or an easy puzzle could be finished from the start.
- */
-export const canFinish = (game: Game) =>
+/** True when every empty cell is down to one note, and it is right. */
+export const hasOnlySingles = (game: Game) =>
   !isFull(game) && game.solution.every((digit, cell) => (game.values[cell] ? game.values[cell] === digit : game.notes[cell] === bit(digit)));
+/**
+ * True when the notes settle the rest of the board: writing the digit of every cell with one note leaves others with
+ * one note, and so on until all are filled. Every digit on the board and every note this comes down to has to be right.
+ */
+export function canFinish(game: Game): boolean {
+  const { values, notes, solution } = game;
+  // Asked after every move, so this first sorts out nearly all boards the quick way.
+  const isOpen = solution.every((digit, cell) => (values[cell] ? values[cell] === digit : has(notes[cell], digit)));
+  if (isFull(game) || !isOpen) return false;
+  const board = Board.from(values, notes, rulesOf(game));
+  const next = () => CELLS.find((cell) => sizeOf(board.candidates[cell]) === 1);
+  // No right note is ever ruled out by right digits, so a single note is always the right one.
+  for (let cell = next(); cell !== undefined; cell = next()) board.place(cell, solution[cell]);
+  return board.isFull;
+}
 /** Share of the player's cells that are filled, 0...1. */
 export function progress(game: Game) {
   const toFill = game.givens.filter((value) => !value).length;
@@ -230,7 +243,7 @@ export const fillNotes = (game: Game, ignored: readonly Cell[] = []) =>
 const without = (values: Values, cells: readonly Cell[]): Values =>
   values.map((value, cell) => (cells.includes(cell) ? 0 : value));
 
-/** Turns the last note of every empty cell into its digit. Only where `canFinish` says so. */
+/** Writes the digits that the notes settle. Only where `canFinish` says so. */
 export const finishBoard = (game: Game) =>
   canFinish(game) ? change(game, (values) => {
     for (const cell of CELLS) values[cell] = game.solution[cell];

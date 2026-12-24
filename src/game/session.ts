@@ -16,12 +16,15 @@ export interface Settings {
   /** Shade the cells that can't have the same digit as the selected one. */
   highlightPeers: boolean;
   showTimer: boolean;
+  /** Offer to write the rest once the notes settle it. */
+  offerFinish: boolean;
 }
 export const DEFAULT_SETTINGS: Settings = {
   mistakes: "instant",
   cleanNotes: true,
   highlightPeers: true,
   showTimer: true,
+  offerFinish: false,
 };
 
 /** Something that just happened, for animation and screen readers. `id` changes every time. */
@@ -208,7 +211,7 @@ export function reduceSession(session: Session, action: SessionAction, settings:
     case "fill-notes":
       return finish(idle, games.fillNotes(session.game, knownMistakes(session.game, settings)), "noted");
     case "finish":
-      return finish(idle, games.finishBoard(session.game));
+      return settings.offerFinish ? finish(idle, games.finishBoard(session.game)) : session;
     case "clear-notes":
       return finish(idle, games.clearNotes(session.game), "erased");
     case "clear-colors":

@@ -504,21 +504,24 @@ test("shows the result after the last digit and starts the next game", async ({ 
   await expect(page.getByRole("timer")).toHaveText("0:01");
 });
 
-test("offers to finish once every cell is down to one right note", async ({ page }) => {
-  await open(page, solvedBut(2, 40));
+test("offers to finish once the notes settle the rest, if that is turned on", async ({ page }) => {
+  await open(page);
   const board = page.getByRole("grid");
   const before = await board.boundingBox();
-  await button(page, "Notes").tap();
-  await cell(page, 2).tap();
-  await key(page, 4).tap();
-  await expect(button(page, "Finish")).toBeHidden();
-  await cell(page, 40).tap();
-  await key(page, 5).tap();
+  await button(page, "Fill notes").tap();
+  await reads(page, 2, "notes 1 2 4");
+  await expect(button(page, "Fill notes")).toBeVisible();
+
+  await button(page, "More").tap();
+  await page.getByRole("link", { name: "Settings" }).tap();
+  await page.getByRole("switch", { name: "Offer to finish" }).tap();
+  await page.goBack();
+  await expect(button(page, "Finish")).toBeVisible();
   await expect(button(page, "Fill notes")).toBeHidden();
   expect(await board.boundingBox()).toEqual(before);
 
   const line = page.locator(".play-status");
-  await expect(line).toHaveText("Only single notes left. Finish fills them in.");
+  await expect(line).toHaveText("The notes settle the rest. Finish fills it in.");
   const { width, height } = page.viewportSize()!;
   await page.evaluate(() => document.fonts.ready);
   for (const size of [{ width: 320, height: 568 }, { width: 667, height: 375 }]) {
@@ -529,8 +532,9 @@ test("offers to finish once every cell is down to one right note", async ({ page
 
   await button(page, "Finish").tap();
   const result = page.getByRole("dialog", { name: "Solved" });
-  await expect(result).toContainText("Best time");
   await expect(result).toContainText("Tips used0");
+  await expect(result.getByText("Best time", { exact: true })).toBeHidden();
+  await expect(result.getByText(/^Best times count only if/)).toBeVisible();
 });
 
 test("counts a tip that was only opened and closed", async ({ page }) => {
