@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { bit, CELLS, cellAt, digitsIn, has, maskOf } from "../src/engine/grid";
+import { bit, CELLS, cellAt, columnOf, digitsIn, has, HOUSES, maskOf, rowOf } from "../src/engine/grid";
 import type { Cell, Digit } from "../src/engine/grid";
 import { COLORS, fillNotes, isSolved, newGame, notesIn, wrongCells } from "../src/game/game";
 import type { Color } from "../src/game/game";
@@ -350,6 +350,75 @@ describe("mistakes", () => {
       expect(wrongCells(cleared.game)).toEqual([]);
     }
     expect(wrong(DEFAULT_SETTINGS).tip).toBeNull();
+  });
+});
+
+describe("completing a row, column or box", () => {
+  const [row, column, box] = [0, 9, 18].map((first) => (index: number) => HOUSES[first + index - 1]);
+  const sorted = (cells: Iterable<Cell>) => [...new Set(cells)].sort((x, y) => x - y);
+  const completedIn = (session: Session) => sorted(session.event!.completed);
+  const withMistakes = (mistakes: Settings["mistakes"]): Settings => ({ ...DEFAULT_SETTINGS, mistakes });
+  const write = (session: Session, cells: Cell[], settings = DEFAULT_SETTINGS, digitFor = right) =>
+    act(session, cells.flatMap((cell) => [...tap(cell), press(digitFor(cell)), { type: "deselect" } as const]), settings);
+
+  const openInRow = row(1).filter((cell) => !fresh.game.givens[cell]);
+  const last = openInRow.at(-1)!;
+  const allButLast = write(fresh, openInRow.slice(0, -1));
+
+  test("is told once the last digit goes in, by a key, a finger or a tip", () => {
+    expect(allButLast.event).toMatchObject({ kind: "placed", completed: [] });
+    for (const actions of [[...tap(last), press(right(last))], [press(right(last)), ...tap(last)]]) {
+      const session = act(allButLast, actions);
+      expect(session.event!.completed[0]).toBe(last);
+      expect(completedIn(session)).toEqual(row(1));
+    }
+    const other = at(9, 1);
+    const tipped = act(almostSolved(a, other), [{ type: "ask-tip" }, { type: "advance-tip" }, { type: "advance-tip" }]);
+    const isAtA = tipped.event!.completed[0] === a;
+    expect(tipped.game.values[isAtA ? a : other]).toBe(right(isAtA ? a : other));
+    expect(completedIn(tipped)).toEqual(sorted(isAtA ? [...row(1), ...column(3), ...box(1)] : [...row(9), ...column(1), ...box(7)]));
+  });
+
+  test("tells all that one digit completes, and only those", () => {
+    expect(completedIn(write(almostSolved(a, at(9, 1)), [a]))).toEqual(sorted([...row(1), ...column(3), ...box(1)]));
+    expect(completedIn(write(almostSolved(a, at(9, 3), at(2, 2)), [a]))).toEqual(row(1));
+  });
+
+  test("counts the lines that a game mode adds", () => {
+    const { game } = almostSolved(at(5, 5), at(5, 2), at(3, 5));
+    const start = newSession({ ...game, puzzle: { ...game.puzzle, mode: "diagonal" } });
+    const diagonals = CELLS.filter((cell) => rowOf(cell) === columnOf(cell) || rowOf(cell) + columnOf(cell) === 8);
+    expect(completedIn(write(start, [at(5, 5)]))).toEqual(sorted([...box(5), ...diagonals]));
+  });
+
+  test("says nothing when digits come back or go away, nor for notes and colors, nor twice", () => {
+    const done = write(allButLast, [last]);
+    expect(act(done, [undo, { type: "redo" }]).event).toBe(done.event);
+    const quiet: SessionAction[][] = [[...tap(last), { type: "erase" }], [{ type: "fill-notes" }], [penOn, ...tap(last)]];
+    for (const actions of quiet) expect(completedIn(act(done, actions))).toEqual([]);
+    // The row was full before this digit replaced another one.
+    expect(completedIn(write(done, [last], withMistakes("never"), () => 9))).toEqual([]);
+  });
+
+  test("waits while something in it is red", () => {
+    // Any other digit for the last cell repeats one in the row.
+    for (const [mistakes, isRed] of [["instant", true], ["conflicts", true], ["never", false]] as const) {
+      const wrong = write(allButLast, [last], withMistakes(mistakes), () => 9);
+      expect(completedIn(wrong)).toEqual(isRed ? [] : row(1));
+      expect(completedIn(write(wrong, [last], withMistakes(mistakes)))).toEqual(isRed ? row(1) : []);
+    }
+  });
+
+  test("doesn't give away a mistake that isn't shown", () => {
+    // These two have traded places, which repeats nothing.
+    const [x, y] = [at(1, 7), at(1, 8)];
+    const traded = write(fresh, openInRow, lenient, (cell) => right(cell === x ? y : cell === y ? x : cell));
+    expect(wrongCells(traded.game)).toEqual([x, y]);
+    expect(completedIn(traded)).toEqual(row(1));
+  });
+
+  test("leaves a solved board to its own wave", () => {
+    expect(write(almostSolved(a), [a]).event).toMatchObject({ kind: "solved", completed: [] });
   });
 });
 
@@ -773,6 +842,7 @@ describe("whatever is pressed", () => {
         expect(session.held === null || !session.selection.length).toBe(true);
         expect(session.event?.id ?? 0).toBeGreaterThanOrEqual(id);
         id = session.event?.id ?? 0;
+        if (session.event !== before.event) expect(session.event?.completed.every((cell) => game.values[cell]) ?? true).toBe(true);
         if (game.undoable.length > before.game.undoable.length && action.type !== "redo") {
           const back = reduceSession(session, undo, DEFAULT_SETTINGS, now).game;
           if (!isSolved(game)) expect(onBoard(back)).toEqual(onBoard(before.game));

@@ -438,6 +438,59 @@ test("colors from a keyboard", async ({ page }) => {
   await expect(button(page, "Notes")).toHaveAttribute("aria-pressed", "true");
 });
 
+test("a completed row ripples, also where it is colored", async ({ page }) => {
+  // Stops every ripple halfway, so that there is time to look at it.
+  await page.addInitScript(() => {
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (...effect) {
+      const ripple = animate.apply(this, effect);
+      ripple.pause();
+      ripple.currentTime = Number(ripple.effect!.getTiming().delay) + 200;
+      return ripple;
+    };
+  });
+  /** The cells of the ripple, in the order in which it gets to them. */
+  const rippling = () =>
+    page.evaluate(() =>
+      document.getAnimations().filter((animation) => !(animation instanceof CSSTransition)).flatMap(({ effect }) => {
+        const square = (effect as KeyframeEffect).target?.closest<HTMLElement>("[data-cell]");
+        return square ? [{ cell: Number(square.dataset.cell), delay: effect!.getTiming().delay! }] : [];
+      }).sort((a, b) => a.delay - b.delay).map(({ cell }) => cell));
+  const plainAndColored = () =>
+    page.evaluate(() => [0, 5].map((at) => {
+      const square = document.querySelector<HTMLElement>(`[data-cell="${at}"]`)!;
+      return getComputedStyle(square, square.dataset.color ? "::before" : null).backgroundColor;
+    }));
+
+  // Row 1 lacks one digit. Its column and its box lack another one.
+  await open(page, { ...solvedBut(8, 17, 40), colors: start.colors.map((_, at) => (at === 5 ? 2 : 0)) });
+  await cell(page, 8).click();
+  await key(page, 2).click();
+  expect(await rippling()).toEqual([8, 7, 6, 5, 4, 3, 2, 1, 0]);
+  const halfway = await plainAndColored();
+  await page.evaluate(() => document.getAnimations().forEach((ripple) => (ripple.currentTime = 0)));
+  const before = await plainAndColored();
+  await page.evaluate(() => document.getAnimations().forEach((ripple) => ripple.finish()));
+  expect(await plainAndColored()).toEqual(before);
+  expect(halfway[0]).not.toBe(before[0]);
+  expect(halfway[1]).not.toBe(before[1]);
+
+  // It has had its ripple, also after a look at the guide.
+  await page.evaluate(() => void (window.location.hash = "#/guide"));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Guide");
+  await page.goBack();
+  await reads(page, 8, "2");
+  expect(await rippling()).toEqual([]);
+  await button(page, "Undo").click();
+  await button(page, "Redo").click();
+  expect(await rippling()).toEqual([]);
+  await button(page, "Undo").click();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await key(page, 2).click();
+  await reads(page, 8, "2");
+  expect(await rippling()).toEqual([]);
+});
+
 test("shows the result after the last digit and starts the next game", async ({ page }) => {
   await open(page, solvedBut(40));
   await cell(page, 40).click();

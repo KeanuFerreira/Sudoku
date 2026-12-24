@@ -8,6 +8,7 @@ import type { Session } from "../../game/session";
 import { Board } from "../board/Board";
 import { store, useApp } from "../store";
 import { LONG_PRESS, settlePress, useLoneClick } from "./usePress";
+import { useRipple } from "./useRipple";
 
 const CENTER = 40;
 /** How far from the middle of its cell, in cells, a finger must be to leave it. More than half, so a tap near an edge may slip. */
@@ -30,6 +31,7 @@ export function PlayBoard({ session }: { session: Session }) {
     if (cursor === null || !board.current!.contains(document.activeElement)) return;
     board.current!.querySelector<HTMLElement>(`[data-cell="${cursor}"]`)!.focus({ preventScroll: true });
   }, [cursor]);
+  useRipple(board, session.event);
 
   const endTouch = (event: PointerEvent) => {
     noteTouch(event);

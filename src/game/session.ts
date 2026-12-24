@@ -30,6 +30,8 @@ export interface GameEvent {
   id: number;
   /** The cell selected or colored at that moment. */
   cell: Cell | null;
+  /** All cells of the rows, columns and boxes that a digit has completed, starting with its own. */
+  completed: readonly Cell[];
 }
 
 /** A finger or pointer on the board. */
@@ -414,9 +416,9 @@ function restOfClue(digit: Digit, cells: readonly Cell[], values: Values, rules:
   return [];
 }
 
-const report = (session: Session, kind: GameEvent["kind"]): Session => ({
+const report = (session: Session, kind: GameEvent["kind"], completed: readonly Cell[] = []): Session => ({
   ...session,
-  event: { kind, id: (session.event?.id ?? 0) + 1, cell: session.cursor },
+  event: { kind, id: (session.event?.id ?? 0) + 1, cell: session.cursor, completed },
 });
 
 function stopClock(session: Session, now: number): Session {
@@ -436,7 +438,25 @@ function finishMove(
   // A full board that isn't solved would otherwise leave the player with no idea why. Colors change nothing about that,
   // and they help to look for the mistake.
   if (games.isFull(game) && game.values !== session.game.values && settings.mistakes !== "instant") return askTip(next);
-  return kind ? report(next, kind) : next;
+  return kind ? report(next, kind, completedBy(session.game, game, settings)) : next;
+}
+
+/**
+ * A row, column or box is complete when it is full and nothing in it is red. It counts with a mistake that isn't shown
+ * too, because leaving it out would give the mistake away.
+ */
+function completedBy(before: Game, after: Game, settings: Settings): Cell[] {
+  const placed = CELLS.find((cell) => after.values[cell] && after.values[cell] !== before.values[cell]);
+  if (placed === undefined) return [];
+  const completeIn = (game: Game) => {
+    const marked = markedCells(game, settings);
+    return games.rulesOf(game).houses.filter(
+      (house) => house.includes(placed) && house.every((cell) => game.values[cell] && !marked.includes(cell)),
+    );
+  };
+  const old = completeIn(before);
+  const houses = completeIn(after).filter((house) => !old.includes(house));
+  return houses.length ? [...new Set([placed, ...houses.flat()])] : [];
 }
 
 // Tips
