@@ -7,6 +7,7 @@ import type { Study } from "../../game/study";
 import { Board } from "../board/Board";
 import { awaitLift, settlePress, useLoneClick } from "../play/usePress";
 import { Drawing } from "./Drawing";
+import type { Point } from "./Drawing";
 import { learning } from "./learning";
 import { pictureOf } from "./picture";
 import type { Picture } from "./picture";
@@ -18,33 +19,47 @@ const SLACK = 1 / 3;
 const ROLL = 1 / 2;
 /** So long, in milliseconds, a second tap may still belong to the first. What that has brought up shouldn't get it. */
 export const DOUBLE_TAP = 400;
+/** So long, in milliseconds, fast thumbs never overlap. A finger that is down for longer while another one taps only rests there. */
+const RESTING = 1000;
 
 /** The board of a lesson. It takes taps and keyboard focus while there is something to cross out. Otherwise it is a picture. */
 export function LessonBoard({ study, picture }: { study: Study; picture: Picture }) {
   const board = useRef<HTMLDivElement>(null);
   const { noteTouch, stopClick, isLoneClick } = useLoneClick();
-  /** Where a finger is down. It taps once it lifts, or before the next one does something. */
-  const landing = useRef<{ pointerId: number; cell: Cell; x: number; y: number } | null>(null);
-  /** The cell that is lit up, so that a player can see where the finger is. */
-  const [touched, setTouched] = useState<Cell | null>(null);
+  /** Where fingers are down, in the order of landing. Each one taps once it lifts, or before a later one does something. */
+  const landings = useRef(new Map<number, { point: Point; time: number }>());
+  /** Where the last one is. Its cell is lit up, so that a player can see what it is on. */
+  const [touched, setTouched] = useState<Point | null>(null);
   /** The last tap that has led on to another question. */
   const opener = useRef({ cell: -1, time: 0 });
-  const { selected, stage } = study;
+  const { selected } = study;
   const isOpen = inputOf(study) !== null;
-  const isDown = ({ pointerId }: PointerEvent) => landing.current?.pointerId === pointerId;
+  /** When one finger moves away, all are let go. Two may be trying to zoom, and a tablet has gestures for four or five. */
   const letGo = () => {
-    landing.current = null;
+    landings.current.clear();
     setTouched(null);
   };
-  const tap = () => {
-    if (!landing.current) return;
-    const { cell } = landing.current;
-    letGo();
+  const tap = (point: Point) => {
+    // An earlier finger may just have brought another digit to hand.
+    const before = learning.getState().study!;
+    const cell = cellUnder(point, before);
     if (cell === opener.current.cell && Date.now() - opener.current.time < DOUBLE_TAP) return;
     learning.act({ type: "tap", cell });
-    if (learning.getState().study!.stage !== stage) opener.current = { cell, time: Date.now() };
+    if (learning.getState().study!.stage === before.stage) return;
+    // The other fingers are still on what the last question was about.
+    opener.current = { cell, time: Date.now() };
+    landings.current.clear();
   };
-  useEffect(() => () => void (landing.current = null), []);
+  /** Taps for the fingers that are down, up to the one that lifts. */
+  const settle = (lifted?: number) => {
+    for (const [id, { point, time }] of landings.current) {
+      landings.current.delete(id);
+      if (id === lifted || Date.now() - time < RESTING) tap(point);
+      if (id === lifted) break;
+    }
+    setTouched([...landings.current.values()].at(-1)?.point ?? null);
+  };
+  useEffect(() => () => landings.current.clear(), []);
 
   useEffect(() => {
     if (selected === null || !board.current!.contains(document.activeElement)) return;
@@ -55,32 +70,30 @@ export function LessonBoard({ study, picture }: { study: Study; picture: Picture
     <Board
       ref={board}
       className={`lesson-board${isOpen ? " is-open" : ""}${picture.hasLens ? " has-lens" : ""}${picture.isLit ? " is-lit" : ""}`}
-      looks={touched === null ? picture.looks : pictureOf({ ...study, selected: touched }).looks}
+      looks={touched ? pictureOf({ ...study, selected: cellUnder(touched, study) }).looks : picture.looks}
       selection={selected === null ? [] : [selected]}
       focusCell={isOpen ? selected ?? CENTER : undefined}
       onPointerDown={(event) => {
         if (event.button !== 0 || !isOpen) return;
-        settlePress();
-        // What was still down may just have brought another digit to hand, or found the last note.
-        const now = learning.getState().study!;
-        if (inputOf(now) === null) return;
-        const cell = cellUnder(event, now);
+        if (!landings.current.size) settlePress();
         event.currentTarget.setPointerCapture(event.pointerId);
-        landing.current = { pointerId: event.pointerId, cell, x: event.clientX, y: event.clientY };
-        awaitLift(tap);
-        setTouched(cell);
+        const point = pointAt(event);
+        landings.current.set(event.pointerId, { point, time: Date.now() });
+        awaitLift(settle);
+        setTouched(point);
       }}
       // As every note is judged at once, a finger that has landed in the wrong place can still slide off.
       onPointerMove={(event) => {
-        if (!isDown(event)) return;
-        const { x, y } = landing.current!;
-        if (Math.hypot(event.clientX - x, event.clientY - y) > (ROLL * event.currentTarget.clientWidth) / 9) letGo();
+        const start = landings.current.get(event.pointerId)?.point;
+        if (!start) return;
+        const [x, y] = pointAt(event);
+        if (Math.hypot(x - start[0], y - start[1]) > ROLL) letGo();
       }}
       onPointerUp={(event) => {
         noteTouch(event);
-        if (isDown(event)) tap();
+        if (landings.current.has(event.pointerId)) settle(event.pointerId);
       }}
-      onPointerCancel={(event) => isDown(event) && letGo()}
+      onPointerCancel={letGo}
       onTouchEnd={stopClick}
       onClick={(event: MouseEvent) => {
         const cell = (event.target as Element).closest<HTMLElement>("[data-cell]")?.dataset.cell;
@@ -93,11 +106,13 @@ export function LessonBoard({ study, picture }: { study: Study; picture: Picture
   );
 }
 
-/** The cell at the pointer, or a neighbor just beside it with a note to cross out when this one has none. */
-function cellUnder({ currentTarget: board, clientX, clientY }: PointerEvent, study: Study): Cell {
+function pointAt({ currentTarget: board, clientX, clientY }: PointerEvent): Point {
   const { left, top } = board.getBoundingClientRect();
-  const x = ((clientX - left - board.clientLeft) / board.clientWidth) * 9;
-  const y = ((clientY - top - board.clientTop) / board.clientHeight) * 9;
+  return [((clientX - left - board.clientLeft) / board.clientWidth) * 9, ((clientY - top - board.clientTop) / board.clientHeight) * 9];
+}
+
+/** The cell at this point, or a neighbor just beside it with a note to cross out when this one has none. */
+function cellUnder([x, y]: Point, study: Study): Cell {
   const index = (position: number) => Math.min(8, Math.max(0, Math.floor(position)));
   const cell = cellAt(index(y), index(x));
   const digits = digitsMeant(study);

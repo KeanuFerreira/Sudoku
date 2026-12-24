@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { ComponentProps } from "react";
 import { TECHNIQUES } from "../../engine/difficulty";
 import { DIGITS } from "../../engine/grid";
@@ -30,6 +30,12 @@ export function LessonPage({ course }: { course: Course }) {
   return state.study && state.course === course ? <LessonScreen study={state.study} state={state} course={course} /> : null;
 }
 
+/** With two fingers, not with the zoom of a browser's menu. */
+function subscribeToZoom(onChange: () => void) {
+  visualViewport?.addEventListener("resize", onChange);
+  return () => visualViewport?.removeEventListener("resize", onChange);
+}
+
 interface LessonProps {
   study: Study;
   state: LearningState;
@@ -43,14 +49,15 @@ function LessonScreen({ study, state, course }: LessonProps) {
   const picture = useMemo(() => pictureOf(study), [study]);
   const hint = isDone(study) ? progressText(study, state) : hintOf(study, state);
   const cases = isDone(study) || study.counter ? [] : stageOf(study)?.cases ?? [];
+  const isZoomed = useSyncExternalStore(subscribeToZoom, () => (visualViewport?.scale ?? 1) > 1.01);
   const words = useRef<HTMLDivElement>(null);
   const replyText = useRef<HTMLParagraphElement>(null);
   // Large text can take more room than there is. What is new comes into view then, from its start.
   useLayoutEffect(() => {
     words.current!.scrollTop = reply ? replyText.current!.offsetTop - words.current!.offsetTop : 0;
-  }, [text, reply?.text]);
+  }, [text, reply && verdict]);
   return (
-    <main className="lesson">
+    <main className={`lesson${isZoomed ? " is-zoomed" : ""}`}>
       <div className="lesson-frame">
         <div className="lesson-layout">
           <LessonHeader study={study} found={found} course={course} />
@@ -110,14 +117,14 @@ function Button({ className = "", onPress, ...rest }: ComponentProps<"button"> &
   return <button type="button" className={`${className}${isDown && !rest.disabled ? " is-down" : ""}`} {...rest} {...handlers} />;
 }
 
-const flipTo = (index: number) => learning.act({ type: "choose-case", index });
-
 /** Switches between the cases on the board. Pressing the same one again flips to the next, so that a thumb can stay in place. */
 function Cases({ cases, index }: { cases: readonly Case[]; index: number }) {
-  const next = (index + 1) % cases.length;
+  const flipTo = (index: number) => learning.act({ type: "choose-case", index: index % cases.length });
+  // Another thumb may have flipped to a case since the buttons were drawn.
+  const now = () => learning.getState().study!.case;
   if (cases.length > 3) {
     return (
-      <Button className="lesson-cases is-many" onPress={() => flipTo(next)}>
+      <Button className="lesson-cases is-many" onPress={() => flipTo(now() + 1)}>
         Another way <span>{index + 1} of {cases.length}</span>
       </Button>
     );
@@ -125,7 +132,7 @@ function Cases({ cases, index }: { cases: readonly Case[]; index: number }) {
   return (
     <div className="lesson-cases" role="group" aria-label="Cases">
       {cases.map(({ name }, i) => (
-        <Button key={name} aria-pressed={i === index} onPress={() => flipTo(i === index ? next : i)}>{name}</Button>
+        <Button key={name} aria-pressed={i === index} onPress={() => flipTo(i === now() ? i + 1 : i)}>{name}</Button>
       ))}
     </div>
   );

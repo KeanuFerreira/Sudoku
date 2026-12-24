@@ -72,6 +72,14 @@ async function find(page: Page, search: Search, exercise: Exercise) {
   }
 }
 
+/** Follows a walkthrough up to one of its stages. */
+async function walkTo(page: Page, { exercise, stage }: { exercise: Exercise; stage: number }) {
+  for (const { search } of exercise.explanation.stages.slice(0, stage)) {
+    if (search) await find(page, search, exercise);
+    else await pressAfterRest(page, "Next");
+  }
+}
+
 /** Crosses out all that a practice board has to find. */
 async function solve(page: Page, { answer }: Exercise) {
   let held = 0;
@@ -254,12 +262,35 @@ test("a tap that rolls over the edge of its cell still counts, as in a game", as
 test.describe("with fingers", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "Only Chromium can send the touches of a finger one by one");
 
-  /** `end` lifts the fingers that it names. */
+  interface Finger { x: number; y: number; id: number }
+  /** An end lifts the fingers that it names. A cancel takes all away, as a tablet does for a gesture of its own. */
   async function fingersOn(page: Page) {
     const devtools = await page.context().newCDPSession(page);
-    return (type: "touchStart" | "touchMove" | "touchEnd", ...touchPoints: { x: number; y: number; id: number }[]) =>
+    return (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", ...touchPoints: Finger[]) =>
       devtools.send("Input.dispatchTouchEvent", { type, touchPoints });
   }
+  type Touch = Awaited<ReturnType<typeof fingersOn>>;
+  const fingerOn = async (target: Locator, id = 0): Promise<Finger> => {
+    const [x, y] = await centerOf(target);
+    return { x, y, id };
+  };
+  /** The second finger lands before the first one lifts. */
+  async function overlap(touch: Touch, targets: [Locator, Locator], isInOrder: boolean) {
+    const [one, two] = await Promise.all(targets.map(fingerOn));
+    for (const finger of [one, two]) await touch("touchStart", finger);
+    for (const finger of isInOrder ? [one, two] : [two, one]) await touch("touchEnd", finger);
+  }
+  /** Moves two fingers on their line, so far that they end `ratio` times as far apart. */
+  async function pinch(touch: Touch, fingers: [Finger, Finger], ratio: number) {
+    const [mx, my] = [(fingers[0].x + fingers[1].x) / 2, (fingers[0].y + fingers[1].y) / 2];
+    for (const finger of fingers) await touch("touchStart", finger);
+    for (let step = 1; step <= 8; step++) {
+      const scale = 1 + ((ratio - 1) * step) / 8;
+      await touch("touchMove", ...fingers.map(({ x, y, id }) => ({ x: mx + (x - mx) * scale, y: my + (y - my) * scale, id })));
+    }
+    for (const finger of fingers) await touch("touchEnd", finger);
+  }
+  const zoomOf = (page: Page) => page.evaluate(() => visualViewport!.scale);
 
   for (const isInOrder of [true, false]) {
     test(`fast thumbs that overlap both count when the ${isInOrder ? "first" : "last"} one lifts first`, async ({ page }) => {
@@ -267,16 +298,10 @@ test.describe("with fingers", () => {
       await openAs(page, "#/learn/jellyfish", learned);
       const { answer: [first, second, third] } = exerciseIn("jellyfish", learned);
       const touch = await fingersOn(page);
-      const overlap = async (...targets: [Locator, Locator]) => {
-        const [one, two] = (await Promise.all(targets.map(centerOf))).map(([x, y], id) => ({ x, y, id }));
-        await touch("touchStart", one);
-        await touch("touchStart", two);
-        for (const finger of isInOrder ? [one, two] : [two, one]) await touch("touchEnd", finger);
-      };
-      await overlap(key(page, first.digit), cell(page, first.cell));
+      await overlap(touch, [key(page, first.digit), cell(page, first.cell)], isInOrder);
       await expect(cell(page, first.cell)).toHaveAccessibleName(new RegExp(`${first.digit} crossed out$`));
       // Three are enough, so both have to count.
-      await overlap(cell(page, second.cell), cell(page, third.cell));
+      await overlap(touch, [cell(page, second.cell), cell(page, third.cell)], isInOrder);
       await expect(words(page)).toContainText("That's it");
 
       // Another digit is for the next cell, not for the one that the first finger is still on.
@@ -284,11 +309,140 @@ test.describe("with fingers", () => {
       const { board, answer: [note] } = exerciseFor("jellyfish", 2);
       const other = DIGITS.find((digit) => digit !== note.digit && board.candidates.some((notes) => has(notes, digit)))!;
       await key(page, note.digit).tap();
-      await overlap(cell(page, note.cell), key(page, other));
+      await overlap(touch, [cell(page, note.cell), key(page, other)], isInOrder);
       await expect(cell(page, note.cell)).toHaveAccessibleName(new RegExp(`${note.digit} crossed out$`));
       await expect(key(page, other)).toHaveAttribute("aria-pressed", "true");
+
+      // So is a digit on the board.
+      const given = board.values.indexOf(note.digit);
+      const next = exerciseFor("jellyfish", 2).answer.find((other) => other.cell !== note.cell)!;
+      await overlap(touch, [cell(page, given), cell(page, next.cell)], isInOrder);
+      await expect(cell(page, next.cell)).toHaveAccessibleName(new RegExp(`${note.digit} crossed out$`));
+    });
+
+    test(`thumbs that overlap on the cases both count when the ${isInOrder ? "first" : "last"} one lifts first`, async ({ page }) => {
+      const touch = await fingersOn(page);
+      await openAs(page, "#/learn/x-wing");
+      const [few, many] = [exerciseFor("x-wing", 0), exerciseFor("naked-quad", 0)];
+      const { cases } = few.explanation.stages[3];
+      await walkTo(page, { exercise: few, stage: 3 });
+      await overlap(touch, [button(page, cases[1].name), button(page, cases[0].name)], isInOrder);
+      await expect(button(page, cases[0].name)).toHaveAttribute("aria-pressed", "true");
+      await expect(words(page)).toContainText(cases[0].text);
+
+      await page.goto("./#/learn/naked-quad");
+      await walkTo(page, { exercise: many, stage: 3 });
+      const another = page.getByRole("button", { name: /^Another way/ });
+      await expect(another).toContainText("1 of 4");
+      await overlap(touch, [another, another], isInOrder);
+      await expect(another).toContainText("3 of 4");
+    });
+
+    test(`a finger that is still down when a question is answered doesn't answer the next one when the ${isInOrder ? "first" : "last"} one lifts first`, async ({ page }) => {
+      await openAs(page, "#/learn/w-wing");
+      const exercise = exerciseFor("w-wing", 0);
+      const [, { search }, next] = exercise.explanation.stages;
+      await walkTo(page, { exercise, stage: 1 });
+      await cell(page, cellFor(search!, exercise, [])).tap();
+      const touch = await fingersOn(page);
+      await overlap(touch, [cell(page, cellFor(search!, exercise, [0])), cell(page, cellFor(next.search!, exercise, [], true))], isInOrder);
+      await expect(words(page)).toContainText(next.search!.ask(0));
+      await expect(words(page).locator(".lesson-reply")).toHaveCount(0);
     });
   }
+
+  test("two fingers that move and fingers that the tablet takes away are no answer", async ({ page }) => {
+    const learned = { progress: { "x-wing": { seen: 1, found: 0 } } };
+    await openAs(page, "#/learn/x-wing", learned);
+    const exercise = exerciseIn("x-wing", learned);
+    const { board, answer: [{ digit }] } = exercise;
+    const stays = CELLS.filter((index) => board.allows(index, digit) && !canGo(exercise, { cell: index, digit }));
+    const [first, last] = [stays[0], stays.at(-1)!];
+    const touch = await fingersOn(page);
+    await key(page, digit).tap();
+    const before = await words(page).innerText();
+    const fingers = await Promise.all([first, last].map((index, id) => fingerOn(cell(page, index), id))) as [Finger, Finger];
+    await pinch(touch, fingers, 0.7);
+    // One of them can also stay in place.
+    const [thumb, finger] = fingers;
+    for (const down of [thumb, finger]) await touch("touchStart", down);
+    await touch("touchMove", thumb, { ...finger, x: finger.x - 60, y: finger.y - 60 });
+    for (const up of [thumb, finger]) await touch("touchEnd", up);
+    for (const down of [thumb, finger]) await touch("touchStart", down);
+    await touch("touchCancel");
+    expect(await words(page).innerText()).toBe(before);
+    await expect(key(page, digit)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator('.lesson-board [data-background="selected"]')).toHaveCount(0);
+    expect(await zoomOf(page)).toBe(1);
+    // The next tap is one again.
+    await cell(page, first).tap();
+    await expect(says(page)).toContainText(`rule out this ${digit}`);
+  });
+
+  test("a finger that rests on the board isn't an answer when another one taps", async ({ page }) => {
+    const learned = { progress: { "x-wing": { seen: 1, found: 0 } } };
+    await openAs(page, "#/learn/x-wing", learned);
+    const exercise = exerciseIn("x-wing", learned);
+    const { board, answer: [{ cell: index, digit }] } = exercise;
+    const stays = CELLS.find((other) => board.allows(other, digit) && !canGo(exercise, { cell: other, digit }))!;
+    const other = DIGITS.find((other) => other !== digit && board.candidates.some((notes) => has(notes, other)))!;
+    const touch = await fingersOn(page);
+    const tap = async (target: Locator) => {
+      const finger = await fingerOn(target, 1);
+      await touch("touchStart", finger);
+      await touch("touchEnd", finger);
+    };
+    await key(page, digit).tap();
+    await touch("touchStart", await fingerOn(cell(page, stays)));
+    await page.waitForTimeout(1050);
+    await tap(key(page, other));
+    // This line goes away with the first answer, right or wrong.
+    await expect(words(page).locator(".lesson-hint")).toHaveText(`Tap a cell to cross out its ${other}.`);
+    await tap(key(page, digit));
+    await tap(cell(page, index));
+    await expect(cell(page, index)).toHaveAccessibleName(new RegExp(`${digit} crossed out$`));
+  });
+
+  test("a finger can still slide off its cell when another one has tapped", async ({ page }) => {
+    const learned = { progress: { jellyfish: { seen: 1, found: 0 } } };
+    await openAs(page, "#/learn/jellyfish", learned);
+    const exercise = exerciseIn("jellyfish", learned);
+    const { board, answer: [{ cell: index, digit }] } = exercise;
+    const stays = CELLS.find((other) => board.allows(other, digit) && !canGo(exercise, { cell: other, digit }))!;
+    const touch = await fingersOn(page);
+    await key(page, digit).tap();
+    const [one, two] = [await fingerOn(cell(page, index)), await fingerOn(cell(page, stays), 1)];
+    for (const finger of [one, two]) await touch("touchStart", finger);
+    await touch("touchEnd", one);
+    await expect(says(page)).toContainText("Right");
+    // It shows where it is, as long as it is there.
+    await expect(cell(page, stays)).toHaveAttribute("data-background", "selected");
+    await touch("touchMove", { ...two, x: two.x + (two.x < 200 ? 90 : -90) });
+    await touch("touchEnd", two);
+    await expect(cell(page, stays)).not.toHaveAttribute("data-background", "selected");
+    await expect(says(page)).toContainText("Right");
+  });
+
+  test("a view that is zoomed in can be made smaller again wherever the player is", async ({ page }) => {
+    await openAs(page, "#/learn/x-wing", { progress: { "x-wing": { seen: 1, found: 0 } } });
+    const touch = await fingersOn(page);
+    for (const _ of [1, 2, 3, 4]) await pressAfterRest(page, "Tip");
+    await pressAfterRest(page, "Show me");
+    // A board that takes no taps can be looked at from close up.
+    const fingers = await Promise.all([30, 50].map((index, id) => fingerOn(cell(page, index), id))) as [Finger, Finger];
+    await pinch(touch, fingers, 2);
+    await expect.poll(() => zoomOf(page)).toBeGreaterThan(1.3);
+    await page.waitForTimeout(420);
+    await button(page, "Next one").dispatchEvent("click");
+    await expect(page.locator(".lesson-board")).toHaveClass(/is-open/);
+    const { width, height } = page.viewportSize()!;
+    const apart: [Finger, Finger] = [{ x: width * 0.1, y: height * 0.3, id: 0 }, { x: width * 0.9, y: height * 0.6, id: 1 }];
+    await pinch(touch, apart, 0.2);
+    await expect.poll(() => zoomOf(page)).toBe(1);
+    // From then on, fast thumbs don't zoom in on it.
+    await pinch(touch, fingers, 2);
+    expect(await zoomOf(page)).toBe(1);
+  });
 
   test("everything works while another finger rests on the screen", async ({ page }) => {
     await openAs(page, "#/learn/x-wing");
@@ -612,14 +766,20 @@ test.describe("on a small screen", () => {
     await page.evaluate(() => void (document.documentElement.style.fontSize = "200%"));
     const { board, explanation: { stages } } = exerciseFor("naked-triple", 0);
     const replyTo = (index: Cell) => stages[1].search!.objection(index, [])?.text ?? "";
-    const longest = CELLS.filter((index) => !board.values[index]).sort((a, b) => replyTo(b).length - replyTo(a).length)[0];
+    // Two cells with the same one, as a second tap makes nothing new of the words.
+    const longest = CELLS.filter((index) => !board.values[index]).sort((a, b) => replyTo(b).length - replyTo(a).length).slice(0, 2);
+    expect(replyTo(longest[1])).toBe(replyTo(longest[0]));
     await pressAfterRest(page, "Next");
-    await cell(page, longest).tap();
-    await expect(words(page).locator(".lesson-reply")).toHaveText(replyTo(longest));
-    const [reply, place] = await words(page).evaluate((element) =>
-      [element.querySelector(".lesson-reply")!, element].map((part) => part.getBoundingClientRect().toJSON() as DOMRect));
-    expect(reply.height).toBeGreaterThan(place.height);
-    expect(Math.abs(reply.top - place.top)).toBeLessThan(1);
+    for (const index of longest) {
+      await cell(page, index).tap();
+      await expect(cell(page, index)).toHaveAttribute("data-background", "blocker");
+      await expect(words(page).locator(".lesson-reply")).toHaveText(replyTo(index));
+      const [reply, place] = await words(page).evaluate((element) =>
+        [element.querySelector(".lesson-reply")!, element].map((part) => part.getBoundingClientRect().toJSON() as DOMRect));
+      expect(reply.height).toBeGreaterThan(place.height);
+      expect(Math.abs(reply.top - place.top)).toBeLessThan(1);
+      await words(page).evaluate((element) => element.scrollTo(0, 0));
+    }
   });
 
   for (const colorScheme of ["light", "dark"] as const) {

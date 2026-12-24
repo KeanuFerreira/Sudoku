@@ -119,6 +119,8 @@
 }
 .lesson-board { grid-area: board; justify-self: center; width: var(--board); }
 .lesson-board.is-open { touch-action: none; cursor: pointer; }
+/* Fast thumbs shouldn't zoom in on what takes taps. Once the view is zoomed in, it can be moved and made smaller from anywhere. */
+.lesson.is-zoomed * { touch-action: manipulation; }
 
 .lesson-header {
   grid-area: header;
