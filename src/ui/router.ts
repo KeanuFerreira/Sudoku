@@ -41,7 +41,13 @@ let beforeReading: Route | null = null;
 const READING: readonly Route["page"][] = ["guide", "technique", "learn", "lesson"];
 const listeners = new Set<() => void>();
 
+/** Remembered with each entry of the browser's history, so it is still true after a reload or after coming back to it. */
+const cameFrom = (from: string | null) => window.history.replaceState({ from }, "");
+if (!window.history.state) cameFrom(null);
+
 window.addEventListener("hashchange", ({ oldURL, newURL }) => {
+  // An entry without a state is new. With the state of another entry it would send the player the wrong way.
+  if (!window.history.state && newURL === window.location.href) cameFrom(new URL(oldURL).hash);
   previous = parseRoute(new URL(oldURL).hash);
   if (!READING.includes(previous.page)) beforeReading = previous;
   address = new URL(newURL).hash;
@@ -56,6 +62,11 @@ export const useRoute = () => parseRoute(useSyncExternalStore(subscribe, () => a
 
 /** The page before this one. Null when the app opened here. */
 export const previousRoute = () => previous;
+/** The page one step back in the browser's history. Null when the app opened here. */
+export function routeBehind(): Route | null {
+  const from: unknown = window.history.state?.from;
+  return typeof from === "string" ? parseRoute(from) : null;
+}
 /** Whether the player came to the guide or the lessons from a game, however far they have looked around since. */
 export const cameFromGame = () => beforeReading?.page === "play";
 

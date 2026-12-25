@@ -41,7 +41,7 @@ export const PaintPicture = () => (
 );
 export const PlacingPicture = () => (
   <div className="guide-before-after">
-    <BoxPicture session={beforePlacing} label="Before: a box where four cells have a note for 2" />
+    <BoxPicture session={beforePlacing} label="Before: a box where five cells have a note for 2" />
     <Chevron direction="right" />
     <BoxPicture session={afterPlacing} label="After: one cell holds the 2, and the other notes for 2 are gone" />
   </div>

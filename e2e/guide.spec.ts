@@ -81,3 +81,11 @@ for (const colorScheme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("the picture of tidied notes is described as it is drawn", async ({ page }) => {
+  await page.goto("/#/guide");
+  const cells = page.getByRole("img", { name: "Before: a box where five cells have a note for 2" }).locator("[data-cell]");
+  const labels = await cells.evaluateAll((all) =>
+    all.filter(({ dataset }) => Number(dataset.row) < 3 && Number(dataset.column) > 5).map((cell) => cell.getAttribute("aria-label")));
+  expect(labels.filter((label) => /notes .*2/.test(label!))).toHaveLength(5);
+});

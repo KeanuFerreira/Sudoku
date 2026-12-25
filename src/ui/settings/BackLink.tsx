@@ -1,8 +1,8 @@
 import type { MouseEvent } from "react";
-import { hrefFor, previousRoute } from "../router";
+import { hrefFor, routeBehind } from "../router";
 
 export function BackLink() {
-  const cameFrom = previousRoute();
+  const cameFrom = routeBehind();
   const isFromGame = cameFrom?.page === "play";
   // Stepping back in the history, rather than adding to it, keeps the swipe back gesture making sense.
   const goBack = (event: MouseEvent) => {

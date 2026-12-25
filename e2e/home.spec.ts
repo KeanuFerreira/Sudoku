@@ -232,6 +232,51 @@ test.describe("settings", () => {
   });
 });
 
+test.describe("the back link of the settings", () => {
+  test.use({ serviceWorkers: "block" });
+  const back = (page: Page) => page.locator(".settings-back");
+
+  test("leads home after coming back to an app that opened on the settings", async ({ page }) => {
+    await open(page, "#/settings");
+    await back(page).click();
+    await expect(page).toHaveURL(/#\/$/);
+    await page.goBack();
+    await back(page).click();
+    await expect(page.getByRole("button", { name: /^Easy/ })).toBeVisible();
+    await expect(page).toHaveURL(/#\/$/);
+  });
+
+  test("still names the game after a reload", async ({ page }) => {
+    await open(page, "#/play", { game: unfinishedGame() });
+    await page.evaluate(() => void (location.hash = "#/settings"));
+    await expect(back(page)).toHaveText("Game");
+    await page.reload();
+    await expect(back(page)).toHaveText("Game");
+    await back(page).click();
+    await expect(page).toHaveURL(/#\/play$/);
+  });
+});
+
+test("large text shows the whole name", async ({ page }) => {
+  await open(page, "#/");
+  const name = page.locator(".home-name");
+  for (const [width, text] of [[320, 150], [320, 200], [393, 200]]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.evaluate((size) => void (document.documentElement.style.fontSize = `${size}%`), text);
+    expect(await name.evaluate((box) => box.scrollWidth - box.clientWidth)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
+test("a tab from the first visit reloads when another tab has updated the app", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Playwright supports service workers in Chromium only");
+  await open(page, "#/");
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await page.evaluate(() => Object.assign(window, { isOld: true }));
+  await page.evaluate(() => void navigator.serviceWorker.dispatchEvent(new Event("controllerchange")));
+  await page.waitForFunction(() => !("isOld" in window));
+});
+
 test("opens again without a connection", async ({ page, context, browserName }) => {
   test.skip(browserName !== "chromium", "Playwright supports service workers in Chromium only");
   await open(page, "#/settings", { game: unfinishedGame() });

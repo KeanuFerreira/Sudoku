@@ -19,6 +19,19 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("visibilitychange", look);
   }, [registration]);
 
+  useEffect(() => {
+    // The files of the old version are gone once another tab has updated. The first worker ever replaces nothing.
+    const workers = navigator.serviceWorker;
+    if (!workers) return;
+    let isControlled = workers.controller !== null;
+    const onChange = () => {
+      if (isControlled) location.reload();
+      isControlled = true;
+    };
+    workers.addEventListener("controllerchange", onChange);
+    return () => workers.removeEventListener("controllerchange", onChange);
+  }, []);
+
   const applyUpdate = () => {
     const next = registration?.waiting;
     // It may have taken over already, for example from another tab.

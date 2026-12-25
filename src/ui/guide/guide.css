@@ -11,7 +11,7 @@
 .guide h3 { font-size: 1rem; font-weight: 650; line-height: 1.35; }
 .guide p { text-wrap: pretty; }
 
-.guide-title { font-size: 1.875rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; }
+.guide-title { font-size: 1.875rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 /* It takes focus only so that screen readers start here. */
 .guide-title:focus { outline: none; }
 
@@ -185,7 +185,7 @@
 .technique-legend li { display: flex; align-items: center; gap: 8px; }
 .technique-legend .note { flex: none; width: 24px; height: 24px; }
 
-.technique-neighbors { display: flex; justify-content: space-between; gap: 12px; margin-top: 28px; }
+.technique-neighbors { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 28px; }
 .technique-neighbors a {
   display: flex;
   align-items: center;

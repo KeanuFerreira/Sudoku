@@ -32,9 +32,10 @@
 
 /* Name and links */
 
-.home-header { display: flex; align-items: center; justify-content: space-between; min-height: 52px; margin-bottom: 8px; }
+.home-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 52px; margin-bottom: 8px; }
 /* Set as two boxes of a printed row, with the repeated letter filled in by pen. */
 .home-name {
+  flex: none;
   display: flex;
   border: 2px solid var(--rule-strong);
   border-radius: 4px;
@@ -45,6 +46,7 @@
   display: grid;
   place-items: center;
   width: 27px;
+  min-width: 1.2em; /* For large text. */
   height: 30px;
   border-right: 1px solid var(--rule);
   font-size: 1.125rem;
