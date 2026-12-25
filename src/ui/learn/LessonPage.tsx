@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { ComponentProps } from "react";
 import { TECHNIQUES } from "../../engine/difficulty";
 import { DIGITS } from "../../engine/grid";
@@ -12,6 +12,7 @@ import { Chevron } from "../guide/GuideBar";
 import { usePress } from "../play/usePress";
 import { cameFromGame, hrefFor, navigate } from "../router";
 import { useApp } from "../store";
+import { useIsZoomed } from "../useIsZoomed";
 import "./learn.css";
 import { learning, useLearning } from "./learning";
 import { DOUBLE_TAP, LessonBoard } from "./LessonBoard";
@@ -30,12 +31,6 @@ export function LessonPage({ course }: { course: Course }) {
   return state.study && state.course === course ? <LessonScreen study={state.study} state={state} course={course} /> : null;
 }
 
-/** With two fingers, not with the zoom of a browser's menu. */
-function subscribeToZoom(onChange: () => void) {
-  visualViewport?.addEventListener("resize", onChange);
-  return () => visualViewport?.removeEventListener("resize", onChange);
-}
-
 interface LessonProps {
   study: Study;
   state: LearningState;
@@ -49,7 +44,7 @@ function LessonScreen({ study, state, course }: LessonProps) {
   const picture = useMemo(() => pictureOf(study), [study]);
   const hint = isDone(study) ? progressText(study, state) : hintOf(study, state);
   const cases = isDone(study) || study.counter ? [] : stageOf(study)?.cases ?? [];
-  const isZoomed = useSyncExternalStore(subscribeToZoom, () => (visualViewport?.scale ?? 1) > 1.01);
+  const isZoomed = useIsZoomed();
   const words = useRef<HTMLDivElement>(null);
   const replyText = useRef<HTMLParagraphElement>(null);
   // Large text can take more room than there is. What is new comes into view then, from its start.

@@ -4,6 +4,7 @@ import type { Session } from "../../game/session";
 import { describeTip } from "../../game/tips";
 import { navigate } from "../router";
 import { useApp } from "../store";
+import { useIsZoomed } from "../useIsZoomed";
 import { Controls } from "./Controls";
 import { PlayBoard } from "./PlayBoard";
 import { PlayHeader } from "./PlayHeader";
@@ -25,12 +26,13 @@ export function PlayPage() {
 
 function PlayScreen({ session }: { session: Session }) {
   const result = useApp((state) => state.result);
+  const isZoomed = useIsZoomed();
   const isWaveOver = useWave(isSolved(session.game));
   useClock(session.game.puzzle);
   useKeyboard();
   const { tip } = session;
   return (
-    <main className="play">
+    <main className={`play${isZoomed ? " is-zoomed" : ""}`}>
       <div className="play-frame">
         <div className="play-layout">
           <PlayHeader session={session} />

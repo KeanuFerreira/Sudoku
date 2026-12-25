@@ -117,6 +117,37 @@ test.describe("with two thumbs", () => {
     await expect(page.getByRole("gridcell", { selected: true })).toHaveCount(3);
   });
 
+  test("a view that is zoomed in can be made smaller again from the board and the keys", async ({ page }) => {
+    await open(page);
+    const devtools = await page.context().newCDPSession(page);
+    /** Moves two fingers side by side from one distance to another. */
+    async function pinch(x: number, y: number, from: number, to: number) {
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", apart?: number) => devtools.send("Input.dispatchTouchEvent", {
+        type, touchPoints: apart ? [{ x: x - apart / 2, y, id: 0 }, { x: x + apart / 2, y, id: 1 }] : [],
+      });
+      await touch("touchStart", from);
+      for (let step = 1; step <= 10; step++) await touch("touchMove", from + ((to - from) * step) / 10);
+      await touch("touchEnd");
+    }
+    const zoom = () => page.evaluate(() => visualViewport!.scale);
+    const [header, board, keys] = await Promise.all(
+      [page.locator(".play-heading"), cell(page, 40), key(page, 3)].map(centerOf),
+    );
+    for (const place of [board, keys]) {
+      await pinch(...header, 40, 160);
+      await expect.poll(zoom).toBeGreaterThan(1.3);
+      await page.waitForTimeout(100);
+      await pinch(...place, 160, 20);
+      await expect.poll(zoom).toBe(1);
+      // From then on, fast thumbs don't zoom in on it.
+      await pinch(...board, 40, 160);
+      expect(await zoom()).toBe(1);
+    }
+    await cell(page, 2).tap();
+    await key(page, 4).tap();
+    await reads(page, 2, "4");
+  });
+
   test("Undo works while a finger rests on the board", async ({ page }) => {
     await open(page);
     await cell(page, 2).tap();
