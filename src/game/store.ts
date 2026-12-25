@@ -222,11 +222,27 @@ export class Store {
     this.stock = stock;
     const { session, result } = this.state;
     if (session && (game ? isSamePosition(game, session.game) : isSolved(session.game))) {
-      this.set(rest);
+      this.set({ session: game ? this.catchUp(session, game) : session, ...rest });
     } else {
       this.set({ session: game && this.continueWith(game), result: game ? null : result, ...rest });
     }
   };
+
+  /** The board is the same, but the other tab may have spent more time on it, asked for a tip or taken back a mistake. */
+  private catchUp(session: Session, { elapsed, mistakes, tips }: Game): Session {
+    const { game, runningSince } = session;
+    const now = this.now();
+    const mine = elapsedAt(session, now);
+    if (elapsed <= mine && mistakes <= game.mistakes && tips <= game.tips) return session;
+    return {
+      ...session,
+      game: {
+        ...game,
+        elapsed: Math.max(elapsed, mine), mistakes: Math.max(mistakes, game.mistakes), tips: Math.max(tips, game.tips),
+      },
+      runningSince: runningSince === null ? null : now,
+    };
+  }
 
   /** Goes on with a game from another tab, in the same way as the one on screen. */
   private continueWith(game: Game): Session {

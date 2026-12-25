@@ -181,6 +181,29 @@ describe("two tabs", () => {
     expect(digits(store)).toBe(31);
   });
 
+  test("time, tips and mistakes from another tab count, also when the board looks the same", () => {
+    const { store: old, open, clock } = setUp();
+    old.begin(samplePuzzle);
+    old.play({ type: "resume" });
+    clock.now += 60_000;
+    old.play({ type: "pause" });
+    const other = open();
+    other.play({ type: "resume" });
+    for (const type of ["ask-tip", "dismiss-tip"] as const) other.play({ type });
+    other.play({ type: "tap", cell: 2 });
+    other.play({ type: "press", digit: 1 });
+    other.play({ type: "undo" });
+    clock.now += 600_000;
+    other.play({ type: "pause" });
+
+    old.play({ type: "resume" });
+    clock.now += 1000;
+    old.play({ type: "pause" });
+    expect(open().getState().session!.game).toMatchObject({ elapsed: 661_000, tips: 1, mistakes: 1 });
+    solve(old);
+    expect(old.getState().result).toMatchObject({ time: 661_000, tips: 1, mistakes: 1, isBest: false });
+  });
+
   test("a new game started in an old tab is the one that counts", async () => {
     const { store: old, open, workshop } = setUp();
     old.begin(samplePuzzle);
