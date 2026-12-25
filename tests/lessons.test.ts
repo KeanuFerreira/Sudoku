@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Board } from "../src/engine/board";
 import type { CellDigit, Step } from "../src/engine/board";
 import { CLASSIC_TECHNIQUES } from "../src/engine/difficulty";
-import { CELLS, digitsIn, formatGrid, has, HOUSES, parseGrid } from "../src/engine/grid";
+import { bit, CELLS, digitsIn, formatGrid, has, HOUSES, parseGrid, sizeOf } from "../src/engine/grid";
 import { isLesson, LESSONS } from "../src/engine/learn/chapters";
 import type { Lesson } from "../src/engine/learn/chapters";
 import { exerciseFor } from "../src/engine/learn/exercise";
@@ -48,6 +48,34 @@ const outBy = (step: Step, board: Board) => {
   return notesOn(board).filter((note) => ways.every((way) => isRuledOutBy(way, note, board)));
 };
 
+/** All that any XY-Chain rules out. */
+function outByChains(board: Board): CellDigit[] {
+  const { candidates } = board;
+  const pairs = CELLS.filter((cell) => sizeOf(candidates[cell]) === 2);
+  const out = new Map<number, CellDigit>();
+  for (const start of pairs) for (const digit of digitsIn(candidates[start])) {
+    const chain = [start];
+    const extend = (from: number) => {
+      const last = chain.at(-1)!;
+      const forced = candidates[last] & ~from;
+      if (chain.length > 1 && forced === bit(digit)) {
+        for (const cell of CELLS) {
+          if (chain.includes(cell) || !board.allows(cell, digit) || !board.sees(cell, start) || !board.sees(cell, last)) continue;
+          out.set(idOf({ cell, digit }), { cell, digit });
+        }
+      }
+      for (const next of pairs) {
+        if (chain.includes(next) || !(candidates[next] & forced) || !board.sees(last, next)) continue;
+        chain.push(next);
+        extend(forced);
+        chain.pop();
+      }
+    };
+    extend(bit(digit));
+  }
+  return [...out.values()];
+}
+
 /** Every board of a lesson, as it is and redrawn. */
 function* boardsFor(lesson: Lesson, which: ("led" | "practice")[] = ["led", "practice"], redraws = 2) {
   const random = randomFrom(LESSONS.indexOf(lesson) + 1);
@@ -92,6 +120,14 @@ describe.each(LESSONS)("the boards for %s", (lesson) => {
       const answer = new Set(outBy(nextStep(board)!, board).map(idOf));
       const steps = LESSONS.map((technique) => FINDERS[technique](board)).filter((step) => step !== null);
       expect(steps.flatMap((step) => outBy(step, board)).filter((note) => !answer.has(idOf(note)))).toEqual([]);
+    }
+  });
+
+  // The finder stops at the shortest chain, but a player may find any.
+  it.skipIf(lesson === "bug-plus-one")("leave no other XY-Chain to find in practice, however long", () => {
+    for (const board of boardsFor(lesson, ["practice"], 0)) {
+      const answer = new Set(outBy(nextStep(board)!, board).map(idOf));
+      expect(outByChains(board).filter((note) => !answer.has(idOf(note)))).toEqual([]);
     }
   });
 
