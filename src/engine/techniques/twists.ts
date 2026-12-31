@@ -9,6 +9,7 @@ import { boxesFirst } from "../rules";
 import { notesOf, notesSeeing } from "./patterns";
 import { candidatesIn } from "./subsets";
 import { capitalize, listDigits, listOf } from "./words";
+import { say } from "../../language";
 
 /**
  * A cell sees every spot left for a digit in some house, so it can't hold that digit itself. In classic sudoku
@@ -27,10 +28,17 @@ export const sharedView: Finder = (board) => {
         eliminations,
         key: notesOf(digit, spots),
         houses: [house],
-        nudge: `Look at where ${digit} can go ${inHouse(house)}, and at what those cells see.`,
+        nudge: say(
+          `Look at where ${digit} can go ${inHouse(house)}, and at what those cells see.`,
+          `Sieh dir an, wo die ${digit} ${inHouse(house)} hinpasst und was diese Felder sehen.`,
+        ),
         explanation:
-          `${capitalize(inHouse(house))}, the only places for ${digit} are the yellow notes. One of them has to be right, ` +
-          `so any cell that sees ${spots.length === 2 ? "both" : "them all"} can't be ${digit}.`,
+          say(
+            `${capitalize(inHouse(house))}, the only places for ${digit} are the yellow notes. One of them has to be right, ` +
+            `so any cell that sees ${spots.length === 2 ? "both" : "them all"} can't be ${digit}.`,
+            `${capitalize(inHouse(house))} hat die ${digit} nur bei den gelben Notizen Platz. Eine davon muss stimmen, ` +
+            `also kann ein Feld, das ${spots.length === 2 ? "beide" : "alle"} sieht, keine ${digit} haben.`,
+          ),
       });
     }
   }
@@ -64,7 +72,10 @@ const optionsOf = ({ values, candidates }: Board, { cells }: Clue): Options =>
 
 /** Follows an explanation that leaves out `count` of the crossed-out notes. */
 const andTheRest = (count: number) =>
-  count ? ` The other crossed-out ${count > 1 ? "notes don't" : "note doesn't"} fit either.` : "";
+  !count ? "" : say(
+    ` The other crossed-out ${count > 1 ? "notes don't" : "note doesn't"} fit either.`,
+    count > 1 ? " Die anderen gestrichenen Notizen passen auch nicht." : " Die andere gestrichene Notiz passt auch nicht.",
+  );
 
 export const thermometer = clueFinder("thermo", "thermometer", ({ cells }, eliminations, _, next) => {
   // One limit leads to the next, so this starts with the one that the notes show: the lowest digits go from the bulb
@@ -75,10 +86,17 @@ export const thermometer = clueFinder("thermo", "thermometer", ({ cells }, elimi
   const limit = tooLow ? lowest(next[other]) : highest(next[other]);
   const isExplained = (out: CellDigit) => out.cell === cell && (tooLow ? out.digit <= limit : out.digit >= limit);
   return {
-    nudge: `Follow the thermometer that starts in ${cellName(cells[0])}.`,
+    nudge: say(
+      `Follow the thermometer that starts in ${cellName(cells[0])}.`,
+      `Folge dem Thermometer, das in ${cellName(cells[0])} beginnt.`,
+    ),
     explanation:
-      `Digits rise from the bulb. ${capitalize(cellName(other))} is at ${tooLow ? "least" : "most"} ${limit}, ` +
-      `so ${cellName(cell)} has to be ${tooLow ? "higher" : "lower"}.` +
+      say(
+        `Digits rise from the bulb. ${capitalize(cellName(other))} is at ${tooLow ? "least" : "most"} ${limit}, ` +
+        `so ${cellName(cell)} has to be ${tooLow ? "higher" : "lower"}.`,
+        `Die Ziffern steigen ab der Kugel. In ${cellName(other)} steht ${tooLow ? "mindestens" : "höchstens"} ${limit}, ` +
+        `also muss die Ziffer in ${cellName(cell)} ${tooLow ? "größer" : "kleiner"} sein.`,
+      ) +
       andTheRest(eliminations.filter((out) => !isExplained(out)).length),
   };
 });
@@ -86,10 +104,17 @@ export const thermometer = clueFinder("thermo", "thermometer", ({ cells }, elimi
 export const dot = clueFinder("dot", "dot", ({ cells }, eliminations) => {
   const [{ cell, digit }] = eliminations;
   return {
-    nudge: `Look at the dot between ${listOf(cells.map(cellName))}.`,
+    nudge: say(
+      `Look at the dot between ${listOf(cells.map(cellName))}.`,
+      `Sieh dir den Punkt zwischen ${listOf(cells.map(cellName))} an.`,
+    ),
     explanation:
-      `The digits beside a dot are one apart. If ${cellName(cell)} were ${digit}, the cell across the dot ` +
-      `would have to be ${listDigits(neighborsOf(bit(digit)), "or")}, which it can't be.${andTheRest(eliminations.length - 1)}`,
+      say(
+        `The digits beside a dot are one apart. If ${cellName(cell)} were ${digit}, the cell across the dot ` +
+        `would have to be ${listDigits(neighborsOf(bit(digit)), "or")}, which it can't be.`,
+        `Ziffern an einem Punkt unterscheiden sich um eins. Stünde in ${cellName(cell)} eine ${digit}, müsste auf der anderen ` +
+        `Seite des Punkts ${listDigits(neighborsOf(bit(digit)), "or")} stehen, und das geht nicht.`,
+      ) + andTheRest(eliminations.length - 1),
   };
 });
 
@@ -99,22 +124,38 @@ export const cage = clueFinder("cage", "cage", ({ cells, sum }, eliminations, no
   // A list of what works says it all, unless it is long, or has a crossed-out digit because that fits in another cell.
   const puzzling = mixes.length > 3 ? eliminations[0] : eliminations.find(isInMix);
   return {
-    nudge: `Look at the cage that starts in ${cellName(sumCell(cells))}.`,
+    nudge: say(
+      `Look at the cage that starts in ${cellName(sumCell(cells))}.`,
+      `Sieh dir den Käfig an, der in ${cellName(sumCell(cells))} beginnt.`,
+    ),
     explanation:
-      `These ${cells.length} cells add up to ${sum} with no repeats. ` +
+      say(
+        `These ${cells.length} cells add up to ${sum} with no repeats. `,
+        `Diese ${cells.length} Felder ergeben zusammen ${sum}, ohne Wiederholung. `,
+      ) +
       (puzzling
         ? whyNotInCage(puzzling, cells, sum, now) + andTheRest(eliminations.length - 1)
-        : `With the notes left, that only works with ${mixes.map((mix) => listDigits(mix)).sort().join(", or with ")}. ` +
-          `The crossed-out ${eliminations.length > 1 ? "notes don't" : "note doesn't"} fit.`),
+        : say(
+          `With the notes left, that only works with ${mixes.map((mix) => listDigits(mix)).sort().join(", or with ")}. ` +
+          `The crossed-out ${eliminations.length > 1 ? "notes don't" : "note doesn't"} fit.`,
+          `Mit den übrigen Notizen geht das nur mit ${mixes.map((mix) => listDigits(mix)).sort().join(" oder mit ")}. ` +
+          `Die ${eliminations.length > 1 ? "gestrichenen Notizen passen" : "gestrichene Notiz passt"} nicht.`,
+        )),
   };
 });
 
 function whyNotInCage({ cell, digit }: CellDigit, cells: readonly Cell[], sum: number, now: Options) {
   const others = cells.filter((other) => other !== cell);
   const left = sum - digit;
-  return `If ${cellName(cell)} were ${digit}, ` + (others.length === 1
-    ? `the other cell would have to be ${left}, which it can't be.`
-    : `the others would have to add up to ${left}, which they can't${canAddUp(others, left, now) ? " without a repeat" : ""}.`);
+  const needsRepeat = others.length > 1 && canAddUp(others, left, now);
+  return say(
+    `If ${cellName(cell)} were ${digit}, ` + (others.length === 1
+      ? `the other cell would have to be ${left}, which it can't be.`
+      : `the others would have to add up to ${left}, which they can't${needsRepeat ? " without a repeat" : ""}.`),
+    `Stünde in ${cellName(cell)} eine ${digit}, ` + (others.length === 1
+      ? `müsste im anderen Feld ${left} stehen, und das geht nicht.`
+      : `müssten die anderen zusammen ${left} ergeben, und das geht ${needsRepeat ? "ohne Wiederholung " : ""}nicht.`),
+  );
 }
 
 /** Whether the notes of these cells lead to this sum in any way, even one that repeats a digit. */

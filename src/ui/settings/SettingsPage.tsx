@@ -3,18 +3,19 @@ import type { Settings } from "../../game/session";
 import { store, useApp } from "../store";
 import { BackLink } from "./BackLink";
 import "./Settings.css";
+import { say } from "../../language";
 
 const MISTAKES: { value: Settings["mistakes"]; name: string; summary: string }[] = [
-  { value: "instant", name: "Show right away", summary: "Wrong digits turn red as you write them." },
-  { value: "conflicts", name: "Show repeats only", summary: "Only digits that repeat or break the rule of a game mode turn red." },
-  { value: "never", name: "Do not show", summary: "Nothing turns red while you play." },
+  { value: "instant", name: say("Show right away", "Sofort zeigen"), summary: say("Wrong digits turn red as you write them.", "Falsche Ziffern werden beim Eintragen rot.") },
+  { value: "conflicts", name: say("Show repeats only", "Nur Wiederholungen zeigen"), summary: say("Only digits that repeat or break the rule of a game mode turn red.", "Nur Ziffern, die sich wiederholen oder die Regel eines Spielmodus brechen, werden rot.") },
+  { value: "never", name: say("Do not show", "Nicht zeigen"), summary: say("Nothing turns red while you play.", "Beim Spielen wird nichts rot.") },
 ];
 
 const SWITCHES: { key: "cleanNotes" | "highlightPeers" | "showTimer" | "offerFinish"; name: string; summary: string }[] = [
-  { key: "cleanNotes", name: "Clear notes automatically", summary: "Writing a digit removes the notes it rules out." },
-  { key: "highlightPeers", name: "Highlight what a cell sees", summary: "Shades its row, column and box, and what a game mode adds." },
-  { key: "showTimer", name: "Show timer", summary: "Your best times are kept either way." },
-  { key: "offerFinish", name: "Offer to finish", summary: "From 80% filled, adds a button that writes the rest once your notes settle it." },
+  { key: "cleanNotes", name: say("Clear notes automatically", "Notizen automatisch aufräumen"), summary: say("Writing a digit removes the notes it rules out.", "Eine eingetragene Ziffer entfernt die Notizen, die sie ausschließt.") },
+  { key: "highlightPeers", name: say("Highlight what a cell sees", "Hervorheben, was ein Feld sieht"), summary: say("Shades its row, column and box, and what a game mode adds.", "Schattiert seine Zeile, seine Spalte, seinen Block und was ein Spielmodus ergänzt.") },
+  { key: "showTimer", name: say("Show timer", "Zeit anzeigen"), summary: say("Your best times are kept either way.", "Deine Bestzeiten werden so oder so gespeichert.") },
+  { key: "offerFinish", name: say("Offer to finish", "Ausfüllen anbieten"), summary: say("From 80% filled, adds a button that writes the rest once your notes settle it.", "Ab 80 % erscheint eine Taste, die den Rest einträgt, sobald deine Notizen ihn festlegen.") },
 ];
 
 export function SettingsPage() {
@@ -22,10 +23,10 @@ export function SettingsPage() {
   return (
     <main className="settings">
       <BackLink />
-      <h1>Settings</h1>
+      <h1>{say("Settings", "Einstellungen")}</h1>
 
       <fieldset className="settings-group">
-        <legend>Mistakes</legend>
+        <legend>{say("Mistakes", "Fehler")}</legend>
         <div className="settings-list">
           {MISTAKES.map(({ value, name, summary }) => (
             <SettingRow key={value} name={name} summary={summary}>
@@ -42,7 +43,7 @@ export function SettingsPage() {
       </fieldset>
 
       <fieldset className="settings-group">
-        <legend>While you play</legend>
+        <legend>{say("While you play", "Beim Spielen")}</legend>
         <div className="settings-list">
           {SWITCHES.map(({ key, name, summary }) => (
             <SettingRow key={key} name={name} summary={summary}>

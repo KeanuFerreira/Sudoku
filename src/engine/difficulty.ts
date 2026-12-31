@@ -1,12 +1,14 @@
+import { say } from "../language";
+
 export const DIFFICULTIES = ["easy", "medium", "hard", "expert", "master"] as const;
 export type Difficulty = (typeof DIFFICULTIES)[number];
 
 export const DIFFICULTY_INFO: Record<Difficulty, { name: string; summary: string }> = {
-  easy: { name: "Easy", summary: "Find the only spot for a digit" },
-  medium: { name: "Medium", summary: "Rule digits out cell by cell" },
-  hard: { name: "Hard", summary: "Needs notes: pairs and triples" },
-  expert: { name: "Expert", summary: "X-Wings, XY-Wings and other patterns" },
-  master: { name: "Master", summary: "Coloring and chains" },
+  easy: { name: say("Easy", "Leicht"), summary: say("Find the only spot for a digit", "Finde den einzigen Platz für eine Ziffer") },
+  medium: { name: say("Medium", "Mittel"), summary: say("Rule digits out cell by cell", "Schließe Ziffern Feld für Feld aus") },
+  hard: { name: say("Hard", "Schwer"), summary: say("Needs notes: pairs and triples", "Braucht Notizen: Paare und Dreier") },
+  expert: { name: say("Expert", "Experte"), summary: say("X-Wings, XY-Wings and other patterns", "X-Wings, XY-Wings und andere Muster") },
+  master: { name: say("Master", "Meister"), summary: say("Coloring and chains", "Färben und Ketten") },
 };
 
 /**
@@ -14,33 +16,33 @@ export const DIFFICULTY_INFO: Record<Difficulty, { name: string; summary: string
  * puzzle's difficulty is that of the hardest method it could not avoid.
  */
 export const TECHNIQUES = {
-  "full-house": { name: "Last Cell", difficulty: "easy" },
-  "hidden-single": { name: "Hidden Single", difficulty: "easy" },
-  "naked-single": { name: "Naked Single", difficulty: "medium" },
-  pointing: { name: "Pointing Digits", difficulty: "medium" },
-  claiming: { name: "Claiming Digits", difficulty: "medium" },
-  "shared-view": { name: "Shared View", difficulty: "medium" },
+  "full-house": { name: say("Last Cell", "Letztes Feld"), difficulty: "easy" },
+  "hidden-single": { name: say("Hidden Single", "Versteckter Einer"), difficulty: "easy" },
+  "naked-single": { name: say("Naked Single", "Nackter Einer"), difficulty: "medium" },
+  pointing: { name: say("Pointing Digits", "Zeigende Ziffern"), difficulty: "medium" },
+  claiming: { name: say("Claiming Digits", "Beanspruchte Ziffern"), difficulty: "medium" },
+  "shared-view": { name: say("Shared View", "Gemeinsame Sicht"), difficulty: "medium" },
   thermometer: { name: "Thermometer", difficulty: "medium" },
-  dot: { name: "Dot", difficulty: "medium" },
-  cage: { name: "Cage Sum", difficulty: "medium" },
-  "naked-pair": { name: "Naked Pair", difficulty: "hard" },
-  "hidden-pair": { name: "Hidden Pair", difficulty: "hard" },
-  "naked-triple": { name: "Naked Triple", difficulty: "hard" },
-  "hidden-triple": { name: "Hidden Triple", difficulty: "hard" },
-  "naked-quad": { name: "Naked Quad", difficulty: "hard" },
-  "hidden-quad": { name: "Hidden Quad", difficulty: "hard" },
+  dot: { name: say("Dot", "Punkt"), difficulty: "medium" },
+  cage: { name: say("Cage Sum", "Käfigsumme"), difficulty: "medium" },
+  "naked-pair": { name: say("Naked Pair", "Nacktes Paar"), difficulty: "hard" },
+  "hidden-pair": { name: say("Hidden Pair", "Verstecktes Paar"), difficulty: "hard" },
+  "naked-triple": { name: say("Naked Triple", "Nackter Dreier"), difficulty: "hard" },
+  "hidden-triple": { name: say("Hidden Triple", "Versteckter Dreier"), difficulty: "hard" },
+  "naked-quad": { name: say("Naked Quad", "Nackter Vierer"), difficulty: "hard" },
+  "hidden-quad": { name: say("Hidden Quad", "Versteckter Vierer"), difficulty: "hard" },
   "x-wing": { name: "X-Wing", difficulty: "expert" },
-  skyscraper: { name: "Skyscraper", difficulty: "expert" },
-  "two-string-kite": { name: "Two-String Kite", difficulty: "expert" },
+  skyscraper: { name: say("Skyscraper", "Wolkenkratzer"), difficulty: "expert" },
+  "two-string-kite": { name: say("Two-String Kite", "Zwei-Schnur-Drachen"), difficulty: "expert" },
   "xy-wing": { name: "XY-Wing", difficulty: "expert" },
-  "unique-rectangle": { name: "Unique Rectangle", difficulty: "expert" },
+  "unique-rectangle": { name: say("Unique Rectangle", "Eindeutiges Rechteck"), difficulty: "expert" },
   "xyz-wing": { name: "XYZ-Wing", difficulty: "expert" },
-  swordfish: { name: "Swordfish", difficulty: "expert" },
+  swordfish: { name: say("Swordfish", "Schwertfisch"), difficulty: "expert" },
   "w-wing": { name: "W-Wing", difficulty: "master" },
-  "simple-coloring": { name: "Simple Coloring", difficulty: "master" },
+  "simple-coloring": { name: say("Simple Coloring", "Einfaches Färben"), difficulty: "master" },
   "bug-plus-one": { name: "BUG+1", difficulty: "master" },
-  jellyfish: { name: "Jellyfish", difficulty: "master" },
-  "xy-chain": { name: "XY-Chain", difficulty: "master" },
+  jellyfish: { name: say("Jellyfish", "Qualle"), difficulty: "master" },
+  "xy-chain": { name: say("XY-Chain", "XY-Kette"), difficulty: "master" },
 } as const satisfies Record<string, { name: string; difficulty: Difficulty }>;
 
 export type Technique = keyof typeof TECHNIQUES;

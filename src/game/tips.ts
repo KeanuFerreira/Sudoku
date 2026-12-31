@@ -7,6 +7,7 @@ import { nextStep } from "../engine/logic";
 import { explainTwist } from "../engine/modes/explain";
 import { crossedOut, erase, isSolved, notesIn, place, replaceNotes, rulesOf, wrongCells } from "./game";
 import type { Game } from "./game";
+import { say } from "../language";
 
 /** Help for the position on the board right now. */
 export type Tip =
@@ -91,20 +92,34 @@ export function describeTip({ tip, stage }: ShownTip): { title: string; message:
     case "mistakes": {
       const one = tip.cells.length === 1;
       return {
-        title: "Something doesn't fit",
-        message: isNudge
+        title: say("Something doesn't fit", "Etwas passt nicht"),
+        message: say(
+          isNudge
           ? one ? "One digit on the board is wrong." : `${tip.cells.length} digits on the board are wrong.`
           : one ? "This digit is wrong. Clear it to carry on." : "These digits are wrong. Clear them to carry on.",
-        action: isNudge ? "Show where" : one ? "Clear it" : "Clear them",
+          isNudge
+          ? one ? "Eine Ziffer auf dem Brett ist falsch." : `${tip.cells.length} Ziffern auf dem Brett sind falsch.`
+          : one ? "Diese Ziffer ist falsch. Lösch sie, um weiterzuspielen." : "Diese Ziffern sind falsch. Lösch sie, um weiterzuspielen.",
+        ),
+        action: say(isNudge ? "Show where" : one ? "Clear it" : "Clear them", isNudge ? "Zeig mir, wo" : "Löschen"),
       };
     }
     case "reveal":
       return {
-        title: "A tricky spot",
+        title: say("A tricky spot", "Eine knifflige Stelle"),
         message: isNudge
-          ? "None of the methods in the guide helps here. You can reveal one digit to get going again."
-          : `The ${tip.answer.digit} goes in ${cellName(tip.answer.cell)}.`,
-        action: isNudge ? "Reveal a digit" : `Place the ${tip.answer.digit}`,
+          ? say(
+            "None of the methods in the guide helps here. You can reveal one digit to get going again.",
+            "Keine Technik aus der Anleitung hilft hier. Du kannst eine Ziffer aufdecken, damit es weitergeht.",
+          )
+          : say(
+            `The ${tip.answer.digit} goes in ${cellName(tip.answer.cell)}.`,
+            `Die ${tip.answer.digit} gehört in ${cellName(tip.answer.cell)}.`,
+          ),
+        action: isNudge ? say("Reveal a digit", "Ziffer aufdecken") : say(
+          `Place the ${tip.answer.digit}`,
+          `${tip.answer.digit} eintragen`,
+        ),
       };
     case "step": {
       const { step } = tip;
@@ -113,8 +128,10 @@ export function describeTip({ tip, stage }: ShownTip): { title: string; message:
         title: TECHNIQUES[step.technique].name,
         message: isNudge ? step.nudge : step.explanation,
         action: isNudge
-          ? "Show me"
-          : step.placements.length ? `Place the ${step.placements[0].digit}` : `Remove ${count} note${count === 1 ? "" : "s"}`,
+          ? say("Show me", "Zeig es mir")
+          : step.placements.length
+            ? say(`Place the ${step.placements[0].digit}`, `${step.placements[0].digit} eintragen`)
+            : say(`Remove ${count} note${count === 1 ? "" : "s"}`, `${count} ${count === 1 ? "Notiz" : "Notizen"} streichen`),
       };
     }
   }

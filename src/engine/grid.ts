@@ -1,3 +1,5 @@
+import { say } from "../language";
+
 /** One of the 81 squares, 0...80, left to right and top to bottom. */
 export type Cell = number;
 /** 1...9 */
@@ -58,13 +60,22 @@ export const formatGrid = (values: Values) => values.map((v) => v || ".").join("
 
 // Names for people
 
-const BOX_NAMES = [
-  "top-left", "top-middle", "top-right",
-  "middle-left", "center", "middle-right",
-  "bottom-left", "bottom-middle", "bottom-right",
-];
+const BOX_NAMES = say(
+  [
+    "the top-left box", "the top-middle box", "the top-right box",
+    "the middle-left box", "the center box", "the middle-right box",
+    "the bottom-left box", "the bottom-middle box", "the bottom-right box",
+  ],
+  [
+    "der Block oben links", "der Block oben in der Mitte", "der Block oben rechts",
+    "der Block links in der Mitte", "der Block in der Mitte", "der Block rechts in der Mitte",
+    "der Block unten links", "der Block unten in der Mitte", "der Block unten rechts",
+  ],
+);
 /** "row 4", "column 7" or "the top-left box". */
 export const houseName = (house: House) =>
-  house < 9 ? `row ${house + 1}` : house < 18 ? `column ${house - 8}` : `the ${BOX_NAMES[house - 18]} box`;
+  house < 9 ? rowName(house) : house < 18 ? columnName(house - 9) : BOX_NAMES[house - 18];
+const rowName = (row: number) => `${say("row", "Zeile")} ${row + 1}`;
+const columnName = (column: number) => `${say("column", "Spalte")} ${column + 1}`;
 /** "row 4, column 7" */
-export const cellName = (cell: Cell) => `row ${rowOf(cell) + 1}, column ${columnOf(cell) + 1}`;
+export const cellName = (cell: Cell) => `${rowName(rowOf(cell))}, ${columnName(columnOf(cell))}`;

@@ -9,6 +9,7 @@ import "./Home.css";
 import { InstallCard } from "./InstallCard";
 import { NewGame } from "./NewGame";
 import { UpdateRow } from "./updates";
+import { say } from "../../language";
 
 const unfinishedSession = ({ session }: AppState) => (session && !isSolved(session.game) ? session : null);
 
@@ -24,10 +25,10 @@ export function HomePage() {
             <span key={i} className="home-letter" aria-hidden="true">{letter}</span>
           ))}
         </h1>
-        <nav className="home-links" aria-label="More">
-          <a href={hrefFor({ page: "learn" })}>Learn</a>
-          <a href={hrefFor({ page: "guide" })}>Guide</a>
-          <a href={hrefFor({ page: "settings" })} aria-label="Settings"><Gear /></a>
+        <nav className="home-links" aria-label={say("More", "Mehr")}>
+          <a href={hrefFor({ page: "learn" })}>{say("Learn", "Lernen")}</a>
+          <a href={hrefFor({ page: "guide" })}>{say("Guide", "Anleitung")}</a>
+          <a href={hrefFor({ page: "settings" })} aria-label={say("Settings", "Einstellungen")}><Gear /></a>
         </nav>
       </header>
       <UpdateRow />

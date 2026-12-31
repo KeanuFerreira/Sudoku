@@ -4,6 +4,7 @@ import type { Technique } from "../difficulty";
 import { bit, columnHouse, DIGITS, rowHouse } from "../grid";
 import type { Cell, Digit, House } from "../grid";
 import { listOf } from "./words";
+import { say } from "../../language";
 
 /** The two cells left for a digit in a house, or null when there are more or fewer. */
 export function twoSpots(board: Board, digit: Digit, house: House): [Cell, Cell] | null {
@@ -92,17 +93,26 @@ function joinedPairs(
       const eliminations = notesSeeing(board, digit, far);
       if (!eliminations.length) continue;
       const [a, b] = houses.map(board.houseName);
+      const [inA, inB] = houses.map(board.inHouse);
       return makeStep({
         technique,
         eliminations,
         key: notesOf(digit, near),
         other: notesOf(digit, far),
         houses,
-        nudge: `Compare where ${digit} can go in ${a} and in ${b}.`,
+        nudge: say(
+          `Compare where ${digit} can go in ${a} and in ${b}.`,
+          `Vergleiche, wo die ${digit} ${inA} und ${inB} hinpasst.`,
+        ),
         explanation:
-          `${digit} has just two spots in ${a} and two in ${b}. The yellow ${digit}s share ${board.houseName(joint)}, ` +
-          `so they can't both be right, and at least one green ${digit} must be. ` +
-          `Any cell that sees both green ${digit}s can't be ${digit}.`,
+          say(
+            `${digit} has just two spots in ${a} and two in ${b}. The yellow ${digit}s share ${board.houseName(joint)}, ` +
+            `so they can't both be right, and at least one green ${digit} must be. ` +
+            `Any cell that sees both green ${digit}s can't be ${digit}.`,
+            `Die ${digit} hat ${inA} nur zwei Plätze und ${inB} auch. Die gelben ${digit}en liegen beide ${board.inHouse(joint)}, ` +
+            `also stimmen nicht beide, und mindestens eine grüne ${digit} muss richtig sein. ` +
+            `Ein Feld, das beide grünen ${digit}en sieht, kann keine ${digit} haben.`,
+          ),
       });
     }
   }
@@ -152,8 +162,12 @@ function colorGroups(board: Board, digit: Digit): [Cell[], Cell[]][] {
 }
 
 const eitherColor = ({ rules }: Board, digit: Digit) =>
-  `Each yellow ${digit} is linked to a green one by a ${listOf(rules.houseKinds, "or")} where ${digit} has just those two spots. ` +
-  `So either every yellow ${digit} is right, or every green one is. `;
+  say(
+    `Each yellow ${digit} is linked to a green one by a ${listOf(rules.houseKinds, "or")} where ${digit} has just those two spots. ` +
+    `So either every yellow ${digit} is right, or every green one is. `,
+    `Jede gelbe ${digit} hängt mit einer grünen zusammen, weil die ${digit} dort in ${listOf(rules.houseKinds, "or")} nur diese zwei Plätze hat. ` +
+    `Also stimmen entweder alle gelben ${digit}en oder alle grünen. `,
+  );
 
 function clashingColor(board: Board, digit: Digit, right: Cell[], wrong: Cell[]): Step | null {
   const house = board.houses.findIndex((cells) => cells.filter((cell) => wrong.includes(cell)).length > 1);
@@ -166,7 +180,10 @@ function clashingColor(board: Board, digit: Digit, right: Cell[], wrong: Cell[])
     houses: [house],
     nudge: coloringNudge(board, digit),
     explanation:
-      `${eitherColor(board, digit)}Two green ones share ${board.houseName(house)}, which is impossible, so they are all wrong.`,
+      say(
+        `${eitherColor(board, digit)}Two green ones share ${board.houseName(house)}, which is impossible, so they are all wrong.`,
+        `${eitherColor(board, digit)}Zwei grüne liegen beide ${board.inHouse(house)}. Das geht nicht, also sind alle grünen falsch.`,
+      ),
   });
 }
 
@@ -184,10 +201,19 @@ function seesBothColors(board: Board, digit: Digit, yellow: Cell[], green: Cell[
     key: notesOf(digit, yellow),
     other: notesOf(digit, green),
     nudge: coloringNudge(board, digit),
-    explanation: `${eitherColor(board, digit)}A cell that sees both colors can't be ${digit} either way.`,
+    explanation: say(
+      `${eitherColor(board, digit)}A cell that sees both colors can't be ${digit} either way.`,
+      `${eitherColor(board, digit)}Ein Feld, das beide Farben sieht, kann so oder so keine ${digit} haben.`,
+    ),
   });
 }
 
 const coloringNudge = ({ rules }: Board, digit: Digit) =>
-  `Find the ${listOf(rules.houseKinds.map(plural))} where ${digit} has just two spots, and see how they link up.`;
-const plural = (kind: string) => (kind === "box" ? "boxes" : `${kind}s`);
+  say(
+    `Find the ${listOf(rules.houseKinds.map(plural))} where ${digit} has just two spots, and see how they link up.`,
+    `Finde die ${listOf(rules.houseKinds.map(plural))}, in denen die ${digit} nur zwei Plätze hat, und sieh dir an, wie sie zusammenhängen.`,
+  );
+const plural = (kind: string) => say(
+  kind === "box" ? "boxes" : `${kind}s`,
+  kind === "Block" ? "Blöcke" : kind === "Fenster" ? kind : `${kind}n`,
+);

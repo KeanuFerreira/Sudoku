@@ -9,11 +9,12 @@ import { hrefFor } from "../router";
 import { useApp } from "../store";
 import { formatTime } from "../formatTime";
 import { percent } from "./percent";
+import { say } from "../../language";
 
 export function ContinueCard({ session }: { session: Session }) {
   const { game } = session;
   const showTimer = useApp((state) => state.settings.showTimer);
-  const facts = [`${percent(progress(game))} filled`, showTimer && formatTime(elapsedAt(session, Date.now()))];
+  const facts = [`${percent(progress(game))} ${say("filled", "gefüllt")}`, showTimer && formatTime(elapsedAt(session, Date.now()))];
   return (
     <a className="home-continue" href={hrefFor({ page: "play" })} onClick={pickUpBoard}>
       <div className="home-picture" aria-hidden="true">
@@ -25,7 +26,7 @@ export function ContinueCard({ session }: { session: Session }) {
       <div className="home-continue-text">
         <h2>{levelName(levelOf(game.puzzle))}</h2>
         <p className="home-quiet">{facts.filter(Boolean).join(", ")}</p>
-        <span className="home-button">Continue</span>
+        <span className="home-button">{say("Continue", "Weiter")}</span>
       </div>
     </a>
   );

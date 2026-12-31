@@ -1,5 +1,6 @@
 import type { MouseEvent } from "react";
 import { hrefFor, routeBehind } from "../router";
+import { say } from "../../language";
 
 export function BackLink() {
   const cameFrom = routeBehind();
@@ -13,7 +14,7 @@ export function BackLink() {
   return (
     <a className="settings-back" href={hrefFor({ page: isFromGame ? "play" : "home" })} onClick={goBack}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-      {isFromGame ? "Game" : "Home"}
+      {say(isFromGame ? "Game" : "Home", isFromGame ? "Spiel" : "Start")}
     </a>
   );
 }

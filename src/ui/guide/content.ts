@@ -1,4 +1,6 @@
 import type { Technique } from "../../engine/difficulty";
+import { GERMAN_TEXTS } from "./content.de";
+import { say } from "../../language";
 
 export interface TechniqueText {
   /** One line for the list. */
@@ -14,7 +16,7 @@ export interface TechniqueText {
   green?: string;
 }
 
-export const TECHNIQUE_TEXTS: Record<Technique, TechniqueText> = {
+const ENGLISH_TEXTS: Record<Technique, TechniqueText> = {
   "full-house": {
     summary: "One empty cell left in a row, column or box",
     idea: "Every row, column and box holds the digits 1 to 9 once each. When eight of the nine are in place, the last cell can only take the digit that is missing.",
@@ -170,3 +172,5 @@ export const TECHNIQUE_TEXTS: Record<Technique, TechniqueText> = {
     green: "Its two ends",
   },
 };
+
+export const TECHNIQUE_TEXTS = say(ENGLISH_TEXTS, GERMAN_TEXTS);

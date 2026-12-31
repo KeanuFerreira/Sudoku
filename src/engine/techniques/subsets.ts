@@ -5,6 +5,7 @@ import type { Cell, Digit, House, Mask } from "../grid";
 import { boxesFirst } from "../rules";
 import { allOf, capitalize, listDigits, numberWord } from "./words";
 import type { Size } from "./words";
+import { say } from "../../language";
 
 /** `size` rows of a table (`members`) whose options add up to only `size` columns (`taken`). Both are sets of bits. */
 export interface Group {
@@ -69,10 +70,17 @@ const naked = (technique: "naked-pair" | "naked-triple" | "naked-quad", size: Si
       key: candidatesIn(board, cells.filter(inGroup), ALL_DIGITS),
       eliminations: candidatesIn(board, cells.filter((cell, i) => !inGroup(cell, i)), group.taken),
       houses: [house],
-      nudge: `${capitalize(inPlace)}, look for ${numberWord(size)} cells that share just ${numberWord(size)} digits.`,
+      nudge: say(
+        `${capitalize(inPlace)}, look for ${numberWord(size)} cells that share just ${numberWord(size)} digits.`,
+        `Suche ${inPlace} ${numberWord(size)} Felder, die zusammen nur ${numberWord(size)} Ziffern haben.`,
+      ),
       explanation:
-        `${capitalize(inPlace)}, the ${numberWord(size)} cells with yellow notes can only hold ${listDigits(group.taken)}. ` +
-        `Between them they use up ${allOf(size)} digits, so no other cell ${inPlace} can have them.`,
+        say(
+          `${capitalize(inPlace)}, the ${numberWord(size)} cells with yellow notes can only hold ${listDigits(group.taken)}. ` +
+          `Between them they use up ${allOf(size)} digits, so no other cell ${inPlace} can have them.`,
+          `${capitalize(inPlace)} passen in die ${numberWord(size)} Felder mit gelben Notizen nur ${listDigits(group.taken)}. ` +
+          `Zusammen verbrauchen sie ${allOf(size)} Ziffern, also kann kein anderes Feld ${inPlace} sie haben.`,
+        ),
     });
   }
   return null;
@@ -90,10 +98,17 @@ const hidden = (technique: "hidden-pair" | "hidden-triple" | "hidden-quad", size
       key: candidatesIn(board, cells, digits),
       eliminations: candidatesIn(board, cells, ALL_DIGITS & ~digits),
       houses: [house],
-      nudge: `Look at where ${listDigits(digits)} can go ${board.inHouse(house)}.`,
+      nudge: say(
+        `Look at where ${listDigits(digits)} can go ${board.inHouse(house)}.`,
+        `Sieh dir an, wo ${listDigits(digits)} ${board.inHouse(house)} hinpassen.`,
+      ),
       explanation:
-        `The digits ${listDigits(digits)} fit in only ${numberWord(size)} cells of ${board.houseName(house)}, the ones with yellow notes. ` +
-        `Those cells have to hold ${allOf(size)} digits, so nothing else can go there.`,
+        say(
+          `The digits ${listDigits(digits)} fit in only ${numberWord(size)} cells of ${board.houseName(house)}, the ones with yellow notes. ` +
+          `Those cells have to hold ${allOf(size)} digits, so nothing else can go there.`,
+          `Die Ziffern ${listDigits(digits)} passen ${board.inHouse(house)} nur in ${numberWord(size)} Felder, die mit den gelben Notizen. ` +
+          `Diese Felder müssen ${allOf(size)} Ziffern aufnehmen, also passt dort nichts anderes hin.`,
+        ),
     });
   }
   return null;

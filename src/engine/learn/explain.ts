@@ -10,6 +10,7 @@ import type { Case, Explainer, Stage } from "./explain/stage";
 import { hiddenSubset, nakedSubset } from "./explain/subsets";
 import { bugPlusOne, uniqueRectangle } from "./explain/uniqueness";
 import { isRuledOutBy } from "./ways";
+import { say } from "../../language";
 
 /** A step taken apart for someone who is learning the technique. */
 export interface Explanation {
@@ -38,7 +39,10 @@ const canCompare = (cases: readonly Case[], gone: readonly CellDigit[], board: B
 
 function compare(count: number, gone: readonly CellDigit[]) {
   const digits = digitsIn(digitsOf(gone));
-  return `Which ${digits.length > 1 ? "notes" : `${digits[0]}s`} are crossed out ${count === 2 ? "both ways" : "all three ways"}? Tap them.`;
+  return say(
+    `Which ${digits.length > 1 ? "notes" : `${digits[0]}s`} are crossed out ${count === 2 ? "both ways" : "all three ways"}? Tap them.`,
+    `Welche ${digits.length > 1 ? "Notizen" : `${digits[0]}en`} sind in ${count === 2 ? "beiden" : "allen drei"} Fällen gestrichen? Tippe sie an.`,
+  );
 }
 
 const EXPLAINERS: Record<Lesson, Explainer> = {

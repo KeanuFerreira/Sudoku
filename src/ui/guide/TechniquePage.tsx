@@ -8,6 +8,7 @@ import { TECHNIQUE_TEXTS } from "./content";
 import { ExampleBoard } from "./ExampleBoard";
 import { Chevron, GuideBar } from "./GuideBar";
 import "./guide.css";
+import { say } from "../../language";
 
 export function TechniquePage({ technique }: { technique: Technique }) {
   const { name, difficulty } = TECHNIQUES[technique];
@@ -26,13 +27,13 @@ export function TechniquePage({ technique }: { technique: Technique }) {
             <h1 className="guide-title" ref={heading} tabIndex={-1}>{name}</h1>
             <p className="technique-difficulty">{DIFFICULTY_INFO[difficulty].name}</p>
             {isLesson(technique) && (
-              <a className="technique-practice" href={hrefFor({ page: "lesson", course: technique })}>Practice</a>
+              <a className="technique-practice" href={hrefFor({ page: "lesson", course: technique })}>{say("Practice", "Üben")}</a>
             )}
           </header>
-          <h2>The idea</h2>
+          <h2>{say("The idea", "Die Idee")}</h2>
           <p>{idea}</p>
           {limit && <p>{limit}</p>}
-          <h2>How to spot it</h2>
+          <h2>{say("How to spot it", "So findest du es")}</h2>
           <p>{spot}</p>
         </div>
         <ExampleBoard example={exampleFor(technique)} />
@@ -49,16 +50,16 @@ function Neighbors({ technique }: { technique: Technique }) {
   const index = ORDER.indexOf(technique);
   const [previous, next] = [ORDER[index - 1], ORDER[index + 1]];
   return (
-    <nav className="technique-neighbors" aria-label="More techniques">
+    <nav className="technique-neighbors" aria-label={say("More techniques", "Weitere Techniken")}>
       {previous && (
         <a className="is-previous" href={hrefFor({ page: "technique", technique: previous })}>
           <Chevron direction="left" />
-          <span><small>Previous</small>{TECHNIQUES[previous].name}</span>
+          <span><small>{say("Previous", "Vorige")}</small>{TECHNIQUES[previous].name}</span>
         </a>
       )}
       {next && (
         <a className="is-next" href={hrefFor({ page: "technique", technique: next })}>
-          <span><small>Next</small>{TECHNIQUES[next].name}</span>
+          <span><small>{say("Next", "Nächste")}</small>{TECHNIQUES[next].name}</span>
           <Chevron direction="right" />
         </a>
       )}

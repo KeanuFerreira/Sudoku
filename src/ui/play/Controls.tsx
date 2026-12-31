@@ -6,12 +6,13 @@ import { canFinish, COLORS } from "../../game/game";
 import type { Color } from "../../game/game";
 import { canErase, digitsLeft, notedDigits, writesNotes } from "../../game/session";
 import type { Session, SessionAction, Settings } from "../../game/session";
-import { COLOR_NAMES } from "../board/colors";
+import { COLOR_NAMES, COLOR_WORDS } from "../board/colors";
 import { store, useApp } from "../store";
 import { EraseIcon, FillNotesIcon, FinishIcon, RedoIcon, TipIcon, UndoIcon } from "./icons";
 import { statusOf } from "./status";
 import { switchMode } from "./switchMode";
 import { usePress } from "./usePress";
+import { say } from "../../language";
 
 /** Everything below or beside the board. Stays in place, unseen, while a tip covers it. */
 export function Controls({ session, isCovered }: { session: Session; isCovered: boolean }) {
@@ -21,19 +22,19 @@ export function Controls({ session, isCovered }: { session: Session; isCovered: 
   return (
     <div className="play-controls" inert={isCovered}>
       <p className="play-status" aria-live="polite">{statusOf(session, settings)}</p>
-      <div className="play-actions" role="group" aria-label="Actions">
-        <Action label="Undo" icon={<UndoIcon />} type="undo" disabled={!game.undoable.length} />
-        <Action label="Redo" icon={<RedoIcon />} type="redo" disabled={!game.redoable.length} />
+      <div className="play-actions" role="group" aria-label={say("Actions", "Aktionen")}>
+        <Action label={say("Undo", "Zurück")} icon={<UndoIcon />} type="undo" disabled={!game.undoable.length} />
+        <Action label={say("Redo", "Vor")} icon={<RedoIcon />} type="redo" disabled={!game.redoable.length} />
         {/* Finish needs notes in every cell, so there is nothing left to fill in and the two can share a place. */}
         {settings.offerFinish && canFinish(game)
-          ? <Action label="Finish" icon={<FinishIcon />} type="finish" isMain />
-          : <Action label="Fill notes" icon={<FillNotesIcon />} type="fill-notes" />}
-        <Action label="Tip" icon={<TipIcon />} type="ask-tip" />
+          ? <Action label={say("Finish", "Ausfüllen")} icon={<FinishIcon />} type="finish" isMain />
+          : <Action label={say("Fill notes", "Autonotiz")} icon={<FillNotesIcon />} type="fill-notes" />}
+        <Action label={say("Tip", "Tipp")} icon={<TipIcon />} type="ask-tip" />
       </div>
-      <div className="play-modes" role="group" aria-label="Write">
-        <Mode label="Digits" mode="digits" isOn={!colorMode && !isNotes} />
-        <Mode label="Notes" mode="notes" isOn={!colorMode && isNotes} />
-        <Mode label="Colors" mode="colors" isOn={colorMode} />
+      <div className="play-modes" role="group" aria-label={say("Write", "Schreiben")}>
+        <Mode label={say("Digits", "Ziffer")} mode="digits" isOn={!colorMode && !isNotes} />
+        <Mode label={say("Notes", "Notiz")} mode="notes" isOn={!colorMode && isNotes} />
+        <Mode label={say("Colors", "Farbe")} mode="colors" isOn={colorMode} />
       </div>
       {colorMode ? <Palette session={session} /> : <Keypad session={session} settings={settings} isNotes={isNotes} />}
     </div>
@@ -72,7 +73,10 @@ interface KeypadProps {
 function Keypad({ session, settings, isNotes }: KeypadProps) {
   const noted = isNotes ? notedDigits(session) : 0;
   return (
-    <div className={`play-keypad${isNotes ? " is-notes" : ""}`} role="group" aria-label={isNotes ? "Notes" : "Digits"}>
+    <div className={`play-keypad${isNotes ? " is-notes" : ""}`} role="group" aria-label={say(
+      isNotes ? "Notes" : "Digits",
+      isNotes ? "Notizen" : "Ziffern",
+    )}>
       {DIGITS.map((digit) => (
         <DigitKey
           key={digit}
@@ -93,7 +97,7 @@ function EraseKey({ disabled }: { disabled: boolean }) {
   return (
     <button type="button" className={`play-key play-erase${isDown ? " is-down" : ""}`} disabled={disabled} {...handlers}>
       <EraseIcon />
-      <span className="play-key-label">Erase</span>
+      <span className="play-key-label">{say("Erase", "Löschen")}</span>
     </button>
   );
 }
@@ -102,13 +106,13 @@ function EraseKey({ disabled }: { disabled: boolean }) {
 function Palette({ session: { game, color } }: { session: Session }) {
   const { isDown, handlers } = usePress(() => store.play({ type: "clear-colors" }));
   return (
-    <div className="play-keypad is-palette" role="group" aria-label="Colors">
+    <div className="play-keypad is-palette" role="group" aria-label={say("Colors", "Farben")}>
       {COLORS.map((other) => <ColorKey key={other} color={other} isPicked={other === color} />)}
       <button
         type="button" className={`play-key play-clear${isDown ? " is-down" : ""}`}
         disabled={!game.colors.some(Boolean)} {...handlers}
       >
-        Clear all colors
+        {say("Clear all colors", "Alle Farben löschen")}
       </button>
     </div>
   );
@@ -116,13 +120,12 @@ function Palette({ session: { game, color } }: { session: Session }) {
 
 function ColorKey({ color, isPicked }: { color: Color; isPicked: boolean }) {
   const { isDown, handlers } = usePress(() => store.play({ type: "press-color", color }));
-  const name = COLOR_NAMES[color];
-  return (
+    return (
     <button
       type="button" className={`play-key${isPicked ? " is-picked" : ""}${isDown ? " is-down" : ""}`}
-      aria-label={capitalize(name)} aria-pressed={isPicked} {...handlers}
+      aria-label={capitalize(COLOR_WORDS[color])} aria-pressed={isPicked} {...handlers}
     >
-      <span className="play-color" data-color={name} />
+      <span className="play-color" data-color={COLOR_NAMES[color]} />
     </button>
   );
 }
@@ -145,12 +148,12 @@ function DigitKey({ digit, left, isHeld, isShown, isNoted }: DigitKeyProps) {
     <button
       type="button"
       className={`play-key${state}`}
-      aria-label={`${digit}, ${left ? `${left} left` : "done"}`}
+      aria-label={`${digit}, ${left ? `${left} ${say("left", "übrig")}` : say("done", "fertig")}`}
       aria-pressed={isHeld || isNoted}
       {...handlers}
     >
       <span className="play-key-digit">{digit}{" "}</span>
-      <span className="play-key-label">{left || "done"}</span>
+      <span className="play-key-label">{left || say("done", "fertig")}</span>
     </button>
   );
 }

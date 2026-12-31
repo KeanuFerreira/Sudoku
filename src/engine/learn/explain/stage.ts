@@ -5,6 +5,7 @@ import { allOf, capitalize, listOf } from "../../techniques/words";
 import type { Size } from "../../techniques/words";
 import { includes } from "../ways";
 import type { Way } from "../ways";
+import { say } from "../../../language";
 
 /** Two notes with something to say about each other. */
 export interface Line {
@@ -90,16 +91,21 @@ export const searchCells = (question: string, cells: readonly Cell[], objection:
 /** The end of every pattern in which one of two green notes has to be right. Often both are. */
 export const oneGreenIsRight = (step: Step, shown: Partial<Stage>) => {
   const { digit } = step.other[0];
-  return stage("result", `At least one of the green ${digit}s is right, so a cell that sees both can't be ${digit}.`, {
+  return stage("result", say(
+    `At least one of the green ${digit}s is right, so a cell that sees both can't be ${digit}.`,
+    `Mindestens eine der grünen ${digit}en stimmt, also kann ein Feld, das beide sieht, nicht ${digit} sein.`,
+  ), {
     ...shown, focus: digit, other: step.other, eliminations: step.eliminations, lines: sightLines(step, step.other),
   });
 };
 
+/** What to call the cases when there are two. */
+export const TWO_WAYS = say(["One way", "The other way"], ["Der eine Fall", "Der andere"]);
 /** The ways side by side, starting with two that have as little as possible in common. */
 export function inTurn([first, ...rest]: readonly Way[], text: string): Case[] {
   const shared = (way: Way) => way.filter((note) => includes(first, note)).length;
   const ways = [first, ...rest.sort((a, b) => shared(a) - shared(b))];
-  const names = ways.length === 2 ? ["One way", "The other way"] : ways.map((_, i) => `Way ${i + 1}`);
+  const names = ways.length === 2 ? TWO_WAYS : ways.map((_, i) => `${say("Way", "Fall")} ${i + 1}`);
   return ways.map((right, i) => ({ name: names[i], text, right, isChain: false }));
 }
 
@@ -108,22 +114,34 @@ export const digitsOf = (notes: readonly CellDigit[]) => maskOf(notes.map(({ dig
 export const cellsWithNotes = (board: Board, ...sizes: number[]) => CELLS.filter((cell) => sizes.includes(sizeOf(board.candidates[cell])));
 
 /** How to go through a board for a technique that is about one digit. */
-export const ONE_DIGIT = "Follow one digit at a time, starting with one that is missing often.";
+export const ONE_DIGIT = say(
+  "Follow one digit at a time, starting with one that is missing often.",
+  "Verfolge eine Ziffer nach der anderen, zuerst eine, die oft fehlt.",
+);
 
 // Words. Counts are always written out, so that no one takes them for a digit of the puzzle.
 
-const NUMBERS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen"];
+const NUMBERS = say(
+  ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen"],
+  ["keine", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf", "dreizehn"],
+);
 export const word = (count: number) => NUMBERS[count] ?? String(count);
 export const all = (count: number) => allOf(count as Size);
 /** "The 2 and the 7", "The 1, the 5 and the 8" */
-export const theDigits = (digits: Mask) => capitalize(listOf(digitsIn(digits).map((digit) => `the ${digit}`)));
+export const theDigits = (digits: Mask) => capitalize(listOf(digitsIn(digits).map((digit) => `${say("the", "die")} ${digit}`)));
+/** To tell them apart. The words for the player are put together where they are needed. */
 export const kindOf = (house: House) => (["row", "column", "box"] as const)[Math.floor(house / 9)];
+
+/** "in derselben Zeile", "im selben Block" */
+export const inSameGerman = (house: House) => ({ row: "in derselben Zeile", column: "in derselben Spalte", box: "im selben Block" })[kindOf(house)];
 
 /** Why a row, column or box is no answer when the digit is on the board there, or has too many places. */
 export function placesIn(board: Board, digit: Digit, house: House, most: number): Objection | null {
   const name = capitalize(board.houseName(house));
   const places = board.cellsFor(digit, house).length;
   if (places && places <= most) return null;
-  const text = places ? `${name} has ${word(places)} places for the ${digit}.` : `${name} has its ${digit} already.`;
+  const text = places
+    ? say(`${name} has ${word(places)} places for the ${digit}.`, `${name} hat ${word(places)} Plätze für die ${digit}.`)
+    : say(`${name} has its ${digit} already.`, `${name} hat schon eine ${digit}.`);
   return { text, cells: board.houses[house] };
 }

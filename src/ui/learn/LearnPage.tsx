@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { TECHNIQUES } from "../../engine/difficulty";
 import { ADVANCED, BASICS, CHAPTERS } from "../../engine/learn/chapters";
 import type { Lesson } from "../../engine/learn/chapters";
-import { GOAL, hasMix, isLearned, isReady, nextCourse, nextLesson, progressIn } from "../../game/learning";
+import { hasMix, isLearned, isReady, nextCourse, nextLesson, progressIn } from "../../game/learning";
 import type { LearningState } from "../../game/learning";
 import { TECHNIQUE_TEXTS } from "../guide/content";
 import { Chevron, GuideBar } from "../guide/GuideBar";
@@ -10,7 +10,8 @@ import "../guide/guide.css";
 import { hrefFor, previousRoute } from "../router";
 import "./learn.css";
 import { useLearning } from "./learning";
-import { ProgressBoxes } from "./ProgressBoxes";
+import { foundText, ProgressBoxes } from "./ProgressBoxes";
+import { say } from "../../language";
 
 export function LearnPage() {
   const state = useLearning();
@@ -20,8 +21,8 @@ export function LearnPage() {
   const mix = hasMix(state) && (
     <a className="learn-card" href={hrefFor({ page: "lesson", course: "mix" })}>
       <span>
-        <strong>Mixed practice</strong>
-        <span>Each board hides one of the techniques you have learned. Nothing tells you which.</span>
+        <strong>{say("Mixed practice", "Gemischte Übung")}</strong>
+        <span>{say("Each board hides one of the techniques you have learned. Nothing tells you which.", "In jedem Rätsel steckt eine der Techniken, die du gelernt hast. Welche, verrät dir nichts.")}</span>
       </span>
       <span className={`learn-start${isMixFirst ? "" : " is-quiet"}`}>Start</span>
     </a>
@@ -29,11 +30,17 @@ export function LearnPage() {
   return (
     <main className="guide">
       <GuideBar backTo="home" />
-      <h1 className="guide-title">Learn</h1>
+      <h1 className="guide-title">{say("Learn", "Lernen")}</h1>
       <p className="learn-intro">
         {ADVANCED.every((lesson) => isLearned(state, lesson))
-          ? "You have learned every advanced technique. Mixed practice keeps them fresh."
-          : "See how a technique works, then find it yourself."}
+          ? say(
+            "You have learned every advanced technique. Mixed practice keeps them fresh.",
+            "Du hast alle fortgeschrittenen Techniken gelernt. Die gemischte Übung hält sie frisch.",
+          )
+          : say(
+            "See how a technique works, then find it yourself.",
+            "Sieh dir an, wie eine Technik funktioniert, und finde sie dann selbst.",
+          )}
       </p>
       <div className="learn-now">
         {isMixFirst && mix}
@@ -51,16 +58,18 @@ export function LearnPage() {
       </div>
       <details className="learn-basics" open={isBackFromBasics()}>
         <summary>
-          <h2>The basics</h2>
-          <span>Pointing and claiming digits, pairs and triples. In a game, look for these first.</span>
+          <h2>{say("The basics", "Die Grundlagen")}</h2>
+          <span>{say("Pointing and claiming digits, pairs and triples. In a game, look for these first.", "Zeigende und Beanspruchte Ziffern, Paare und Dreier. Such in einem Spiel zuerst danach.")}</span>
           <Chevron direction="right" />
         </summary>
         <Lessons lessons={BASICS} state={state} />
       </details>
       {!hasMix(state) && (
         <p className="learn-later">
-          After two lessons{isReady(state, "bug-plus-one") && " besides BUG+1"}, you can practice them mixed, without being told which
-          one it is.
+          {say(
+            `After two lessons${isReady(state, "bug-plus-one") ? " besides BUG+1" : ""}, you can practice them mixed, without being told which one it is.`,
+            `Nach zwei Lektionen${isReady(state, "bug-plus-one") ? " neben BUG+1" : ""} kannst du sie gemischt üben, ohne zu erfahren, welche es ist.`,
+          )}
         </p>
       )}
     </main>
@@ -86,9 +95,9 @@ function NextLesson({ lesson, state, isMain }: { lesson: Lesson; state: Learning
     <a className="learn-card" href={hrefFor({ page: "lesson", course: lesson })}>
       <span>
         <strong>{TECHNIQUES[lesson].name}</strong>
-        <span>{seen ? `${found} of ${GOAL} found without help` : TECHNIQUE_TEXTS[lesson].summary}</span>
+        <span>{seen ? foundText(found) : TECHNIQUE_TEXTS[lesson].summary}</span>
       </span>
-      <span className={`learn-start${isMain ? "" : " is-quiet"}`}>{seen ? "Go on" : "Start"}</span>
+      <span className={`learn-start${isMain ? "" : " is-quiet"}`}>{seen ? say("Go on", "Weiter") : "Start"}</span>
     </a>
   );
 }

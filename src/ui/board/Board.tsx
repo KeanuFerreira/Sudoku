@@ -10,7 +10,8 @@ import { Marks } from "../modes/Marks";
 import "./Board.css";
 import { BoxLines } from "./BoxLines";
 import "./colors.css";
-import { COLOR_NAMES } from "./colors";
+import { COLOR_NAMES, COLOR_WORDS } from "./colors";
+import { say } from "../../language";
 
 interface BoardProps extends ComponentProps<"div"> {
   looks: readonly CellLook[];
@@ -31,7 +32,7 @@ export function Board({ looks, twist, selection = [], focusCell, className = "",
     <div className={`board ${className}`} data-mode={twist?.mode} {...rest}>
       {twist && <Marks twist={twist} />}
       <BoxLines regions={twist?.regions} />
-      <div className="board-cells" role="grid" aria-label="Sudoku board" aria-multiselectable={focusCell !== undefined}>
+      <div className="board-cells" role="grid" aria-label={say("Sudoku board", "Sudoku-Brett")} aria-multiselectable={focusCell !== undefined}>
         {nine.map((row) => (
           <div key={row} className="board-row" role="row">
             {nine.map((column) => {
@@ -79,7 +80,7 @@ const CellSquare = memo(
         data-column={column}
         data-background={look.background}
         data-color={COLOR_NAMES[look.color] || undefined}
-        aria-label={[describeCell(cell, look), COLOR_NAMES[look.color], twist && describeMark(cell, twist)].filter(Boolean).join(", ")}
+        aria-label={[describeCell(cell, look), COLOR_WORDS[look.color], twist && describeMark(cell, twist)].filter(Boolean).join(", ")}
         aria-selected={isSelected}
         tabIndex={tabIndex}
         style={{ "--wave": row + column } as CSSProperties}
@@ -115,11 +116,14 @@ function noteClass(look: CellLook, digit: number) {
 
 function describeCell(cell: Cell, look: CellLook) {
   const place = cellName(cell);
-  if (look.digit) return `${place}: ${look.digit}${look.isGiven ? ", given" : ""}${look.isWrong ? ", wrong" : ""}`;
-  if (look.tipDigit) return `${place}: tip, ${look.tipDigit} goes here`;
+  if (look.digit) return `${place}: ${look.digit}${look.isGiven ? say(", given", ", vorgegeben") : ""}${look.isWrong ? say(", wrong", ", falsch") : ""}`;
+  if (look.tipDigit) return say(
+    `${place}: tip, ${look.tipDigit} goes here`,
+    `${place}: Tipp, ${look.tipDigit} gehört hierher`,
+  );
   if (look.notes) {
     const removed = listDigits(look.tipRemoved & look.notes);
-    return `${place}: notes ${digitsIn(look.notes).join(" ")}${removed && `, ${removed} crossed out`}`;
+    return `${place}: ${say("notes", "Notizen")} ${digitsIn(look.notes).join(" ")}${removed && `, ${removed} ${say("crossed out", "gestrichen")}`}`;
   }
-  return `${place}: empty`;
+  return `${place}: ${say("empty", "leer")}`;
 }

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useRegisterSW } from "virtual:pwa-register/react";
+import { say } from "../../language";
 
 const ApplyUpdate = createContext<(() => void) | null>(null);
 
@@ -47,8 +48,8 @@ export function UpdateRow() {
   if (!applyUpdate) return null;
   return (
     <div className="home-update" role="status">
-      <p>Update ready</p>
-      <button className="home-button is-quiet" onClick={applyUpdate}>Reload</button>
+      <p>{say("Update ready", "Update bereit")}</p>
+      <button className="home-button is-quiet" onClick={applyUpdate}>{say("Reload", "Neu laden")}</button>
     </div>
   );
 }

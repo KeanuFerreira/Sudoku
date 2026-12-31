@@ -5,6 +5,8 @@ import type { Cell, House, Mask } from "../grid";
 import { perRules } from "../rules";
 import type { Rules } from "../rules";
 import { candidatesIn } from "./subsets";
+import { capitalize } from "./words";
+import { say } from "../../language";
 
 /** Two houses that share some cells. A digit confined to those cells in `home` is ruled out in the rest of `away`. */
 interface Overlap {
@@ -33,7 +35,7 @@ const overlapsOf = ({ houses }: Rules, homes: House[], aways: House[]): Overlap[
     .filter(({ shared }) => shared.length > 1);
 
 const locked = (technique: "pointing" | "claiming", overlapsIn: (rules: Rules) => readonly Overlap[]): Finder => (board) => {
-  const { candidates, houseName } = board;
+  const { candidates, houseName, inHouse } = board;
   const unionOf = (cells: Cell[]) => {
     let union: Mask = 0;
     for (const cell of cells) union |= candidates[cell];
@@ -58,10 +60,17 @@ const locked = (technique: "pointing" | "claiming", overlapsIn: (rules: Rules) =
       eliminations: candidatesIn(board, restOfAway, bit(digit)),
       // Only where to look: shading both houses would give the answer away during the nudge.
       houses: [home],
-      nudge: `Look at where ${digit} can go in ${houseName(home)}.`,
+      nudge: say(
+        `Look at where ${digit} can go in ${houseName(home)}.`,
+        `Sieh dir an, wo die ${digit} ${inHouse(home)} hinpasst.`,
+      ),
       explanation:
-        `In ${houseName(home)}, the only places for ${digit} are the yellow notes, and they are all in ${houseName(away)}. ` +
-        `One of them has to be right, so ${digit} can't go anywhere else in ${houseName(away)}.`,
+        say(
+          `In ${houseName(home)}, the only places for ${digit} are the yellow notes, and they are all in ${houseName(away)}. ` +
+          `One of them has to be right, so ${digit} can't go anywhere else in ${houseName(away)}.`,
+          `${capitalize(inHouse(home))} hat die ${digit} nur bei den gelben Notizen Platz, und die liegen alle ${inHouse(away)}. ` +
+          `Eine davon muss stimmen, also passt die ${digit} ${inHouse(away)} nirgendwo sonst hin.`,
+        ),
     });
   }
   return null;

@@ -5,6 +5,7 @@ import { hrefFor } from "../router";
 import { store } from "../store";
 import { closeDialog, closeFromOutside, Dialog } from "./Dialog";
 import { MoreIcon } from "./icons";
+import { say } from "../../language";
 
 export function MoreMenu({ game }: { game: Game }) {
   const [open, setOpen] = useState<"menu" | "restart" | null>(null);
@@ -12,7 +13,7 @@ export function MoreMenu({ game }: { game: Game }) {
   return (
     <>
       <button
-        ref={button} type="button" className="play-header-button" aria-label="More" aria-haspopup="dialog"
+        ref={button} type="button" className="play-header-button" aria-label={say("More", "Mehr")} aria-haspopup="dialog"
         onClick={() => setOpen("menu")}
       >
         <MoreIcon />
@@ -20,7 +21,7 @@ export function MoreMenu({ game }: { game: Game }) {
       {open === "menu" && (
         <Dialog
           className="play-menu"
-          aria-label="More"
+          aria-label={say("More", "Mehr")}
           style={below(button.current!)}
           onClose={() => setOpen((now) => (now === "menu" ? null : now))}
           onClick={closeFromOutside}
@@ -34,7 +35,7 @@ export function MoreMenu({ game }: { game: Game }) {
                   setOpen("restart");
                 }}
               >
-                Restart puzzle
+                {say("Restart puzzle", "Rätsel neu beginnen")}
               </button>
             </li>
             <li>
@@ -46,18 +47,21 @@ export function MoreMenu({ game }: { game: Game }) {
                   closeDialog(event);
                 }}
               >
-                Clear all notes
+                {say("Clear all notes", "Alle Notizen löschen")}
               </button>
             </li>
-            <li><a href={hrefFor({ page: "guide" })}>How to play</a></li>
-            <li><a href={hrefFor({ page: "settings" })}>Settings</a></li>
+            <li><a href={hrefFor({ page: "guide" })}>{say("How to play", "Spielanleitung")}</a></li>
+            <li><a href={hrefFor({ page: "settings" })}>{say("Settings", "Einstellungen")}</a></li>
           </ul>
         </Dialog>
       )}
       {open === "restart" && (
         <Dialog className="play-sheet" aria-labelledby="play-restart-title" onClose={() => setOpen(null)}>
-          <h2 id="play-restart-title">Restart this puzzle?</h2>
-          <p>Your digits, notes and colors are cleared and the clock starts again.</p>
+          <h2 id="play-restart-title">{say("Restart this puzzle?", "Dieses Rätsel neu beginnen?")}</h2>
+          <p>{say(
+            "Your digits, notes and colors are cleared and the clock starts again.",
+            "Deine Ziffern, Notizen und Farben werden gelöscht, und die Uhr beginnt von vorn.",
+          )}</p>
           <div className="play-sheet-actions">
             <button
               type="button" className="play-button is-main"
@@ -66,9 +70,9 @@ export function MoreMenu({ game }: { game: Game }) {
                 closeDialog(event);
               }}
             >
-              Restart
+              {say("Restart", "Neu beginnen")}
             </button>
-            <button type="button" className="play-button" onClick={closeDialog}>Keep playing</button>
+            <button type="button" className="play-button" onClick={closeDialog}>{say("Keep playing", "Weiterspielen")}</button>
           </div>
         </Dialog>
       )}

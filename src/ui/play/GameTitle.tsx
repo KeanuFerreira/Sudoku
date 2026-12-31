@@ -7,6 +7,7 @@ import { MODE_ADVICE } from "../modes/content";
 import { ModePicture } from "../modes/ModePicture";
 import { closeDialog, closeFromOutside, Dialog } from "./Dialog";
 import { InfoIcon } from "./icons";
+import { say } from "../../language";
 
 /** What is being played. With a twist, pressing it shows the rule again. */
 export function GameTitle({ puzzle }: { puzzle: Puzzle }) {
@@ -34,7 +35,7 @@ const RuleDialog = ({ mode, onClose }: { mode: TwistMode; onClose: () => void })
     <p>{MODE_INFO[mode].rule}</p>
     <p>{MODE_ADVICE[mode]}</p>
     <div className="play-sheet-actions">
-      <button type="button" className="play-button is-main" onClick={closeDialog}>Keep playing</button>
+      <button type="button" className="play-button is-main" onClick={closeDialog}>{say("Keep playing", "Weiterspielen")}</button>
     </div>
   </Dialog>
 );

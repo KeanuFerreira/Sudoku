@@ -3,6 +3,7 @@ import type { Board, CellDigit, Finder } from "../board";
 import { bit, CELLS, cellName, digitsIn, sizeOf } from "../grid";
 import type { Cell, Digit, Mask } from "../grid";
 import { notesOf, notesSeeing } from "./patterns";
+import { say } from "../../language";
 
 /** The last cell of a chain so far, pointing back to the ones before it. */
 interface Link {
@@ -77,11 +78,20 @@ function chainStep(board: Board, chain: readonly Cell[], digit: Digit) {
     eliminations: ruledOut(board, chain, digit),
     key,
     other: notesOf(digit, [start, end]),
-    nudge: `Look for a chain of cells with two notes each that starts and ends with ${digit}.`,
+    nudge: say(
+      `Look for a chain of cells with two notes each that starts and ends with ${digit}.`,
+      `Suche eine Kette aus Feldern mit je zwei Notizen, die mit ${digit} beginnt und endet.`,
+    ),
     explanation:
-      `If the green ${digit} in ${cellName(start)} is wrong, that cell is ${first.digit}. ` +
-      `This forces the other yellow notes in turn: ${rest.map((note) => note.digit).join(", then ")}, ` +
-      `and finally the green ${digit} in ${cellName(end)}. ` +
-      `So one green ${digit} is always right, and any cell that sees both can't be ${digit}.`,
+      say(
+        `If the green ${digit} in ${cellName(start)} is wrong, that cell is ${first.digit}. ` +
+        `This forces the other yellow notes in turn: ${rest.map((note) => note.digit).join(", then ")}, ` +
+        `and finally the green ${digit} in ${cellName(end)}. ` +
+        `So one green ${digit} is always right, and any cell that sees both can't be ${digit}.`,
+        `Ist die grüne ${digit} in ${cellName(start)} falsch, steht dort eine ${first.digit}. ` +
+        `Das erzwingt der Reihe nach die anderen gelben Notizen: ${rest.map((note) => note.digit).join(", dann ")} ` +
+        `und zuletzt die grüne ${digit} in ${cellName(end)}. ` +
+        `Eine grüne ${digit} stimmt also immer, und ein Feld, das beide sieht, kann keine ${digit} haben.`,
+      ),
   });
 }

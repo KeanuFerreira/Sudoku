@@ -20,6 +20,12 @@ import { pictureOf } from "./picture";
 import { ProgressBoxes } from "./ProgressBoxes";
 import { useLessonKeys } from "./useLessonKeys";
 import { describePicture, hintOf, progressText, sayingOf } from "./words";
+import { say } from "../../language";
+
+const NEXT_ONE = say("Next one", "Nächstes");
+const MIXED = say("Mixed practice", "Gemischte Übung");
+/** "2 of 5" */
+const place = (number: number, count: number) => `${number} ${say("of", "von")} ${count}`;
 
 /** One technique, or a mix of those that are learned: first a walkthrough, then one position after the other. */
 export function LessonPage({ course }: { course: Course }) {
@@ -91,14 +97,14 @@ function LessonHeader({ study, found, course }: { study: Study; found: number; c
   useEffect(() => heading.current!.focus({ preventScroll: true }), []);
   return (
     <header className="lesson-header">
-      <a className="lesson-back" href={hrefFor({ page: "learn" })} aria-label="All lessons"><Chevron direction="left" /></a>
+      <a className="lesson-back" href={hrefFor({ page: "learn" })} aria-label={say("All lessons", "Alle Lektionen")}><Chevron direction="left" /></a>
       <div className="lesson-heading">
-        <h1 ref={heading} tabIndex={-1}>{isNamed ? TECHNIQUES[technique].name : "Mixed practice"}</h1>
+        <h1 ref={heading} tabIndex={-1}>{isNamed ? TECHNIQUES[technique].name : MIXED}</h1>
         {mode === "led" && !isDone(study)
-          ? <span className="lesson-place">{stage} of {stages.length + 1}</span>
+          ? <span className="lesson-place">{place(stage, stages.length + 1)}</span>
           : (course !== "mix" || isDone(study)) && <ProgressBoxes found={found} />}
       </div>
-      {hasGame && cameFromGame() && <a className="lesson-to-game" href={hrefFor({ page: "play" })} aria-label="Back to your game">Game</a>}
+      {hasGame && cameFromGame() && <a className="lesson-to-game" href={hrefFor({ page: "play" })} aria-label={say("Back to your game", "Zurück zum Spiel")}>{say("Game", "Spiel")}</a>}
     </header>
   );
 }
@@ -120,12 +126,12 @@ function Cases({ cases, index }: { cases: readonly Case[]; index: number }) {
   if (cases.length > 3) {
     return (
       <Button className="lesson-cases is-many" onPress={() => flipTo(now() + 1)}>
-        Another way <span>{index + 1} of {cases.length}</span>
+        {say("Another way", "Anderer Fall")} <span>{place(index + 1, cases.length)}</span>
       </Button>
     );
   }
   return (
-    <div className="lesson-cases" role="group" aria-label="Cases">
+    <div className="lesson-cases" role="group" aria-label={say("Cases", "Fälle")}>
       {cases.map(({ name }, i) => (
         <Button key={name} aria-pressed={i === index} onPress={() => flipTo(i === now() ? i + 1 : i)}>{name}</Button>
       ))}
@@ -135,16 +141,16 @@ function Cases({ cases, index }: { cases: readonly Case[]; index: number }) {
 
 /** Like the keys of a game, with how many of each digit are left. Those with many are the place to start looking. */
 const Keys = ({ study: { held, exercise: { board } } }: { study: Study }) => (
-  <div className="lesson-keys" role="group" aria-label="Digits">
+  <div className="lesson-keys" role="group" aria-label={say("Digits", "Ziffern")}>
     {DIGITS.map((digit) => {
       const left = 9 - board.values.filter((value) => value === digit).length;
       return (
         <Button
-          key={digit} className="lesson-key" disabled={!left} aria-label={`${digit}, ${left ? `${left} left` : "done"}`}
+          key={digit} className="lesson-key" disabled={!left} aria-label={`${digit}, ${left ? `${left} ${say("left", "übrig")}` : say("done", "fertig")}`}
           aria-pressed={held === digit} onPress={() => learning.act({ type: "press", digit })}
         >
           <span className="lesson-key-digit">{digit}</span>
-          <span className="lesson-key-label">{left || "done"}</span>
+          <span className="lesson-key-label">{left || say("done", "fertig")}</span>
         </Button>
       );
     })}
@@ -163,27 +169,27 @@ function actionsFor({ study, state, course }: LessonProps): Action[] {
   const { mode, stage, isNamed, counter, verdict } = study;
   const act = (label: string, type: "next" | "back" | "ask-why" | "resume" | "show" | "review", rest: Partial<Action> = {}): Action =>
     ({ label, run: () => learning.act({ type }), ...rest });
-  if (counter) return [act("Back to it", "resume", { isMain: true })];
+  if (counter) return [act(say("Back to it", "Zurück"), "resume", { isMain: true })];
 
-  const another: Action = { label: mode === "led" ? "Practice" : "Next one", isMain: true, run: () => learning.openNext() };
+  const another: Action = { label: mode === "led" ? say("Practice", "Üben") : NEXT_ONE, isMain: true, run: () => learning.openNext() };
   if (isDone(study)) {
     const next = state.isNews ? nextCourse(state) : null;
-    if (!next || next === course) return [act("See why", "review"), another];
+    if (!next || next === course) return [act(say("See why", "Warum?"), "review"), another];
     return [
-      { ...another, label: "One more", isMain: false },
-      { label: next === "mix" ? "Mixed practice" : `Next: ${TECHNIQUES[next].name}`, isMain: true, run: () => navigate({ page: "lesson", course: next }) },
+      { ...another, label: say("One more", "Noch eins"), isMain: false },
+      { label: next === "mix" ? MIXED : `${say("Next", "Weiter")}: ${TECHNIQUES[next].name}`, isMain: true, run: () => navigate({ page: "lesson", course: next }) },
     ];
   }
   const isLast = isLastStage(study);
   const back = state.canSkip
-    ? { label: study.exercise.index ? "I know this rule" : "I know this one", run: learning.skip }
-    : act("Back", "back", { isOff: stage === 1 });
-  if (mode === "review") return [back, isLast ? { ...another, label: "Next one" } : act("Next", "next", { isMain: true })];
-  if (inputOf(study) === "search") return [back, act("Show me", "next")];
-  if (mode === "led") return [back, isLast ? act("Show me", "show") : act("Next", "next", { isMain: true })];
-  const tip = isLast ? act("Show me", "show") : act("Tip", "next");
+    ? { label: study.exercise.index ? say("I know this rule", "Kenne ich") : say("I know this one", "Kenne ich"), run: learning.skip }
+    : act(say("Back", "Zurück"), "back", { isOff: stage === 1 });
+  if (mode === "review") return [back, isLast ? { ...another, label: NEXT_ONE } : act(say("Next", "Weiter"), "next", { isMain: true })];
+  if (inputOf(study) === "search") return [back, act(say("Show me", "Zeig es mir"), "next")];
+  if (mode === "led") return [back, isLast ? act(say("Show me", "Zeig es mir"), "show") : act(say("Next", "Weiter"), "next", { isMain: true })];
+  const tip = isLast ? act(say("Show me", "Zeig es mir"), "show") : act(say("Tip", "Tipp"), "next");
   const canAsk = verdict?.kind === "wrong" && isNamed && inputOf(study) === "digits";
-  return canAsk ? [tip, act("See why", "ask-why")] : [tip];
+  return canAsk ? [tip, act(say("See why", "Warum?"), "ask-why")] : [tip];
 }
 
 /** The buttons rest after a press, an answer or a new page. Otherwise a double tap would also press what comes in its place. */

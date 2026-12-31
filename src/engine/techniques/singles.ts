@@ -4,6 +4,7 @@ import { cellName, CELLS, digitsIn, has, sizeOf } from "../grid";
 import type { Cell, Digit, House } from "../grid";
 import { boxesFirst, digitsSeenBy } from "../rules";
 import { aDigit, capitalize, spotIn } from "./words";
+import { say } from "../../language";
 
 export const fullHouse: Finder = (board) => {
   const { values, candidates, houses } = board;
@@ -23,8 +24,11 @@ export const fullHouse: Finder = (board) => {
       technique: "full-house",
       placements: [{ cell: last, digit }],
       houses: [house],
-      nudge: `${place} is almost full. See which digit is missing.`,
-      explanation: `${place} has one empty cell left, and ${digit} is the only digit still missing. It goes in ${cellName(last)}.`,
+      nudge: say(`${place} is almost full. See which digit is missing.`, `${place} ist fast voll. Welche Ziffer fehlt?`),
+      explanation: say(
+        `${place} has one empty cell left, and ${digit} is the only digit still missing. It goes in ${cellName(last)}.`,
+        `${place} hat nur noch ein leeres Feld, und es fehlt nur noch die ${digit}. Sie gehört in ${cellName(last)}.`,
+      ),
     });
   }
   return null;
@@ -48,14 +52,26 @@ export const hiddenSingle: Finder = (board) => {
     const [digit] = digitsIn(once);
     const cell = houses[house].find((c) => has(candidates[c], digit))!;
     const reason = isBlockedElsewhere(board, digit, cell, house)
-      ? `Every other empty cell there already has ${aDigit(digit)} in its row, column or box.`
-      : "The notes already rule it out everywhere else there.";
+      ? say(
+        `Every other empty cell there already has ${aDigit(digit)} in its row, column or box.`,
+        `Jedes andere leere Feld dort hat schon eine ${digit} in seiner Zeile, seiner Spalte oder seinem Block.`,
+      )
+      : say(
+        "The notes already rule it out everywhere else there.",
+        "Überall sonst ist sie dort durch die Notizen schon ausgeschlossen.",
+      );
     return makeStep({
       technique: "hidden-single",
       placements: [{ cell, digit }],
       houses: [house],
-      nudge: `Look at where ${digit} can go ${inHouse(house)}.`,
-      explanation: `${capitalize(inHouse(house))}, the only place for ${digit} is ${spotIn(house, cell)}. ${reason}`,
+      nudge: say(
+        `Look at where ${digit} can go ${inHouse(house)}.`,
+        `Sieh dir an, wo die ${digit} ${inHouse(house)} hinpasst.`,
+      ),
+      explanation: say(
+        `${capitalize(inHouse(house))}, the only place for ${digit} is ${spotIn(house, cell)}. ${reason}`,
+        `${capitalize(inHouse(house))} passt die ${digit} nur in ${spotIn(house, cell)}. ${reason}`,
+      ),
     });
   }
   return null;
@@ -73,15 +89,27 @@ export const nakedSingle: Finder = (board) => {
     const [digit] = digitsIn(candidates[cell]);
     const box = board.boxOf(cell);
     const reason = sizeOf(digitsSeenBy(cell, values, board.rules)) === 8
-      ? "Every other digit is already in its row, column or box."
-      : "The notes already rule out every other digit there.";
+      ? say(
+        "Every other digit is already in its row, column or box.",
+        "Jede andere Ziffer steht schon in seiner Zeile, seiner Spalte oder seinem Block.",
+      )
+      : say(
+        "The notes already rule out every other digit there.",
+        "Jede andere Ziffer ist dort durch die Notizen schon ausgeschlossen.",
+      );
     return makeStep({
       technique: "naked-single",
       placements: [{ cell, digit }],
       // Shading the row and column as well would point straight at the cell during the nudge.
       houses: [box],
-      nudge: `One empty cell in ${board.houseName(box)} has only one digit left that fits.`,
-      explanation: `${capitalize(cellName(cell))} can only be ${digit}. ${reason}`,
+      nudge: say(
+        `One empty cell in ${board.houseName(box)} has only one digit left that fits.`,
+        `In ein leeres Feld ${board.inHouse(box)} passt nur noch eine Ziffer.`,
+      ),
+      explanation: say(
+        `${capitalize(cellName(cell))} can only be ${digit}. ${reason}`,
+        `Ins Feld in ${cellName(cell)} passt nur die ${digit}. ${reason}`,
+      ),
     });
   }
   return null;

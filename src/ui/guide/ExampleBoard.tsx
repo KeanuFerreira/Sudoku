@@ -7,6 +7,7 @@ import { rulesFor } from "../../engine/modes/rulesFor";
 import { decorateWithTip, plainLook } from "../../game/session";
 import { Board } from "../board/Board";
 import { TECHNIQUE_TEXTS } from "./content";
+import { say } from "../../language";
 
 /** A real position to try. It opens with only a nudge, like a tip in a game. */
 export function ExampleBoard({ example: { values, candidates, step, twist } }: { example: Example }) {
@@ -22,7 +23,10 @@ export function ExampleBoard({ example: { values, candidates, step, twist } }: {
     <>
       <div className="technique-board"><Board looks={looks} twist={twist} /></div>
       <section className="technique-try" aria-labelledby="technique-try-title">
-        <h2 id="technique-try-title">{isShown ? "The pattern" : "Try to find it"}</h2>
+        <h2 id="technique-try-title">{say(
+          isShown ? "The pattern" : "Try to find it",
+          isShown ? "Das Muster" : "Versuch es zu finden",
+        )}</h2>
         {twist?.mode && <p className="technique-rule"><strong>{MODE_INFO[twist.mode].name}:</strong> {MODE_INFO[twist.mode].rule}</p>}
         <p aria-live="polite">{isShown ? step.explanation : step.nudge}</p>
         {isShown && needsNotes && <Legend step={step} />}
@@ -31,7 +35,7 @@ export function ExampleBoard({ example: { values, candidates, step, twist } }: {
           className={`technique-toggle${isShown ? " is-shown" : ""}`}
           onClick={() => setIsShown(!isShown)}
         >
-          {isShown ? "Hide the pattern" : "Show the pattern"}
+          {say(isShown ? "Hide the pattern" : "Show the pattern", isShown ? "Muster ausblenden" : "Muster zeigen")}
         </button>
       </section>
     </>
@@ -40,11 +44,11 @@ export function ExampleBoard({ example: { values, candidates, step, twist } }: {
 
 /** Explains only the colors that this example uses. */
 function Legend({ step }: { step: Step }) {
-  const { yellow = "The pattern", green } = TECHNIQUE_TEXTS[step.technique];
+  const { yellow = say("The pattern", "Das Muster"), green } = TECHNIQUE_TEXTS[step.technique];
   const entries = [
     { look: "is-key", notes: step.key, meaning: yellow },
     { look: "is-other", notes: step.other, meaning: green },
-    { look: "is-removed", notes: step.eliminations, meaning: "Can be removed" },
+    { look: "is-removed", notes: step.eliminations, meaning: say("Can be removed", "Fällt weg") },
   ].filter(({ notes }) => notes.length > 0);
   return (
     <ul className="technique-legend">

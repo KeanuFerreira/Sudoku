@@ -8,12 +8,13 @@ import { GameTitle } from "./GameTitle";
 import { BackIcon } from "./icons";
 import { MoreMenu } from "./MoreMenu";
 import { formatTime } from "../formatTime";
+import { say } from "../../language";
 
 export function PlayHeader({ session }: { session: Session }) {
   const showTimer = useApp((state) => state.settings.showTimer);
   return (
     <header className="play-header">
-      <a className="play-header-button" href={hrefFor({ page: "home" })} aria-label="Home" onClick={pickUpBoard}><BackIcon /></a>
+      <a className="play-header-button" href={hrefFor({ page: "home" })} aria-label={say("Home", "Start")} onClick={pickUpBoard}><BackIcon /></a>
       <div className="play-heading">
         <GameTitle puzzle={session.game.puzzle} />
         {showTimer && <Timer session={session} />}
@@ -32,5 +33,5 @@ function Timer({ session }: { session: Session }) {
     const timer = setTimeout(tick, 1000 - (elapsed % 1000));
     return () => clearTimeout(timer);
   });
-  return <span className="play-timer" role="timer" aria-label="Time">{formatTime(elapsed)}</span>;
+  return <span className="play-timer" role="timer" aria-label={say("Time", "Zeit")}>{formatTime(elapsed)}</span>;
 }

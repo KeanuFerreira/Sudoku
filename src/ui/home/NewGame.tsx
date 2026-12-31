@@ -10,8 +10,9 @@ import { formatTime } from "../formatTime";
 import { ReplaceDialog } from "./ReplaceDialog";
 import type { UnfinishedGame } from "./ReplaceDialog";
 import { useStartGame } from "./useStartGame";
+import { say } from "../../language";
 
-const FAILED = "Could not make a puzzle";
+const FAILED = say("Could not make a puzzle", "Rätsel ließ sich nicht erstellen");
 
 export function NewGame({ unfinished }: { unfinished: UnfinishedGame | null }) {
   const mode = useApp((state) => state.mode);
@@ -37,7 +38,7 @@ export function NewGame({ unfinished }: { unfinished: UnfinishedGame | null }) {
 
   return (
     <section className="home-new" aria-labelledby="home-new-title">
-      <h2 id="home-new-title">New game</h2>
+      <h2 id="home-new-title">{say("New game", "Neues Spiel")}</h2>
       <ModePicker value={mode} onChange={chooseMode} />
       <ul className="home-levels">
         {levelsOf(mode).map((level) => (
@@ -54,7 +55,10 @@ export function NewGame({ unfinished }: { unfinished: UnfinishedGame | null }) {
         ))}
       </ul>
       <p className="visually-hidden" role="status">
-        {failed ? FAILED : making ? `Making a puzzle, ${levelName(making)}` : ""}
+        {failed ? FAILED : making ? say(
+          `Making a puzzle, ${levelName(making)}`,
+          `Rätsel wird erstellt, ${levelName(making)}`,
+        ) : ""}
       </p>
       {asking && unfinished && <ReplaceDialog level={asking} unfinished={unfinished} onAnswer={answer} />}
     </section>
@@ -80,16 +84,16 @@ function LevelRow({ level, tally, isMaking, hasFailed, onChoose, onRetry, onCanc
         <span className="home-level-name">{name}</span>
         {tally && !isBusy && !hasFailed && <span className="home-quiet">{describeTally(tally)}</span>}
         <span className={`home-level-summary ${hasFailed ? "home-failed" : "home-quiet"}`}>
-          {hasFailed ? FAILED : isBusy ? "Making a puzzle" : summary}
+          {hasFailed ? FAILED : isBusy ? say("Making a puzzle", "Rätsel wird erstellt") : summary}
         </span>
       </button>
-      {isBusy && <button className="home-level-action" onClick={onCancel}>Cancel</button>}
-      {hasFailed && <button className="home-level-action" onClick={onRetry}>Try again</button>}
+      {isBusy && <button className="home-level-action" onClick={onCancel}>{say("Cancel", "Abbrechen")}</button>}
+      {hasFailed && <button className="home-level-action" onClick={onRetry}>{say("Try again", "Nochmal versuchen")}</button>}
     </li>
   );
 }
 
-const describeTally = ({ solved, best }: Tally) => (best === null ? `${solved} solved` : `Best ${formatTime(best)}`);
+const describeTally = ({ solved, best }: Tally) => (best === null ? `${solved} ${say("solved", "gelöst")}` : `${say("Best", "Bestzeit")} ${formatTime(best)}`);
 
 /** True once `value` has stayed true for a moment, so that quick work never flashes a busy look. */
 function useStillTrue(value: boolean) {

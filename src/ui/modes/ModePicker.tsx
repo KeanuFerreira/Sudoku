@@ -3,6 +3,7 @@ import { MODE_INFO, MODES } from "../../engine/modes/modes";
 import type { Mode } from "../../engine/modes/modes";
 import { ModePicture } from "./ModePicture";
 import "./ModePicker.css";
+import { say } from "../../language";
 
 interface ModePickerProps {
   value: Mode;
@@ -34,7 +35,7 @@ export function ModePicker({ value, onChange }: ModePickerProps) {
         ref={row}
         className="mode-tiles"
         role="radiogroup"
-        aria-label="Game mode"
+        aria-label={say("Game mode", "Spielmodus")}
         // The player has begun to swipe the row, so it shouldn't move by itself anymore.
         onPointerCancel={() => clearTimeout(timer.current)}
       >

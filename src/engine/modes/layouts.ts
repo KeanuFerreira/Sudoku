@@ -3,9 +3,17 @@ import { boxOf, cellAt, CELLS, columnOf, HOUSES, rowOf } from "../grid";
 import type { Cell } from "../grid";
 import { makeRules } from "../rules";
 import type { Rules } from "../rules";
+import { say } from "../../language";
 
 const nine = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"];
+const WINDOW_NAMES = say(
+  ["the top-left window", "the top-right window", "the bottom-left window", "the bottom-right window"],
+  ["das Fenster oben links", "das Fenster oben rechts", "das Fenster unten links", "das Fenster unten rechts"],
+);
+const DIAGONAL_NAMES = say(
+  ["the diagonal from the top left", "the diagonal from the top right"],
+  ["die Diagonale von links oben", "die Diagonale von rechts oben"],
+);
 
 /** From the top left to the bottom right, and from the top right to the bottom left. */
 export const DIAGONALS: readonly (readonly Cell[])[] = [
@@ -27,14 +35,14 @@ const KNIGHT_PAIRS: readonly (readonly [Cell, Cell])[] = CELLS.flatMap((cell) =>
 export const DIAGONAL_RULES = makeRules({
   mode: "diagonal",
   houses: [...HOUSES, ...DIAGONALS],
-  extraKind: "diagonal",
-  extraName: (i) => `the diagonal from the ${["top left", "top right"][i]}`,
+  extraKind: say("diagonal", "Diagonale"),
+  extraName: (i) => DIAGONAL_NAMES[i],
 });
 export const WINDOWS_RULES = makeRules({
   mode: "windows",
   houses: [...HOUSES, ...WINDOWS],
-  extraKind: "window",
-  extraName: (i) => `the ${CORNERS[i]} window`,
+  extraKind: say("window", "Fenster"),
+  extraName: (i) => WINDOW_NAMES[i],
 });
 export const KNIGHT_RULES = makeRules({ mode: "knight", houses: HOUSES, pairs: KNIGHT_PAIRS });
 

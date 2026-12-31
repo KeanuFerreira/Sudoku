@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { levelName } from "../../engine/level";
 import type { Level } from "../../engine/level";
 import { percent } from "./percent";
+import { say } from "../../language";
 
 export interface UnfinishedGame {
   level: Level;
@@ -33,11 +34,11 @@ export function ReplaceDialog({ level, unfinished, onAnswer }: ReplaceDialogProp
       onClick={(event) => event.target === dialog.current && dialog.current.close()}
     >
       <form method="dialog">
-        <h2 id="home-dialog-title">Start a new {levelName(level)} game?</h2>
-        <p>{describeLoss(unfinished)} The new game takes its place.</p>
+        <h2 id="home-dialog-title">{say(`Start a new ${levelName(level)} game?`, `Neues Spiel „${levelName(level)}“ beginnen?`)}</h2>
+        <p>{describeLoss(unfinished)} {say("The new game takes its place.", "Das neue Spiel tritt an seine Stelle.")}</p>
         <div className="home-dialog-buttons">
-          <button className="home-button is-quiet" value="keep">Keep my game</button>
-          <button className="home-button" value="replace">Start new game</button>
+          <button className="home-button is-quiet" value="keep">{say("Keep my game", "Mein Spiel behalten")}</button>
+          <button className="home-button" value="replace">{say("Start new game", "Neu beginnen")}</button>
         </div>
       </form>
     </dialog>
@@ -45,4 +46,7 @@ export function ReplaceDialog({ level, unfinished, onAnswer }: ReplaceDialogProp
 }
 
 const describeLoss = ({ level, share }: UnfinishedGame) =>
-  `Your ${levelName(level)} game ${share < 0.01 ? "has just started" : `is ${percent(share)} done`}.`;
+  say(
+    `Your ${levelName(level)} game ${share < 0.01 ? "has just started" : `is ${percent(share)} done`}.`,
+    `Dein Spiel „${levelName(level)}“ ${share < 0.01 ? "hat gerade erst begonnen" : `ist zu ${percent(share)} fertig`}.`,
+  );

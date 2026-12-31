@@ -1,18 +1,19 @@
 import { isSolved } from "../../game/game";
 import { cameFromGame, hrefFor } from "../router";
 import { useApp } from "../store";
+import { say } from "../../language";
 
 /** The ways out at the top of a guide page. */
 export function GuideBar({ backTo }: { backTo: "home" | "guide" }) {
   const isPlaying = useApp(({ session }) => session !== null && !isSolved(session.game));
   return (
-    <nav className="guide-bar" aria-label="Back">
+    <nav className="guide-bar" aria-label={say("Back", "Zurück")}>
       <a className="guide-back" href={hrefFor({ page: backTo })}>
         <Chevron direction="left" />
-        {backTo === "home" ? "Home" : "Guide"}
+        {backTo === "home" ? say("Home", "Start") : say("Guide", "Anleitung")}
       </a>
       {isPlaying && cameFromGame() && (
-        <a className="guide-to-game" href={hrefFor({ page: "play" })}>Back to your game</a>
+        <a className="guide-to-game" href={hrefFor({ page: "play" })}>{say("Back to your game", "Zurück zum Spiel")}</a>
       )}
     </nav>
   );

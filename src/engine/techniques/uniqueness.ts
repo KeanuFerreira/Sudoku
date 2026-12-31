@@ -6,7 +6,8 @@ import {
 } from "../grid";
 import type { Cell, Digit, House, Mask } from "../grid";
 import { notesOf, notesSeeing, twoSpots } from "./patterns";
-import { listDigits } from "./words";
+import { capitalize, listDigits } from "./words";
+import { say } from "../../language";
 
 /** Four cells going around a rectangle, so neighbors in the list share a row or column. */
 type Corners = readonly [Cell, Cell, Cell, Cell];
@@ -51,7 +52,10 @@ function sharedPair({ candidates }: Board, corners: Corners): Mask {
   return pair;
 }
 
-const rectangleNudge = (pair: Mask) => `Look for four cells in a rectangle that share the notes ${listDigits(pair)}.`;
+const rectangleNudge = (pair: Mask) => say(
+  `Look for four cells in a rectangle that share the notes ${listDigits(pair)}.`,
+  `Suche vier Felder in einem Rechteck, die alle die Notizen ${listDigits(pair)} haben.`,
+);
 const pairNotes = (pair: Mask, cells: readonly Cell[]) => digitsIn(pair).flatMap((digit) => notesOf(digit, cells));
 
 /** Type 1: three corners hold only the pair, so the fourth can hold neither digit. */
@@ -59,16 +63,22 @@ function oneOpenCorner({ candidates }: Board, { corners, pair }: Rectangle): Ste
   const [open, ...others] = corners.filter((cell) => candidates[cell] !== pair);
   if (others.length || !(candidates[open] & pair)) return null;
   const removed = candidates[open] & pair;
-  const either = digitsIn(removed).join(" or ");
+  const either = listDigits(removed, "or");
+  const [first, second] = digitsIn(removed);
   return makeStep({
     technique: "unique-rectangle",
     eliminations: pairNotes(removed, [open]),
     key: pairNotes(pair, corners.filter((cell) => cell !== open)),
     nudge: rectangleNudge(pair),
     explanation:
-      `Three corners of this rectangle are ${digitsIn(pair).join(" or ")}. If ${cellName(open)} were ${either} too, ` +
-      `the two digits could trade places in all four corners and the puzzle would have two solutions. ` +
-      `It has only one, so that cell can't be ${either}.`,
+      say(
+        `Three corners of this rectangle are ${digitsIn(pair).join(" or ")}. If ${cellName(open)} were ${either} too, ` +
+        `the two digits could trade places in all four corners and the puzzle would have two solutions. ` +
+        `It has only one, so that cell can't be ${either}.`,
+        `In drei Ecken dieses Rechtecks steht ${listDigits(pair, "or")}. Stünde auch in ${cellName(open)} ${either}, ` +
+        `könnten die beiden Ziffern in allen vier Ecken die Plätze tauschen, und das Rätsel hätte zwei Lösungen. ` +
+        `Es hat aber nur eine, also kann dort ${second ? `weder ${first} noch ${second}` : `keine ${first}`} stehen.`,
+      ),
   });
 }
 
@@ -89,9 +99,14 @@ function sharedExtraDigit(board: Board, { corners, pair }: Rectangle): Step | nu
     other: notesOf(digit, others),
     nudge: rectangleNudge(pair),
     explanation:
-      `If neither green ${digit} were right, all four corners would be ${digitsIn(pair).join(" or ")}. ` +
-      `The two digits could then trade places and the puzzle would have two solutions. ` +
-      `It has only one, so one green ${digit} is right, and any cell that sees both can't be ${digit}.`,
+      say(
+        `If neither green ${digit} were right, all four corners would be ${digitsIn(pair).join(" or ")}. ` +
+        `The two digits could then trade places and the puzzle would have two solutions. ` +
+        `It has only one, so one green ${digit} is right, and any cell that sees both can't be ${digit}.`,
+        `Wäre keine der grünen ${digit}en richtig, stünde in allen vier Ecken ${listDigits(pair, "or")}. ` +
+        `Dann könnten die beiden Ziffern die Plätze tauschen, und das Rätsel hätte zwei Lösungen. ` +
+        `Es hat aber nur eine, also stimmt eine grüne ${digit}, und ein Feld, das beide sieht, kann keine ${digit} haben.`,
+      ),
   });
 }
 
@@ -113,9 +128,14 @@ function lockedDigit(board: Board, { corners, pair }: Rectangle): Step | null {
       houses: [house],
       nudge: rectangleNudge(pair),
       explanation:
-        `In ${houseName(house)}, one of the green ${locked}s must be right. If the other green cell were ${digit}, ` +
-        `the two digits could trade places in all four corners and the puzzle would have two solutions. ` +
-        `It has only one, so ${digit} fits in neither green cell.`,
+        say(
+          `In ${houseName(house)}, one of the green ${locked}s must be right. If the other green cell were ${digit}, ` +
+          `the two digits could trade places in all four corners and the puzzle would have two solutions. ` +
+          `It has only one, so ${digit} fits in neither green cell.`,
+          `${capitalize(board.inHouse(house))} muss eine der grünen ${locked}en stimmen. Stünde im anderen grünen Feld eine ${digit}, ` +
+          `könnten die beiden Ziffern in allen vier Ecken die Plätze tauschen, und das Rätsel hätte zwei Lösungen. ` +
+          `Es hat aber nur eine, also passt die ${digit} in keines der grünen Felder.`,
+        ),
     });
   }
   return null;
@@ -148,11 +168,19 @@ export const bugPlusOne: Finder = (board) => {
     placements: [{ cell: odd, digit }],
     key: notesOf(digit, board.cellsFor(digit, box)),
     houses: [box],
-    nudge: "All empty cells but one are down to two notes. Look at the odd one out.",
+    nudge: say(
+      "All empty cells but one are down to two notes. Look at the odd one out.",
+      "Alle leeren Felder bis auf eines haben nur noch zwei Notizen. Sieh dir dieses eine an.",
+    ),
     explanation:
-      `Every empty cell has two notes, except ${cellName(odd)} with three. ` +
-      `The extra one is ${digit}: it has three spots in ${houseName(box)}, while every other digit has two. ` +
-      `Without it, all the notes could be swapped for a second solution. The puzzle has only one, so ${digit} goes there.`,
+      say(
+        `Every empty cell has two notes, except ${cellName(odd)} with three. ` +
+        `The extra one is ${digit}: it has three spots in ${houseName(box)}, while every other digit has two. ` +
+        `Without it, all the notes could be swapped for a second solution. The puzzle has only one, so ${digit} goes there.`,
+        `Jedes leere Feld hat zwei Notizen, nur das in ${cellName(odd)} hat drei. ` +
+        `Die überzählige ist die ${digit}: Sie hat ${board.inHouse(box)} drei Plätze, jede andere Ziffer nur zwei. ` +
+        `Ohne sie ließen sich alle Notizen zu einer zweiten Lösung vertauschen. Das Rätsel hat aber nur eine, also gehört die ${digit} dorthin.`,
+      ),
   });
 };
 

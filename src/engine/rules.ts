@@ -3,6 +3,7 @@ import type { Cell, Digit, House, Mask, Values } from "./grid";
 import { clueConflicts, ruledOutByClue } from "./modes/clues";
 import type { Clue } from "./modes/clues";
 import type { Mode } from "./modes/modes";
+import { say } from "../language";
 
 /** What a puzzle is played by. Game modes add houses, peers or clues to the classic rules, or reshape the boxes. */
 export interface Rules {
@@ -53,11 +54,18 @@ export function makeRules({ mode, houses, pairs = [], clues = [], extraKind, ext
     houses,
     peers: peers.map((cells) => [...cells].sort((a, b) => a - b)),
     houseName,
-    inHouse: (house) => `${house > 26 && mode === "diagonal" ? "on" : "in"} ${houseName(house)}`,
-    houseKinds: ["row", "column", "box", ...(extraKind ? [extraKind] : [])],
+    inHouse: (house) => say(
+      `${house > 26 && mode === "diagonal" ? "on" : "in"} ${houseName(house)}`,
+      inGerman(houseName(house)),
+    ),
+    houseKinds: [...say(["row", "column", "box"], ["Zeile", "Spalte", "Block"]), ...(extraKind ? [extraKind] : [])],
     clues,
   };
 }
+
+/** "in Zeile 4", "im Block oben links", "auf der Diagonale von links oben". Only diagonals are feminine and have an article. */
+const inGerman = (name: string) =>
+  /^(der|das) /.test(name) ? name.replace(/^\w+/, "im") : name.startsWith("die ") ? `auf der ${name.slice(4)}` : `in ${name}`;
 
 export const CLASSIC: Rules = makeRules({ mode: "classic", houses: HOUSES });
 

@@ -4,6 +4,7 @@ import { bit, CELLS, cellName, digitsIn, sizeOf } from "../grid";
 import type { Cell, Digit } from "../grid";
 import { notesOf, notesSeeing, twoSpots } from "./patterns";
 import { listDigits } from "./words";
+import { say } from "../../language";
 
 interface Wing {
   pivot: Cell;
@@ -49,11 +50,19 @@ export const xyWing: Finder = (board) => {
     eliminations,
     key: [{ cell: pivot, digit: x }, { cell: pivot, digit: y }],
     other: notesOf(digit, pincers),
-    nudge: `Look for three cells with two notes each, made from ${listDigits(notes | bit(digit))}.`,
+    nudge: say(
+      `Look for three cells with two notes each, made from ${listDigits(notes | bit(digit))}.`,
+      `Suche drei Felder mit je zwei Notizen, die zusammen nur ${listDigits(notes | bit(digit))} haben.`,
+    ),
     explanation:
-      `The yellow cell, ${cellName(pivot)}, is either ${x} or ${y}. ` +
-      `If it is ${x}, one green ${digit} must be right. If it is ${y}, the other one must be. ` +
-      `So any cell that sees both green ${digit}s can't be ${digit}.`,
+      say(
+        `The yellow cell, ${cellName(pivot)}, is either ${x} or ${y}. ` +
+        `If it is ${x}, one green ${digit} must be right. If it is ${y}, the other one must be. ` +
+        `So any cell that sees both green ${digit}s can't be ${digit}.`,
+        `Im gelben Feld (${cellName(pivot)}) steht ${x} oder ${y}. ` +
+        `Ist es ${x}, muss eine grüne ${digit} stimmen. Ist es ${y}, muss die andere stimmen. ` +
+        `Ein Feld, das beide grünen ${digit}en sieht, kann also keine ${digit} haben.`,
+      ),
   });
 };
 
@@ -68,11 +77,19 @@ export const xyzWing: Finder = (board) => {
     eliminations,
     key: digitsIn(notes).map((d) => ({ cell: pivot, digit: d })),
     other: notesOf(digit, pincers),
-    nudge: `Look for a cell with the notes ${listDigits(notes)}, and two cells near it that share them.`,
+    nudge: say(
+      `Look for a cell with the notes ${listDigits(notes)}, and two cells near it that share them.`,
+      `Suche ein Feld mit den Notizen ${listDigits(notes)}, das zwei Felder mit je zwei davon sieht.`,
+    ),
     explanation:
-      `The yellow cell, ${cellName(pivot)}, has the notes ${listDigits(notes)}. ` +
-      `If it is ${x} or ${y}, that digit is gone from a green cell, which must then be ${digit}. ` +
-      `So one of the three cells is ${digit}, and any cell that sees all three can't be ${digit}.`,
+      say(
+        `The yellow cell, ${cellName(pivot)}, has the notes ${listDigits(notes)}. ` +
+        `If it is ${x} or ${y}, that digit is gone from a green cell, which must then be ${digit}. ` +
+        `So one of the three cells is ${digit}, and any cell that sees all three can't be ${digit}.`,
+        `Das gelbe Feld (${cellName(pivot)}) hat die Notizen ${listDigits(notes)}. ` +
+        `Ist es ${x} oder ${y}, fällt diese Ziffer in einem grünen Feld weg, und dort muss ${digit} stehen. ` +
+        `In einem der drei Felder steht also ${digit}, und ein Feld, das alle drei sieht, kann keine ${digit} haben.`,
+      ),
   });
 };
 
@@ -109,12 +126,21 @@ function wWingWith(board: Board, ends: [Cell, Cell], linked: Digit, digit: Digit
       other: notesOf(digit, ends),
       houses: [house],
       nudge:
-        `Two cells that don't see each other both have the notes ${listDigits(bit(linked) | bit(digit))}. ` +
-        `What links them?`,
+        say(
+          `Two cells that don't see each other both have the notes ${listDigits(bit(linked) | bit(digit))}. ` +
+          `What links them?`,
+          `Zwei Felder, die sich nicht sehen, haben beide die Notizen ${listDigits(bit(linked) | bit(digit))}. ` +
+          `Was verbindet sie?`,
+        ),
       explanation:
-        `Both green cells are either ${linked} or ${digit}. If both were ${linked}, the two yellow ${linked}s would be ` +
-        `ruled out and ${board.houseName(house)} would have no spot left for ${linked}. ` +
-        `So at least one green ${digit} is right, and any cell that sees both can't be ${digit}.`,
+        say(
+          `Both green cells are either ${linked} or ${digit}. If both were ${linked}, the two yellow ${linked}s would be ` +
+          `ruled out and ${board.houseName(house)} would have no spot left for ${linked}. ` +
+          `So at least one green ${digit} is right, and any cell that sees both can't be ${digit}.`,
+          `In beiden grünen Feldern steht ${linked} oder ${digit}. Stünde in beiden ${linked}, wären die zwei gelben ${linked}en ` +
+          `ausgeschlossen, und ${board.inHouse(house)} gäbe es keinen Platz mehr für die ${linked}. ` +
+          `Also stimmt mindestens eine grüne ${digit}, und ein Feld, das beide sieht, kann keine ${digit} haben.`,
+        ),
     });
   }
   return null;
