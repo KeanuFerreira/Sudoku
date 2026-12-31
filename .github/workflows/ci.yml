@@ -32,21 +32,35 @@ jobs:
         with: { path: dist }
 
   browser:
-    name: Browser tests (Chromium and Safari's WebKit)
+    name: Browser tests (${{ matrix.device }}-${{ matrix.browser }} ${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
+    strategy:
+      # One failure shouldn't hide the others.
+      fail-fast: false
+      matrix:
+        # Side by side, in parts that take about equally long. WebKit is the slowest.
+        include:
+          - { device: phone, browser: chromium, part: 1/2 }
+          - { device: phone, browser: chromium, part: 2/2 }
+          - { device: tablet, browser: chromium, part: 1/1 }
+          - { device: phone, browser: webkit, part: 1/3 }
+          - { device: phone, browser: webkit, part: 2/3 }
+          - { device: phone, browser: webkit, part: 3/3 }
+          - { device: tablet, browser: webkit, part: 1/2 }
+          - { device: tablet, browser: webkit, part: 2/2 }
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run build
-      - run: npm run e2e
+      - run: npm run e2e -- --project=${{ matrix.device }}-${{ matrix.browser }} --shard=${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-results
+          name: browser-results-${{ matrix.device }}-${{ matrix.browser }}-${{ strategy.job-index }}
           path: |
             test-results
             playwright-report
