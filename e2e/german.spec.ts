@@ -26,8 +26,16 @@ const sticksOut = (page: Page) => page.evaluate(() => {
     const [inner, outer] = [letters.getBoundingClientRect(), element.getBoundingClientRect()];
     if (!outer.width || element.closest(".mode-tiles, [hidden]")) return false;
     // The keys above the digits have nothing around them, so a long word may use the room beside its short neighbors.
-    const room = element.matches(".play-action") ? 6 : 1;
-    return element.scrollWidth > element.clientWidth + room || inner.width > outer.width + room;
+    if (element.matches(".play-action")) {
+      return [...element.parentElement!.children].some((other) => {
+        if (other === element) return false;
+        letters.selectNodeContents(other);
+        const next = letters.getBoundingClientRect();
+        const isBeside = next.top < inner.bottom && next.bottom > inner.top;
+        return isBeside && next.left < inner.right + 2 && next.right > inner.left - 2;
+      });
+    }
+    return element.scrollWidth > element.clientWidth + 1 || inner.width > outer.width + 1;
   }).map((element) => element.textContent!);
   return document.documentElement.scrollWidth > innerWidth ? [...parts, "the page"] : parts;
 });
