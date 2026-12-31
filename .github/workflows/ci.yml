@@ -34,7 +34,8 @@ jobs:
   browser:
     name: Browser tests (${{ matrix.device }}-${{ matrix.browser }} ${{ matrix.part }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Usually 3. Now and then a machine gets its browser very slowly.
+    timeout-minutes: 20
     strategy:
       # One failure shouldn't hide the others.
       fail-fast: false
