@@ -67,6 +67,20 @@ describe("the language", () => {
     expect(pickLanguage(["den"])).toBe("en");
     expect(pickLanguage([])).toBe("en");
   });
+
+  it("is the one chosen in the settings, if there is one", async () => {
+    const languageWith = async (saved: string | null) => {
+      vi.resetModules();
+      vi.stubGlobal("self", { navigator: { languages: ["de-DE"] }, localStorage: { getItem: () => saved } });
+      const { language } = await import("../src/language");
+      vi.unstubAllGlobals();
+      return language;
+    };
+    expect(await languageWith("en")).toBe("en");
+    expect(await languageWith("de")).toBe("de");
+    expect(await languageWith(null)).toBe("de");
+    expect(await languageWith("fr")).toBe("de");
+  });
 });
 
 describe("German", () => {

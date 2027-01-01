@@ -52,6 +52,31 @@ test("a German device gets the app in German", async ({ page }) => {
   }
 });
 
+test("the settings switch the language, and back to the device's", async ({ page }) => {
+  const choose = (name: string) => page.getByRole("radio", { name }).click();
+  const html = page.locator("html");
+  const game = newGame(generateTwist("knight", "easy", randomFrom(1)));
+  await open(page, "#/play", { game });
+  await page.evaluate(() => void (location.hash = "#/settings"));
+  await expect(page.getByRole("radio", { name: "Wie das Gerät" })).toBeChecked();
+
+  await choose("English");
+  await expect(html).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "English", exact: true })).toBeChecked();
+  await page.reload();
+  await expect(html).toHaveAttribute("lang", "en");
+  // The game and the way back to it are still there.
+  await page.locator(".settings-back", { hasText: "Game" }).click();
+  await expect(page.locator(".board")).toHaveAttribute("data-mode", "knight");
+  await expect(button(page, "More")).toBeVisible();
+
+  await page.evaluate(() => void (location.hash = "#/settings"));
+  await choose("Same as device");
+  await expect(html).toHaveAttribute("lang", "de");
+  await expect(page.getByRole("radio", { name: "Wie das Gerät" })).toBeChecked();
+});
+
 test.describe("in another language", () => {
   test.use({ locale: "fr-FR" });
   test("the app is in English", async ({ page }) => {

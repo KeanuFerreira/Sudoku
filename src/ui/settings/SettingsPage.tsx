@@ -1,9 +1,18 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
 import type { Settings } from "../../game/session";
 import { store, useApp } from "../store";
 import { BackLink } from "./BackLink";
 import "./Settings.css";
-import { say } from "../../language";
+import { chooseLanguage, chosenLanguage, say } from "../../language";
+import type { Language } from "../../language";
+
+/** Each language goes by its own name, so that it can be found from the other one. */
+const LANGUAGES: { value: Language | null; name: string; summary?: string }[] = [
+  { value: null, name: say("Same as device", "Wie das Gerät"), summary: say("English if the device uses neither.", "Englisch, wenn das Gerät keine von beiden nutzt.") },
+  { value: "en", name: "English" },
+  { value: "de", name: "Deutsch" },
+];
 
 const MISTAKES: { value: Settings["mistakes"]; name: string; summary: string }[] = [
   { value: "instant", name: say("Show right away", "Sofort zeigen"), summary: say("Wrong digits turn red as you write them.", "Falsche Ziffern werden beim Eintragen rot.") },
@@ -20,10 +29,34 @@ const SWITCHES: { key: "cleanNotes" | "highlightPeers" | "showTimer" | "offerFin
 
 export function SettingsPage() {
   const settings = useApp((state) => state.settings);
+  const [choice, setChoice] = useState(chosenLanguage);
+  const changeLanguage = (next: Language | null) => {
+    setChoice(next);
+    if (!chooseLanguage(next)) return;
+    store.save();
+    window.location.reload();
+  };
   return (
     <main className="settings">
       <BackLink />
       <h1>{say("Settings", "Einstellungen")}</h1>
+
+      <fieldset className="settings-group">
+        <legend>{say("Language", "Sprache")}</legend>
+        <div className="settings-list">
+          {LANGUAGES.map(({ value, name, summary }) => (
+            <SettingRow key={name} name={name} summary={summary} language={value}>
+              <input
+                className="settings-radio"
+                type="radio"
+                name="language"
+                checked={choice === value}
+                onChange={() => changeLanguage(value)}
+              />
+            </SettingRow>
+          ))}
+        </div>
+      </fieldset>
 
       <fieldset className="settings-group">
         <legend>{say("Mistakes", "Fehler")}</legend>
@@ -63,12 +96,18 @@ export function SettingsPage() {
 }
 
 /** One line of a list. All of it is the label, so a tap anywhere changes the setting. */
-function SettingRow({ name, summary, children }: { name: string; summary: string; children: ReactNode }) {
+function SettingRow({ name, summary, language, children }: {
+  name: string;
+  summary?: string;
+  /** The language of the name, if it isn't the app's. */
+  language?: Language | null;
+  children: ReactNode;
+}) {
   return (
     <label className="settings-row">
       <span className="settings-text">
-        <span className="settings-name">{name}</span>
-        <span className="settings-summary">{summary}</span>
+        <span className="settings-name" lang={language ?? undefined}>{name}</span>
+        {summary && <span className="settings-summary">{summary}</span>}
       </span>
       {children}
     </label>

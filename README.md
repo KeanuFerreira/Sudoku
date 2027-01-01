@@ -10,6 +10,7 @@ A sudoku app for phone and tablet that runs in the browser: <https://keanuferrei
 - Finish, if you turn it on: once 80% is filled and the cells with one note settle all the others, one tap writes the rest.
 - Hold a digit to light up every one of it, and every note of it.
 - Four colors to mark cells with, for following a chain. They differ in pattern too, not by color alone.
+- In English and German. It follows the device, or what you choose in the settings.
 - Works offline. Nothing leaves the device.
 
 To keep it on an iPhone or iPad, open the link in Safari, tap Share and choose Add to Home Screen.
